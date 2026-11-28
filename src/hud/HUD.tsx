@@ -2397,7 +2397,15 @@ function useHotkeys() {
         return;
       }
       if (k === "s") return s.smartServe();
-      if (e.key === "Enter") return s.smartServe(); // the commit key: same call, muscle memory from the review card
+      if (e.key === "Enter") {
+        // the commit key: same call, muscle memory from the review card
+        if (
+          e.target instanceof Element &&
+          e.target.closest("button, summary, input, select, textarea, a")
+        )
+          return;
+        return s.smartServe();
+      }
       if (k === "b") return s.judge("sendback");
       if (k === "x") return s.judge("smash");
       if (k === "f") {

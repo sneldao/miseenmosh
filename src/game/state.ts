@@ -3090,10 +3090,20 @@ export const useGame = create<GameState>((set, get) => ({
         streak = 0;
         // the one that got away: a plate that died seconds from the pass is
         // the sting the player remembers — name the gap, let the review carry it
-        if (t.state === "plating" && t.plateAt > 0 && t.plateAt - serviceTime <= 8) {
+        const secondsFromPass = t.plateAt - serviceTime;
+        if (
+          t.state === "plating" &&
+          t.plateAt > 0 &&
+          secondsFromPass > 0 &&
+          secondsFromPass <= 8
+        ) {
           gotAway = { dish: t.dish, table: t.table };
-          const secs = Math.max(1, Math.ceil(t.plateAt - serviceTime));
-          feed = pushFeed(feed, `The ${t.dish} dies ${secs === 1 ? "a single second" : `${secs} seconds`} from the pass. You know the one.`, "bad");
+          const secs = Math.max(1, Math.ceil(secondsFromPass));
+          feed = pushFeed(
+            feed,
+            `The ${t.dish} dies ${secs === 1 ? "a single second" : `${secs} seconds`} from the pass. You know the one.`,
+            "bad",
+          );
         }
         continue;
       }
@@ -4191,7 +4201,7 @@ export const useGame = create<GameState>((set, get) => ({
         folkloreOutcome,
         persona,
         isFinalNight,
-        gotAway: s.gotAway,
+        gotAway,
       });
       const review: Review = {
         stars,
@@ -4267,6 +4277,7 @@ export const useGame = create<GameState>((set, get) => ({
         flyingAnnounced,
         events,
         folkloreOutcome,
+        gotAway,
         review,
         // night ends: incomplete corrections die quietly — no invented success
         correction: null,

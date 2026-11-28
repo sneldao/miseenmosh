@@ -24,7 +24,9 @@ vi.stubGlobal("localStorage", {
   removeItem: (k: string) => void storage.delete(k),
   clear: () => storage.clear(),
   key: () => null,
-  get length() { return storage.size; },
+  get length() {
+    return storage.size;
+  },
 });
 vi.stubGlobal("performance", { now: () => Date.now() });
 
@@ -36,8 +38,20 @@ async function freshGame() {
 type Game = Awaited<ReturnType<typeof freshGame>>;
 type State = ReturnType<Game["getState"]>;
 
-const guest = (id: number, table: number, tellClock: number): State["guests"][number] => ({
-  id, table, isCritic: false, kind: "walkin", tellClock, tells: 0, mercy: 1, tellAt: -1, tellKind: null,
+const guest = (
+  id: number,
+  table: number,
+  tellClock: number,
+): State["guests"][number] => ({
+  id,
+  table,
+  isCritic: false,
+  kind: "walkin",
+  tellClock,
+  tells: 0,
+  mercy: 1,
+  tellAt: -1,
+  tellKind: null,
 });
 
 describe("sendBread", () => {
@@ -47,8 +61,13 @@ describe("sendBread", () => {
     useGame = await freshGame();
     useGame.getState().resetCareer();
     useGame.setState({
-      phase: "service", paused: false, glossary: false, openingStep: null,
-      correction: null, serviceTime: 30, breadAt: -999,
+      phase: "service",
+      paused: false,
+      glossary: false,
+      openingStep: null,
+      correction: null,
+      serviceTime: 30,
+      breadAt: -999,
       guests: [guest(1, 12, 40), guest(2, 14, 5), guest(3, 16, 25)],
     } satisfies Partial<State>);
   });
@@ -68,7 +87,9 @@ describe("sendBread", () => {
   });
 
   it("fails closed without £3 and charges nothing", () => {
-    useGame.setState({ career: { ...useGame.getState().career, cash: 2 } } satisfies Partial<State>);
+    useGame.setState({
+      career: { ...useGame.getState().career, cash: 2 },
+    } satisfies Partial<State>);
     useGame.getState().sendBread();
     const s = useGame.getState();
     expect(s.breadAt).toBe(-999);
@@ -82,7 +103,9 @@ describe("sendBread", () => {
     const cash = useGame.getState().career.cash;
     useGame.setState({ serviceTime: 38 } satisfies Partial<State>);
     useGame.getState().sendBread();
-    expect(useGame.getState().guests.find((g) => g.id === 2)!.tellClock).toBeCloseTo(19);
+    expect(
+      useGame.getState().guests.find((g) => g.id === 2)!.tellClock,
+    ).toBeCloseTo(19);
     expect(useGame.getState().career.cash).toBe(cash);
   });
 
@@ -91,7 +114,10 @@ describe("sendBread", () => {
     useGame.setState({ openingStep: "serve" } satisfies Partial<State>);
     useGame.getState().sendBread();
     expect(useGame.getState().breadAt).toBe(-999);
-    useGame.setState({ openingStep: null, phase: "briefing" } satisfies Partial<State>);
+    useGame.setState({
+      openingStep: null,
+      phase: "briefing",
+    } satisfies Partial<State>);
     useGame.getState().sendBread();
     expect(useGame.getState().breadAt).toBe(-999);
     expect(useGame.getState().career.cash).toBe(cash);
@@ -105,8 +131,13 @@ describe("expedite", () => {
     useGame = await freshGame();
     useGame.getState().resetCareer();
     useGame.setState({
-      phase: "service", paused: false, glossary: false, openingStep: null,
-      serviceTime: 30, nextTicketIn: 6, tickets: [],
+      phase: "service",
+      paused: false,
+      glossary: false,
+      openingStep: null,
+      serviceTime: 30,
+      nextTicketIn: 6,
+      tickets: [],
       // waving orders in early unlocks on night 2
       career: { ...useGame.getState().career, night: 2 },
     } satisfies Partial<State>);
@@ -129,11 +160,22 @@ describe("expedite", () => {
     expect(useGame.getState().cooks).toBe(before.cooks);
     // nine live tickets = the rail cap; expedite must not overfill it
     const rail = Array.from({ length: 9 }, (_, i) => ({
-      id: i + 1, table: 10 + i, dish: "Beef Wellington", station: 0,
-      state: "rail" as const, plateAt: 0, plateDur: 0, byChef: false,
-      age: 0, quality: -1, sear: null,
+      id: i + 1,
+      table: 10 + i,
+      dish: "Beef Wellington",
+      station: 0,
+      state: "rail" as const,
+      plateAt: 0,
+      plateDur: 0,
+      byChef: false,
+      age: 0,
+      quality: -1,
+      sear: null,
     }));
-    useGame.setState({ nextTicketIn: 8, tickets: rail as State["tickets"] } satisfies Partial<State>);
+    useGame.setState({
+      nextTicketIn: 8,
+      tickets: rail as State["tickets"],
+    } satisfies Partial<State>);
     const capped = useGame.getState();
     useGame.getState().expedite();
     expect(useGame.getState().nextTicketIn).toBe(8);
@@ -143,18 +185,36 @@ describe("expedite", () => {
 
 describe("eightySix", () => {
   let useGame: Game;
-  const ticket = (over: Partial<State["tickets"][number]>): State["tickets"][number] => ({
-    id: 1, dish: "Beef Wellington", table: 11, station: 0, age: 10,
-    state: "rail", plateAt: 0, plateDur: 0, byChef: false,
-    quality: -1, verdict: null, sear: null, sauce: null, ...over,
+  const ticket = (
+    over: Partial<State["tickets"][number]>,
+  ): State["tickets"][number] => ({
+    id: 1,
+    dish: "Beef Wellington",
+    table: 11,
+    station: 0,
+    age: 10,
+    state: "rail",
+    plateAt: 0,
+    plateDur: 0,
+    byChef: false,
+    quality: -1,
+    verdict: null,
+    sear: null,
+    sauce: null,
+    ...over,
   });
   beforeEach(async () => {
     storage.clear();
     useGame = await freshGame();
     useGame.getState().resetCareer();
     useGame.setState({
-      phase: "service", paused: false, glossary: false, openingStep: null, correction: null,
-      serviceTime: 30, misses: 0,
+      phase: "service",
+      paused: false,
+      glossary: false,
+      openingStep: null,
+      correction: null,
+      serviceTime: 30,
+      misses: 0,
       career: { ...useGame.getState().career, night: 5 },
       tickets: [
         ticket({ id: 1, age: 12 }),
@@ -173,20 +233,32 @@ describe("eightySix", () => {
     expect(s.tickets.find((t) => t.id === 1)!.state).toBe("done");
     expect(s.tickets.find((t) => t.id === 2)!.state).toBe("done");
     expect(s.misses).toBe(2);
-    expect(s.tickets.find((t) => t.id === 3)).toMatchObject({ state: "rail", age: 15 });
+    expect(s.tickets.find((t) => t.id === 3)).toMatchObject({
+      state: "rail",
+      age: 15,
+    });
     expect(s.tickets.find((t) => t.id === 4)!.state).toBe("plating");
     expect(s.tickets.find((t) => t.id === 5)!.state).toBe("pass");
-    expect(s.tickets.find((t) => t.id === 6)).toMatchObject({ state: "rail", age: 10 });
-    expect(s.feed.some((item) => item.text.includes("2 missed covers"))).toBe(true);
+    expect(s.tickets.find((t) => t.id === 6)).toMatchObject({
+      state: "rail",
+      age: 10,
+    });
+    expect(s.feed.some((item) => item.text.includes("2 missed covers"))).toBe(
+      true,
+    );
   });
 
   it("is unavailable before night five, under no-bin, and with an empty rail", () => {
-    useGame.setState({ career: { ...useGame.getState().career, night: 4 } } satisfies Partial<State>);
+    useGame.setState({
+      career: { ...useGame.getState().career, night: 4 },
+    } satisfies Partial<State>);
     useGame.getState().eightySix();
     expect(useGame.getState().misses).toBe(0);
     expect(useGame.getState().tickets[0].state).toBe("rail");
 
-    useGame.setState({ career: { ...useGame.getState().career, night: 5, mutator: "no_bin" } } satisfies Partial<State>);
+    useGame.setState({
+      career: { ...useGame.getState().career, night: 5, mutator: "no_bin" },
+    } satisfies Partial<State>);
     useGame.getState().eightySix();
     expect(useGame.getState().misses).toBe(0);
     expect(useGame.getState().tickets[0].state).toBe("rail");
@@ -203,23 +275,43 @@ describe("eightySix", () => {
 
 describe("send-back costs (C3)", () => {
   let useGame: Game;
-  const passPlate = (over: Partial<State["tickets"][number]>): State["tickets"][number] => ({
-    id: 1, dish: "Scallops", table: 3, station: 0, age: 10,
-    state: "pass", plateAt: 0, plateDur: 2, byChef: false,
-    quality: 55, verdict: null, sear: null, sauce: null, ...over,
+  const passPlate = (
+    over: Partial<State["tickets"][number]>,
+  ): State["tickets"][number] => ({
+    id: 1,
+    dish: "Scallops",
+    table: 3,
+    station: 0,
+    age: 10,
+    state: "pass",
+    plateAt: 0,
+    plateDur: 2,
+    byChef: false,
+    quality: 55,
+    verdict: null,
+    sear: null,
+    sauce: null,
+    ...over,
   });
   beforeEach(async () => {
     storage.clear();
     useGame = await freshGame();
     useGame.getState().resetCareer();
     useGame.setState({
-      phase: "service", paused: false, glossary: false, openingStep: null, correction: null,
-      serviceTime: 30, sentBack: 0,
+      phase: "service",
+      paused: false,
+      glossary: false,
+      openingStep: null,
+      correction: null,
+      serviceTime: 30,
+      sentBack: 0,
     } satisfies Partial<State>);
   });
 
   it("a send-back preserves the order's age — the remake inherits the wait", () => {
-    useGame.setState({ tickets: [passPlate({ age: 42 })] } satisfies Partial<State>);
+    useGame.setState({
+      tickets: [passPlate({ age: 42 })],
+    } satisfies Partial<State>);
     useGame.getState().judge("sendback");
     const t = useGame.getState().tickets[0];
     expect(t.state).toBe("rail");
@@ -239,7 +331,9 @@ describe("send-back costs (C3)", () => {
   });
 
   it("the remake is a fresh cook job: plateToPass re-plans the full duration", () => {
-    useGame.setState({ tickets: [passPlate({ age: 42 })] } satisfies Partial<State>);
+    useGame.setState({
+      tickets: [passPlate({ age: 42 })],
+    } satisfies Partial<State>);
     useGame.getState().judge("sendback");
     const rail = useGame.getState().tickets[0];
     expect(rail.state).toBe("rail");
@@ -254,19 +348,38 @@ describe("send-back costs (C3)", () => {
 
 describe("smartServe — the flow assist", () => {
   let useGame: Game;
-  const ticket = (over: Partial<State["tickets"][number]>): State["tickets"][number] => ({
-    id: 1, dish: "Beef Wellington", table: 11, station: 0, age: 10,
-    state: "rail", plateAt: 0, plateDur: 0, byChef: false,
-    quality: -1, verdict: null, sear: null, sauce: null, ...over,
+  const ticket = (
+    over: Partial<State["tickets"][number]>,
+  ): State["tickets"][number] => ({
+    id: 1,
+    dish: "Beef Wellington",
+    table: 11,
+    station: 0,
+    age: 10,
+    state: "rail",
+    plateAt: 0,
+    plateDur: 0,
+    byChef: false,
+    quality: -1,
+    verdict: null,
+    sear: null,
+    sauce: null,
+    ...over,
   });
   beforeEach(async () => {
     storage.clear();
     useGame = await freshGame();
     useGame.getState().resetCareer();
     useGame.setState({
-      phase: "service", paused: false, glossary: false, openingStep: null, correction: null,
+      phase: "service",
+      paused: false,
+      glossary: false,
+      openingStep: null,
+      correction: null,
       serviceTime: 30,
-      tickets: [ticket({ id: 5, table: 14, state: "ready", readyAt: 28, quality: 88 })],
+      tickets: [
+        ticket({ id: 5, table: 14, state: "ready", readyAt: 28, quality: 88 }),
+      ],
     } satisfies Partial<State>);
   });
 
@@ -298,8 +411,14 @@ describe("smartServe — the flow assist", () => {
     } satisfies Partial<State>);
     useGame.getState().smartServe();
     expect(useGame.getState().served).toBe(0);
-    expect(useGame.getState().tickets.find((t) => t.id === 5)!.state).toBe("ready");
-    expect(useGame.getState().feed.some((item) => item.text.includes("doesn't guess"))).toBe(true);
+    expect(useGame.getState().tickets.find((t) => t.id === 5)!.state).toBe(
+      "ready",
+    );
+    expect(
+      useGame
+        .getState()
+        .feed.some((item) => item.text.includes("doesn't guess")),
+    ).toBe(true);
   });
 
   it("serves the selected ready plate even among several", () => {
@@ -321,25 +440,47 @@ describe("smartServe — the flow assist", () => {
     useGame.setState({ openingStep: "serve" } satisfies Partial<State>);
     useGame.getState().smartServe();
     expect(useGame.getState().served).toBe(0);
-    expect(useGame.getState().tickets.find((t) => t.id === 5)!.state).toBe("ready");
+    expect(useGame.getState().tickets.find((t) => t.id === 5)!.state).toBe(
+      "ready",
+    );
   });
 });
 
 describe("variable-ratio rewards", () => {
   let useGame: Game;
-  const ticket = (over: Partial<State["tickets"][number]>): State["tickets"][number] => ({
-    id: 1, dish: "Beef Wellington", table: 11, station: 0, age: 10,
-    state: "rail", plateAt: 0, plateDur: 0, byChef: false,
-    quality: -1, verdict: null, sear: null, sauce: null, ...over,
+  const ticket = (
+    over: Partial<State["tickets"][number]>,
+  ): State["tickets"][number] => ({
+    id: 1,
+    dish: "Beef Wellington",
+    table: 11,
+    station: 0,
+    age: 10,
+    state: "rail",
+    plateAt: 0,
+    plateDur: 0,
+    byChef: false,
+    quality: -1,
+    verdict: null,
+    sear: null,
+    sauce: null,
+    ...over,
   });
   beforeEach(async () => {
     storage.clear();
     useGame = await freshGame();
     useGame.getState().resetCareer();
     useGame.setState({
-      phase: "service", paused: false, glossary: false, openingStep: null, correction: null,
-      serviceTime: 30, roomStopAt: -999,
-      tickets: [ticket({ id: 5, table: 14, state: "ready", readyAt: 28, quality: 88 })],
+      phase: "service",
+      paused: false,
+      glossary: false,
+      openingStep: null,
+      correction: null,
+      serviceTime: 30,
+      roomStopAt: -999,
+      tickets: [
+        ticket({ id: 5, table: 14, state: "ready", readyAt: 28, quality: 88 }),
+      ],
     } satisfies Partial<State>);
   });
 
@@ -348,15 +489,25 @@ describe("variable-ratio rewards", () => {
     useGame.getState().smartServe();
     const s = useGame.getState();
     expect(s.streak).toBe(6);
-    expect(s.feed.some((item) => item.text.includes("the room just stops"))).toBe(true);
+    expect(
+      s.feed.some((item) => item.text.includes("the room just stops")),
+    ).toBe(true);
     expect(s.roomStopAt).toBe(30);
     expect(s.milestoneText).toContain("THE ROOM STOPS");
   });
 
   it("respects the cooldown — no second stop right after the first", () => {
-    useGame.setState({ streak: 5, roomStopAt: 25, rng: () => 0 } satisfies Partial<State>);
+    useGame.setState({
+      streak: 5,
+      roomStopAt: 25,
+      rng: () => 0,
+    } satisfies Partial<State>);
     useGame.getState().smartServe();
-    expect(useGame.getState().feed.some((item) => item.text.includes("the room just stops"))).toBe(false);
+    expect(
+      useGame
+        .getState()
+        .feed.some((item) => item.text.includes("the room just stops")),
+    ).toBe(false);
   });
 
   it("never stacks with the scheduled ×5 ceremony", () => {
@@ -364,60 +515,137 @@ describe("variable-ratio rewards", () => {
     useGame.getState().smartServe();
     const s = useGame.getState();
     expect(s.streak).toBe(10);
-    expect(s.feed.some((item) => item.text.includes("the room just stops"))).toBe(false);
-    expect(s.feed.some((item) => item.text.includes("The kitchen hums"))).toBe(true);
+    expect(
+      s.feed.some((item) => item.text.includes("the room just stops")),
+    ).toBe(false);
+    expect(s.feed.some((item) => item.text.includes("The kitchen hums"))).toBe(
+      true,
+    );
   });
 
   it("a pristine plate can draw a standing ovation — the jackpot that can't be scheduled", () => {
     useGame.setState({ streak: 19, rng: () => 0 } satisfies Partial<State>);
     useGame.getState().smartServe();
     const s = useGame.getState();
-    expect(s.feed.some((item) => item.text.includes("rises to applaud"))).toBe(true);
+    expect(s.feed.some((item) => item.text.includes("rises to applaud"))).toBe(
+      true,
+    );
   });
 
   it("an ordinary clean plate gets no ovation on a cold roll", () => {
     useGame.setState({ rng: () => 0.99 } satisfies Partial<State>);
     useGame.getState().smartServe();
     const s = useGame.getState();
-    expect(s.feed.some((item) => item.text.includes("rises to applaud"))).toBe(false);
-    expect(s.feed.some((item) => item.text.includes("the room just stops"))).toBe(false);
+    expect(s.feed.some((item) => item.text.includes("rises to applaud"))).toBe(
+      false,
+    );
+    expect(
+      s.feed.some((item) => item.text.includes("the room just stops")),
+    ).toBe(false);
   });
 });
 
 describe("the one that got away", () => {
   let useGame: Game;
-  const ticket = (over: Partial<State["tickets"][number]>): State["tickets"][number] => ({
-    id: 1, dish: "Beef Wellington", table: 11, station: 0, age: 10,
-    state: "rail", plateAt: 0, plateDur: 0, byChef: false,
-    quality: -1, verdict: null, sear: null, sauce: null, ...over,
+  const ticket = (
+    over: Partial<State["tickets"][number]>,
+  ): State["tickets"][number] => ({
+    id: 1,
+    dish: "Beef Wellington",
+    table: 11,
+    station: 0,
+    age: 10,
+    state: "rail",
+    plateAt: 0,
+    plateDur: 0,
+    byChef: false,
+    quality: -1,
+    verdict: null,
+    sear: null,
+    sauce: null,
+    ...over,
   });
   beforeEach(async () => {
     storage.clear();
     useGame = await freshGame();
     useGame.getState().resetCareer();
     useGame.setState({
-      phase: "service", paused: false, glossary: false, openingStep: null, correction: null,
-      serviceTime: 30, misses: 0, gotAway: null,
+      phase: "service",
+      paused: false,
+      glossary: false,
+      openingStep: null,
+      correction: null,
+      serviceTime: 30,
+      misses: 0,
+      gotAway: null,
       career: { ...useGame.getState().career, night: 5 },
     } satisfies Partial<State>);
   });
 
   it("names the near-miss when a plate dies seconds from done", () => {
     useGame.setState({
-      tickets: [ticket({ id: 7, state: "plating", age: 50, plateAt: 45, plateDur: 6 })],
+      tickets: [
+        ticket({ id: 7, state: "plating", age: 50, plateAt: 45, plateDur: 6 }),
+      ],
     } satisfies Partial<State>);
     useGame.getState().tick(7); // age 57 crosses the 55s TTL; the plate was 8s from done
     const s = useGame.getState();
     expect(s.misses).toBe(1);
-    expect(s.feed.some((item) => item.text.includes("seconds from the pass"))).toBe(true);
+    expect(
+      s.feed.some((item) => item.text.includes("seconds from the pass")),
+    ).toBe(true);
     expect(s.gotAway).toEqual({ dish: "Beef Wellington", table: 11 });
   });
 
   it("does not name it when the plate had far to go", () => {
     useGame.setState({
-      tickets: [ticket({ id: 7, state: "plating", age: 50, plateAt: 95, plateDur: 60 })],
+      tickets: [
+        ticket({ id: 7, state: "plating", age: 50, plateAt: 95, plateDur: 60 }),
+      ],
     } satisfies Partial<State>);
     useGame.getState().tick(7);
     expect(useGame.getState().gotAway).toBeNull();
+  });
+
+  it("does not rewrite an overdue plating ticket as one second away", () => {
+    useGame.setState({
+      tickets: [
+        ticket({ id: 7, state: "plating", age: 50, plateAt: 31, plateDur: 6 }),
+      ],
+    } satisfies Partial<State>);
+    useGame.getState().tick(7);
+    const s = useGame.getState();
+    expect(s.gotAway).toBeNull();
+    expect(
+      s.feed.some((item) => item.text.includes("seconds from the pass")),
+    ).toBe(false);
+  });
+
+  it("carries a near-miss into the review when service ends on the same tick", () => {
+    useGame.setState({
+      serviceTime: 149,
+      tickets: [
+        ticket({
+          id: 7,
+          state: "plating",
+          age: 54.5,
+          plateAt: 155,
+          plateDur: 10,
+        }),
+      ],
+      guests: [],
+      feed: [],
+      served: 0,
+      qualitySum: 0,
+      streak: 0,
+      bestStreak: 0,
+      nextTicketIn: 999,
+    } satisfies Partial<State>);
+    useGame.getState().tick(1);
+    const s = useGame.getState();
+    expect(s.phase).toBe("review");
+    expect(s.misses).toBe(1);
+    expect(s.gotAway).toEqual({ dish: "Beef Wellington", table: 11 });
+    expect(s.review?.incident).toContain("seconds from the pass");
   });
 });

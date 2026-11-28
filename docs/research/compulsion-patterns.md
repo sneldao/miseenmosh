@@ -4,8 +4,8 @@ Nov 27, 2026. Sources: the Fruit Ninja designer postmortem (ramine.net), the
 "Juice it or lose it" talk (Jonasson & Purho, 2012), endless-runner psychology
 write-ups (click2.app), Skinner's variable-ratio work as applied to roguelikes
 (Super Jump), Vampire Survivors / Balatro breakdowns (platinumparagon,
-goombastomp). Question asked: *which interactions do players not get enough
-of, and how much of each do we facilitate?*
+goombastomp). Question asked: _which interactions do players not get enough
+of, and how much of each do we facilitate?_
 
 ## The six patterns
 
@@ -17,13 +17,13 @@ of, and how much of each do we facilitate?*
    The hitboxes are generous on fruit and strict on bombs — generosity where
    it feels good, strictness where it costs.
 2. **The near-miss is the restart button.** An endless runner's death shows a
-   number saying you were *basically there*. That is a targeting signal, not
+   number saying you were _basically there_. That is a targeting signal, not
    a loss signal, and it fires at the exact instant the restart decision
    happens — when judgment is at its weakest. Near-misses work best when the
    player can name the cause ("one piece didn't fit"), not pure chance.
 3. **Variable-ratio reinforcement.** Skinner: unpredictable reward schedules
    produce the highest response rates and the slowest extinction. Slot
-   machines, roguelikes, Balatro. The ethical version rewards *learning* —
+   machines, roguelikes, Balatro. The ethical version rewards _learning_ —
    every run teaches something about how the systems interact — rather than
    lever-pulling.
 4. **Intentional unfairness keeps the score beatable.** The Fruit Ninja
@@ -38,16 +38,16 @@ of, and how much of each do we facilitate?*
 
 ## Our audit, scored (Nov 27, on `playtest-fixes`)
 
-| Pattern | Evidence in the code | Score |
-|---|---|---|
-| Juice | 23 synthesized SFX with stereo panning (`sound.ts`), camera shake (`FirstPerson.tsx`), critic flash (`DiningRoom.tsx`), streak ceremonies ×5/×10/×15/×20, arrival cues, quality microbar, rising-third chime on every clean plate out (`sfx("pass")`) | 8.5/10 |
-| Near-miss | Mercy system (regulars forgive before walking); review card names the closest path to the next star in kitchen voice; record line when the streak came within two of the house best | 8.5/10 |
-| Variable reward | Golden Wellington, Allen's cod, mercy draws, back door — plus the unscheduled room-stop (14% per qualifying serve past ×6, cooldown 20s, never on round fives) and the 1-in-16 standing ovation for a pristine plate | 8/10 |
-| Beatable unfairness | Per-night RNG in arrivals, orders, market lots, critics; scripted nights keep it fair-feeling — and the near-miss walkout is now *named*: a plate that dies seconds from the pass gets its own line in the feed and its own sentence in the review ("the one that got away") | 8/10 |
-| Frictionless loop | First-person sim is inherently multi-input; tell halos, capped hints, one-key inspect, the flow assist (`S`/Enter with an empty pass collects and serves in one press), and the two-ready ambiguity now names itself instead of stalling silently | 7.5/10 |
-| Visible target | The ghost target: `best ×N` beside the live streak, `NEW HOUSE BEST` the moment it falls, the beat marked in the feed | 8/10 |
+| Pattern             | Evidence in the code                                                                                                                                                                                                                                                         | Score  |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| Juice               | 23 synthesized SFX with stereo panning (`sound.ts`), camera shake (`FirstPerson.tsx`), critic flash (`DiningRoom.tsx`), streak ceremonies ×5/×10/×15/×20, arrival cues, quality microbar, rising-third chime on every clean plate out (`sfx("pass")`)                        | 8.5/10 |
+| Near-miss           | Mercy system (regulars forgive before walking); review card names the closest path to the next star in kitchen voice; record line when the streak came within two of the house best                                                                                          | 8.5/10 |
+| Variable reward     | Golden Wellington, Allen's cod, mercy draws, back door — plus the unscheduled room-stop (14% per qualifying serve past ×6, cooldown 20s, never on round fives) and the 1-in-16 standing ovation for a pristine plate                                                         | 8/10   |
+| Beatable unfairness | Per-night RNG in arrivals, orders, market lots, critics; scripted nights keep it fair-feeling — and the near-miss walkout is now _named_: a plate that dies seconds from the pass gets its own line in the feed and its own sentence in the review ("the one that got away") | 8/10   |
+| Frictionless loop   | First-person sim is inherently multi-input; tell halos, capped hints, one-key inspect, the flow assist (`S`/Enter with an empty pass collects and serves in one press), and the two-ready ambiguity now names itself instead of stalling silently                            | 7.5/10 |
+| Visible target      | The ghost target: `best ×N` beside the live streak, `NEW HOUSE BEST` the moment it falls, the beat marked in the feed                                                                                                                                                        | 8/10   |
 
-Overall: **~7.8/10**, with the residual owned as design intent rather than
+Overall: **≈ 8.1/10**, with the residual owned as design intent rather than
 leak: the multi-input sim loop is the genre's identity, and the 9-night arc
 is a schedule, not a treadmill — both are deliberate tradeoffs for a jam
 submission with a finishable story.
@@ -78,7 +78,7 @@ submission with a finishable story.
 - **The flow assist** — `S` (or Enter) with an empty pass collects the lone
   (or explicitly selected) ready plate and serves it in one press
   (`smartServe`); with two ready plates and no selection it does nothing but
-  *names the choice*, so the assist never guesses for the chef. The
+  _names the choice_, so the assist never guesses for the chef. The
   inspect-first ritual (F → I → S) is untouched, and the authored opening
   keeps its two-step teaching rhythm.
 - **The one that got away** — a walkout whose plate was seconds from the
