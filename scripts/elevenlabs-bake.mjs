@@ -27,8 +27,13 @@ const OUT = join(ROOT, "public/voice");
 mkdirSync(STEMS, { recursive: true });
 mkdirSync(OUT, { recursive: true });
 
-const KEY = process.env.ELEVENLABS_API_KEY;
-if (!KEY) { console.error("ELEVENLABS_API_KEY is required"); process.exit(1); }
+// Creator-account scoped key (minted 29 Nov). The ~/.zshrc ELEVENLABS_API_KEY
+// is the OLD maxed pro account — do not use it.
+import { readFileSync } from "node:fs";
+const KEY_PATH = `${process.env.HOME}/.config/elevenlabs/key`;
+const KEY = process.env.ELEVENLABS_BAKE_KEY
+  || (existsSync(KEY_PATH) ? readFileSync(KEY_PATH, "utf8").trim() : null);
+if (!KEY) { console.error("no key at ~/.config/elevenlabs/key"); process.exit(1); }
 
 const MODEL = "eleven_turbo_v2_5";
 const VOICES = {
@@ -57,6 +62,17 @@ const LINES = [
   { key: "petra-rule-nobin", text: "No bin. Cook everything." },
   { key: "petra-rule-shortfuse", text: "Short fuse. Move." },
   { key: "petra-rule-none", text: "Play it straight. Good." },
+  // The service chyrons (src/game/introCopy.ts) — already spoken through
+  // speakLine, so exact-text matches pick these up the moment they land.
+  { key: "petra-chyron-first", text: "Service, chef. First plate is honest." },
+  { key: "petra-chyron-second", text: "Second one — turn it. Then judge." },
+  // Petra's coaching notes (src/game/serviceReview.ts petraCoachingNote) —
+  // silent text until now; the note is the one fixed line a failing night
+  // earns, and it is written in her voice. Slow, tired, precise.
+  { key: "petra-note-walkouts", text: "Call tickets in ones. A station drowns at three, and a drowning station burns — and then it leaves." },
+  { key: "petra-note-misses", text: "The rail is not a shelf. Oldest docket first: call it, fire it, judge it. Then the next one." },
+  { key: "petra-note-smashed", text: "The tiles cost twelve pounds a plate. Send it back instead — it comes out golden the second time." },
+  { key: "petra-note-served", text: "Inspect before you judge. The plate tells you everything; you only have to look." },
 ];
 
 async function tts(text, who, rate = 1.0) {

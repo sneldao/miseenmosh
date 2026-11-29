@@ -13,7 +13,13 @@
     "petra-rule-double": "petra-rule-double.mp3",
     "petra-rule-nobin": "petra-rule-nobin.mp3",
     "petra-rule-shortfuse": "petra-rule-shortfuse.mp3",
-    "petra-rule-none": "petra-rule-none.mp3"
+    "petra-rule-none": "petra-rule-none.mp3",
+    "petra-chyron-first": "petra-chyron-first.mp3",
+    "petra-chyron-second": "petra-chyron-second.mp3",
+    "petra-note-walkouts": "petra-note-walkouts.mp3",
+    "petra-note-misses": "petra-note-misses.mp3",
+    "petra-note-smashed": "petra-note-smashed.mp3",
+    "petra-note-served": "petra-note-served.mp3"
   },
   "baked_by": "scripts/elevenlabs-bake.mjs (ElevenLabs eleven_turbo_v2_5)"
 }

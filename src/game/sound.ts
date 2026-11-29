@@ -19,7 +19,8 @@ const VOICE_GAIN = 1.0;
 /** Host mute (OpenGame page): silence the master bus, keep the graph. */
 export function setMasterMuted(muted: boolean) {
   masterMuted = muted;
-  if (master && ctx) master.gain.setTargetAtTime(muted ? 0 : MASTER_GAIN, ctx.currentTime, 0.02);
+  if (master && ctx)
+    master.gain.setTargetAtTime(muted ? 0 : MASTER_GAIN, ctx.currentTime, 0.02);
   if (muted && typeof window !== "undefined" && "speechSynthesis" in window) {
     try {
       window.speechSynthesis.cancel();
@@ -77,6 +78,7 @@ export function unlockAudio() {
     voiceBus.connect(master);
   }
   if (ctx.state === "suspended") void ctx.resume();
+  loadBakedSfx();
 }
 
 function env(g: GainNode, t: number, a: number, d: number, peak = 1) {
@@ -85,12 +87,21 @@ function env(g: GainNode, t: number, a: number, d: number, peak = 1) {
   g.gain.exponentialRampToValueAtTime(0.001, t + a + d);
 }
 
-function osc(type: OscillatorType, f0: number, f1: number, t: number, dur: number, peak = 1, dest?: AudioNode) {
+function osc(
+  type: OscillatorType,
+  f0: number,
+  f1: number,
+  t: number,
+  dur: number,
+  peak = 1,
+  dest?: AudioNode,
+) {
   const o = ctx!.createOscillator();
   const g = ctx!.createGain();
   o.type = type;
   o.frequency.setValueAtTime(f0, t);
-  if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(1, f1), t + dur);
+  if (f1 !== f0)
+    o.frequency.exponentialRampToValueAtTime(Math.max(1, f1), t + dur);
   env(g, t, 0.005, dur, peak);
   o.connect(g).connect(dest ?? master!);
   o.start(t);
@@ -150,6 +161,79 @@ export interface SfxOpts {
   vol?: number;
 }
 
+// ---------------------------------------------------------------------------
+// Baked one-shots: real kitchen audio generated at asset time (ElevenLabs
+// sound-generation, see assets/sfx/bake.mjs), shipped as files, never a
+// network call. A kind with a loaded buffer plays the take; a file that
+// failed to load or is still decoding falls back to the synth below, so the
+// game is never silent while assets stream in. Musical motifs (pass, sting,
+// review) stay synth — they are themes, not acoustics.
+// ---------------------------------------------------------------------------
+
+const BAKED_SFX: Partial<Record<Sfx, string>> = {
+  print: "audio/sfx/print.mp3",
+  bell: "audio/sfx/bell.mp3",
+  slam: "audio/sfx/slam.mp3",
+  rip: "audio/sfx/rip.mp3",
+  shatter: "audio/sfx/shatter.mp3",
+  gasp: "audio/sfx/gasp.mp3",
+  flash: "audio/sfx/flash.mp3",
+  applause: "audio/sfx/applause.mp3",
+  hiss: "audio/sfx/hiss.mp3",
+  sear: "audio/sfx/sear.mp3",
+  whisk: "audio/sfx/whisk.mp3",
+  rattle: "audio/sfx/rattle.mp3",
+  step: "audio/sfx/step.mp3",
+  clatter: "audio/sfx/clatter.mp3",
+  splash: "audio/sfx/splash.mp3",
+  knife: "audio/sfx/knife.mp3",
+  chop: "audio/sfx/chop.mp3",
+  boardTap: "audio/sfx/boardTap.mp3",
+};
+
+/** Per-kind trims against the normalized takes — first pass by meter, ears
+ *  tune them after a service. Quieter kinds are the ones meant to be felt
+ *  in sequence (step) or sit under the room (hiss). */
+const BAKED_TRIM: Partial<Record<Sfx, number>> = {
+  step: 0.7,
+  hiss: 0.8,
+  gasp: 0.9,
+};
+
+/** undefined = still loading, null = dead, buffer = ready */
+const bakedBuffers: Partial<Record<Sfx, AudioBuffer | null>> = {};
+let bakedLoadStarted = false;
+
+function loadBakedSfx() {
+  if (!ctx || bakedLoadStarted) return;
+  bakedLoadStarted = true;
+  for (const [kind, file] of Object.entries(BAKED_SFX) as [Sfx, string][]) {
+    fetch(file)
+      .then((r) => {
+        if (!r.ok) throw new Error(`${file} ${r.status}`);
+        return r.arrayBuffer();
+      })
+      .then((ab) => ctx!.decodeAudioData(ab))
+      .then((buf) => {
+        bakedBuffers[kind] = buf;
+      })
+      .catch(() => {
+        bakedBuffers[kind] = null;
+      });
+  }
+}
+
+/** Small QA surface, same spirit as voiceDiagnostics. */
+export function sfxDiagnostics() {
+  return {
+    loaded: Object.entries(bakedBuffers).filter(([, v]) => v).length,
+    dead: Object.entries(bakedBuffers)
+      .filter(([, v]) => v === null)
+      .map(([k]) => k),
+    total: Object.keys(BAKED_SFX).length,
+  };
+}
+
 /** Route a one-shot through a panner so the room has a left and a right. */
 function out(pan = 0, vol = 1): GainNode {
   const g = ctx!.createGain();
@@ -163,6 +247,15 @@ function out(pan = 0, vol = 1): GainNode {
 export function sfx(kind: Sfx, opts: SfxOpts = {}) {
   if (!ctx || ctx.state !== "running") return;
   const t = ctx.currentTime + 0.01;
+  const baked = bakedBuffers[kind];
+  if (baked) {
+    const bus = out(opts.pan ?? 0, (opts.vol ?? 1) * (BAKED_TRIM[kind] ?? 1));
+    const src = ctx.createBufferSource();
+    src.buffer = baked;
+    src.connect(bus);
+    src.start(t);
+    return;
+  }
   const bus = out(opts.pan ?? 0, opts.vol ?? 1);
   switch (kind) {
     case "print":
@@ -196,13 +289,19 @@ export function sfx(kind: Sfx, opts: SfxOpts = {}) {
       osc("sawtooth", 300, 160, t, 0.35, 0.12, bus);
       break;
     case "sting":
-      [110, 138.6, 164.8].forEach((f, i) => osc("sawtooth", f, f * 0.99, t + i * 0.02, 0.8, 0.16, bus));
+      [110, 138.6, 164.8].forEach((f, i) =>
+        osc("sawtooth", f, f * 0.99, t + i * 0.02, 0.8, 0.16, bus),
+      );
       break;
     case "chorus":
-      [660, 660, 880].forEach((f, i) => osc("square", f, f, t + i * 0.09, 0.07, 0.16, bus));
+      [660, 660, 880].forEach((f, i) =>
+        osc("square", f, f, t + i * 0.09, 0.07, 0.16, bus),
+      );
       break;
     case "review":
-      [523, 659, 784, 1047].forEach((f, i) => osc("triangle", f, f, t + i * 0.12, 0.25, 0.2, bus));
+      [523, 659, 784, 1047].forEach((f, i) =>
+        osc("triangle", f, f, t + i * 0.12, 0.25, 0.2, bus),
+      );
       break;
     case "flash":
       // a phone camera: blip + tiny shutter click
@@ -293,7 +392,10 @@ let musicStep = 0;
 let nextStepAt = 0;
 
 // two bars of 8ths: A A A C | D D E D | C C B A | G G A (turnaround up)
-const BASS_LINE = [55, 55, 55, 65.41, 73.42, 73.42, 82.41, 73.42, 65.41, 65.41, 61.74, 55, 49, 49, 55, 65.41];
+const BASS_LINE = [
+  55, 55, 55, 65.41, 73.42, 73.42, 82.41, 73.42, 65.41, 65.41, 61.74, 55, 49,
+  49, 55, 65.41,
+];
 
 function scheduleStep(step: number, t: number) {
   if (!ctx || !musicBus) return;
@@ -316,7 +418,8 @@ function scheduleStep(step: number, t: number) {
     const len = Math.ceil(ctx.sampleRate * 0.05);
     const buf = ctx.createBuffer(1, len, ctx.sampleRate);
     const d = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    for (let i = 0; i < len; i++)
+      d[i] = (Math.random() * 2 - 1) * (1 - i / len);
     const src = ctx.createBufferSource();
     src.buffer = buf;
     const hp = ctx.createBiquadFilter();
@@ -368,7 +471,9 @@ export function updateMusic(intensity: number, audible: boolean) {
   if (!ctx || ctx.state !== "running") return;
   if (!musicBus) startMusic();
   if (!musicBus) return;
-  musicLevel = audible ? MUSIC_GAIN * (0.7 + Math.min(1, Math.max(0, intensity)) * 0.6) : 0;
+  musicLevel = audible
+    ? MUSIC_GAIN * (0.7 + Math.min(1, Math.max(0, intensity)) * 0.6)
+    : 0;
   musicBus.gain.setTargetAtTime(musicLevel, ctx.currentTime, 0.6);
 }
 
@@ -389,7 +494,10 @@ interface Beds {
 
 let beds: Beds | null = null;
 
-function loopNoise(hp: number, lp: number): { src: AudioBufferSourceNode; g: GainNode } {
+function loopNoise(
+  hp: number,
+  lp: number,
+): { src: AudioBufferSourceNode; g: GainNode } {
   const len = ctx!.sampleRate * 2;
   const buf = ctx!.createBuffer(1, len, ctx!.sampleRate);
   const d = buf.getChannelData(0);
@@ -458,7 +566,9 @@ export function updateAmbience(lv: BedLevels, audible: boolean) {
   if (!beds) startAmbience();
   if (!beds) return;
   const m = audible ? 1 : 0;
-  beds.sizzle.forEach((g, i) => glide(g.gain, Math.min(1.4, lv.sizzle[i] ?? 0) * 0.13 * m));
+  beds.sizzle.forEach((g, i) =>
+    glide(g.gain, Math.min(1.4, lv.sizzle[i] ?? 0) * 0.13 * m),
+  );
   glide(beds.murmur.gain, (0.04 + lv.murmur * 0.08) * m);
   glide(beds.drone.gain, lv.drone * 0.22 * m);
   glide(beds.simmer.gain, (lv.simmer ?? 0) * 0.07 * m);

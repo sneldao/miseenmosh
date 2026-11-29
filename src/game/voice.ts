@@ -123,6 +123,19 @@ const NAMED: Record<string, string> = {
   "No bin. Cook everything.": "voice/petra-rule-nobin.mp3",
   "Short fuse. Move.": "voice/petra-rule-shortfuse.mp3",
   "Play it straight. Good.": "voice/petra-rule-none.mp3",
+  // service chyrons (introCopy.ts) — exact-text matches, picked up by speakLine
+  "Service, chef. First plate is honest.": "voice/petra-chyron-first.mp3",
+  "Second one — turn it. Then judge.": "voice/petra-chyron-second.mp3",
+  // coaching notes (serviceReview.ts petraCoachingNote) — the fixed lines a
+  // failing night earns; keys are the exact game strings, £ sign included
+  "Call tickets in ones. A station drowns at three, and a drowning station burns — and then it leaves.":
+    "voice/petra-note-walkouts.mp3",
+  "The rail is not a shelf. Oldest docket first: call it, fire it, judge it. Then the next one.":
+    "voice/petra-note-misses.mp3",
+  "The tiles cost £12 a plate. Send it back instead — it comes out golden the second time.":
+    "voice/petra-note-smashed.mp3",
+  "Inspect before you judge. The plate tells you everything; you only have to look.":
+    "voice/petra-note-served.mp3",
 };
 
 function playBakedByName(key: string): boolean {
@@ -197,7 +210,12 @@ function pickVoice(
 
 function say(
   text: string,
-  opts: { pitch?: number; rate?: number; seed?: number } = {},
+  opts: {
+    pitch?: number;
+    rate?: number;
+    seed?: number;
+    onEnd?: () => void;
+  } = {},
 ) {
   const s = synth();
   if (!s) return;
@@ -211,6 +229,15 @@ function say(
     u.pitch = opts.pitch ?? 1;
     u.rate = opts.rate ?? 1.05;
     u.volume = 0.9;
+    if (opts.onEnd) {
+      u.onend = () => {
+        try {
+          opts.onEnd!();
+        } catch {
+          /* a chained voice is still texture */
+        }
+      };
+    }
     s.speak(u);
   } catch {
     /* voice is texture, never load-bearing */
@@ -251,8 +278,14 @@ export function speakLine(text: string, seed = 1) {
 let reviewTimer: number | null = null;
 
 /** The review read-out: a beat after the sting, then stars and the quotable
- *  line. Slower and lower than the brigade so the critic owns the room. */
-export function speakReview(stars: number, quote: string) {
+ *  line. Slower and lower than the brigade so the critic owns the room. When
+ *  the night earned a coaching note, Petra leans in after the critic finishes
+ *  — her baked take if the file made it, her synth shadow if not. */
+export function speakReview(
+  stars: number,
+  quote: string,
+  coachingNote?: string | null,
+) {
   const starLine =
     stars >= 5
       ? "Five stars."
@@ -268,12 +301,20 @@ export function speakReview(stars: number, quote: string) {
   const text = `${starLine} ${quote.slice(0, 220)}`;
   if (reviewTimer !== null && typeof window !== "undefined")
     window.clearTimeout(reviewTimer);
+  const read = () => {
+    say(text, {
+      pitch: 0.86,
+      rate: 0.96,
+      seed: 3,
+      onEnd: coachingNote ? () => speakLine(coachingNote, 3) : undefined,
+    });
+  };
   if (typeof window === "undefined") {
-    say(text, { pitch: 0.86, rate: 0.96, seed: 3 });
+    read();
     return;
   }
   reviewTimer = window.setTimeout(() => {
     reviewTimer = null;
-    say(text, { pitch: 0.86, rate: 0.96, seed: 3 });
+    read();
   }, 430);
 }

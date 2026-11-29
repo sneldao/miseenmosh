@@ -67,6 +67,7 @@ import { deriveMood, spikeStrengths } from "./mood";
 import {
   buildServiceStory,
   nightAccounts,
+  petraCoachingNote,
   reviewNarration,
 } from "./serviceReview";
 import { resolveSideOrder, sideOrderFor } from "./serviceScore";
@@ -4235,7 +4236,17 @@ export const useGame = create<GameState>((set, get) => ({
         headline: story.headline,
       };
       sfx("review");
-      speakReview(stars, reviewNarration(review));
+      speakReview(
+        stars,
+        reviewNarration(review),
+        petraCoachingNote({
+          stars: review.stars,
+          walkouts: review.walkouts,
+          misses: review.misses,
+          smashed: review.smashed,
+          served: review.covers,
+        }),
+      );
       set({
         phase: "review",
         tickets,

@@ -1,0 +1,39 @@
+{
+  "scope": "fal production — dish reference images and 3D meshes",
+  "approval": "Owner approved fal cash work with pilot-first discipline (29 Nov), suggested cap $30.",
+  "providers": {
+    "fal": {
+      "account": "key in ~/.config/fal/key",
+      "cost_basis": "cash, metered per call"
+    }
+  },
+  "spend_usd": 0.34,
+  "jobs": [
+    {
+      "id": "dish-wellington-refimage-01",
+      "provider": "fal",
+      "model": "fal-ai/nano-banana",
+      "prompt": "A single portion of beef wellington, golden-brown puff pastry wrapped around beef with a visible medium-rare pink centre at one cut face, isolated on a plain white background, studio product photography, soft even lighting, three-quarter view, no plate, no garnish, no sauce, no shadow underneath",
+      "status": "generated_requires_visual_review",
+      "output": "assets/dishes/wellington-ref.png",
+      "image_url": "https://v3b.fal.media/files/b/0ab45a4a/twv5AfLa7fE8ugj3eoZ93_izbqtfWv.png",
+      "bytes": 1049061,
+      "sha256": "86c7cc45749146abc36646c79fedc70f112e6b4393a19bcce78fe1e7d47dfd8e",
+      "est_cost_usd": 0.04,
+      "generated_at": "2026-11-29T01:59:24.296Z"
+    },
+    {
+      "id": "dish-wellington-mesh-01",
+      "provider": "fal",
+      "model": "fal-ai/trellis-2",
+      "input_image": "https://v3b.fal.media/files/b/0ab45a4a/twv5AfLa7fE8ugj3eoZ93_izbqtfWv.png",
+      "status": "generated_requires_mesh_review",
+      "output": "assets/dishes/wellington.glb",
+      "bytes": 17402716,
+      "sha256": "eb3bf38b0c50859a6e008ac3447e63a6d104f3d396dbe9d5147cc42c0aaacd98",
+      "est_cost_usd": 0.3,
+      "response_keys": ["model_glb"],
+      "generated_at": "2026-11-29T02:02:07.865Z"
+    }
+  ]
+}
