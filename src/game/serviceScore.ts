@@ -16,12 +16,15 @@ export interface ServiceScore {
 }
 
 export function scoreService(f: ServiceScoreFacts): ServiceScore {
+  // thresholds are a real band: 82 is the expert ceiling a great night reaches
+  // (plate quality tops out near 88), and 72 is service you can earn with the
+  // verbs the pass gives you — coursing, bread, champagne, the menu feature
   const foodStars = f.served === 0 ? 0
-    : f.avgQuality >= 85 ? 3
+    : f.avgQuality >= 82 ? 3
       : f.avgQuality >= 72 ? 2
         : f.avgQuality >= 58 ? 1
           : 0;
-  const hospitalityStars = f.served > 0 && f.avgHospitality >= 75 ? 1 : 0;
+  const hospitalityStars = f.served > 0 && f.avgHospitality >= 72 ? 1 : 0;
   const brigadeStars = f.served >= 8 && f.misses === 0 && f.complaints === 0 && f.walkouts === 0 ? 1 : 0;
   const penalties = Math.min(2, f.misses + f.walkouts);
   return {
@@ -53,17 +56,17 @@ export function runningAverage(total: number, count: number): number {
 export function nearMissLine(f: ServiceScoreFacts, s: ServiceScore): string | null {
   if (s.stars >= 5) return null;
   const cands: { gap: number; line: string }[] = [];
-  if (f.served > 0 && f.avgQuality < 85) {
-    const next = f.avgQuality >= 72 ? 85 : f.avgQuality >= 58 ? 72 : 58;
+  if (f.served > 0 && f.avgQuality < 82) {
+    const next = f.avgQuality >= 72 ? 82 : f.avgQuality >= 58 ? 72 : 58;
     const gap = next - f.avgQuality;
     if (gap <= 5) {
       const star = next === 58 ? "first food star" : next === 72 ? "second food star" : "third food star";
       cands.push({ gap, line: `${Math.ceil(gap)} point${Math.ceil(gap) === 1 ? "" : "s"} of heat from the ${star} — ${next} needed, ${Math.round(f.avgQuality)} on the pass.` });
     }
   }
-  if (f.served > 0 && f.avgHospitality < 75) {
-    const gap = 75 - f.avgHospitality;
-    if (gap <= 5) cands.push({ gap, line: `${Math.ceil(gap)} point${Math.ceil(gap) === 1 ? "" : "s"} of warmth from the service star — 75 needed, ${Math.round(f.avgHospitality)} on the floor.` });
+  if (f.served > 0 && f.avgHospitality < 72) {
+    const gap = 72 - f.avgHospitality;
+    if (gap <= 5) cands.push({ gap, line: `${Math.ceil(gap)} point${Math.ceil(gap) === 1 ? "" : "s"} of warmth from the service star — 72 needed, ${Math.round(f.avgHospitality)} on the floor — send the bread out early.` });
   }
   const blemishes = f.misses + f.complaints + f.walkouts;
   if (f.served < 8 && blemishes === 0) {
