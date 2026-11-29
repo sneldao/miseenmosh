@@ -136,14 +136,19 @@ export function nightAccounts(a: {
   betCash: number;
   cash: number;
   debtTake: number;
-}): { covers: number; wages: number; breakage: number; net: number; nextCash: number } {
+}): { covers: number; food: number; wages: number; rent: number; breakage: number; net: number; nextCash: number } {
   const covers = a.covers * a.price;
+  // every plate was bought before it was sold — the supplier takes a third
+  const food = Math.round(covers * 0.28);
   // walked-out cooks still expect half pay — storming off doesn't kill the bill
   const wages = 30 * (a.cooks - a.walkedOut) + 15 * a.walkedOut;
+  // the rent scales with the room: a stall costs pennies, a name costs more.
+  // this is what makes a bad night actually hurt instead of merely disappoint.
+  const rent = a.price * 10;
   const breakage = a.smashed * 12;
-  const net = covers - wages - breakage;
+  const net = covers - food - wages - rent - breakage;
   const nextCash = a.cash + net + a.betCash - a.debtTake;
-  return { covers, wages, breakage, net, nextCash };
+  return { covers, food, wages, rent, breakage, net, nextCash };
 }
 
 /** The story, spoken or pasted: one flat narration of what actually happened. */

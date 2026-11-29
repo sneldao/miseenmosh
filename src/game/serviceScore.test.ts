@@ -19,7 +19,7 @@ describe("service scoring", () => {
 
   it("starts at zero and maps culinary quality to at most three stars", () => {
     expect(scoreService({ ...solid, served: 0, avgQuality: 0, avgHospitality: 0 }).stars).toBe(0);
-    expect(scoreService({ ...solid, avgQuality: 85 }).foodStars).toBe(3);
+    expect(scoreService({ ...solid, avgQuality: 82 }).foodStars).toBe(3);
     expect(scoreService({ ...solid, avgQuality: 72 }).foodStars).toBe(2);
     expect(scoreService({ ...solid, avgQuality: 58 }).foodStars).toBe(1);
     expect(scoreService({ ...solid, avgQuality: 57 }).foodStars).toBe(0);
@@ -67,14 +67,14 @@ describe("nightly side orders", () => {
 
 describe("the near-miss line", () => {
   it("names the closest path to the next star when the gap is small", () => {
-    const s = scoreService({ ...solid, avgQuality: 83 });
-    expect(nearMissLine({ ...solid, avgQuality: 83 }, s)).toContain("third food star");
-    expect(nearMissLine({ ...solid, avgQuality: 83 }, s)).toContain("83 on the pass");
+    const s = scoreService({ ...solid, avgQuality: 79 });
+    expect(nearMissLine({ ...solid, avgQuality: 79 }, s)).toContain("third food star");
+    expect(nearMissLine({ ...solid, avgQuality: 79 }, s)).toContain("79 on the pass");
   });
 
   it("picks the smallest gap among food, service and brigade", () => {
-    // hospitality 74 is one point away; food 80 is five; brigade needs three covers
-    const facts = { ...solid, avgQuality: 80, avgHospitality: 74, served: 5 };
+    // hospitality 70 is two points away; food 79 is three; brigade needs three covers
+    const facts = { ...solid, avgQuality: 79, avgHospitality: 70, served: 5 };
     const line = nearMissLine(facts, scoreService(facts))!;
     expect(line).toContain("warmth");
   });

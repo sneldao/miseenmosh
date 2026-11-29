@@ -87,6 +87,17 @@
   display: flex; gap: .45rem; width: max-content;
   max-width: calc(100vw - 16rem); overflow-x: auto; overflow-y: hidden; z-index: 20;
 }
+/* first person: the room holds the dockets, so the keys need a home */
+.rail-strip {
+  position: absolute; top: calc(1rem + .2rem); left: 50%; transform: translateX(-50%);
+  display: flex; gap: .3rem; z-index: 20; pointer-events: none;
+}
+.rail-key {
+  background: rgba(20, 13, 7, .88); color: #ffd9a0;
+  border: 1px solid rgba(176, 106, 42, .55); border-radius: 3px;
+  padding: .22rem .38rem; font-size: .66rem; letter-spacing: .05em; white-space: nowrap;
+}
+.rail-key b { color: #fff2d8; margin-right: .15rem; }
 .rail-more {
   align-self: flex-start; min-width: 2.4rem; padding: .45rem .5rem;
   background: rgba(20, 13, 7, .9); color: #ffd9a0;
