@@ -11,6 +11,7 @@ Everything else supports one of those two.
 | [design.md](design.md)                                 | Game specification: baseline behaviour, flagship direction and art/performance contract.                   |
 | [roadmap.md](roadmap.md)                               | 30-day build plan with checkboxes. Decisions tracked here.                                                 |
 | [player-attachment-plan.md](player-attachment-plan.md) | Current execution tracker: flagship M0–M3, six workstreams, acceptance and evidence.                       |
+| [Playtest — Nov 29](devlog/playtest-nov29.md) | Instrumented nine-night playtest across three skill profiles: the dead star band, the late-night spiral, the runaway economy, and the save that lost its brigade. |
 | [Flagship local proof](devlog/flagship-local-proof.md) | Verified connected route, renderer/resource observations and remaining acceptance gates.                   |
 | [Kitchen production plan](kitchen-production-plan.md)  | Next whole-room asset, animation and sound milestone; preserves the owner-approved faces.                  |
 | [heygen-video-contest.md](heygen-video-contest.md)     | HeyGen Video Contest candidate-film brief: Best Edit concept, footage budget, provenance and no-post gate. |
