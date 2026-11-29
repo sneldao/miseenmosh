@@ -11,6 +11,7 @@ const PROPS = [
   "bustub.glb",
   "tablesetting.glb",
   "wellington.glb",
+  "dishes/wellington-baked.glb",
 ];
 
 /** Warm the prop cache the moment the player commits (BEGIN RESIDENCY),

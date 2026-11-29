@@ -1,8 +1,31 @@
-import { useLayoutEffect, useMemo, useRef } from "react";
-import { CanvasTexture, CapsuleGeometry, ExtrudeGeometry, InstancedMesh, LatheGeometry, Matrix4, Quaternion, Euler, RepeatWrapping, Shape, ShapeGeometry, SRGBColorSpace, Vector3, Vector2 } from "three";
+import { Suspense, useLayoutEffect, useMemo, useRef } from "react";
+import {
+  Box3,
+  CanvasTexture,
+  CapsuleGeometry,
+  Color,
+  ExtrudeGeometry,
+  Group,
+  InstancedMesh,
+  LatheGeometry,
+  Matrix4,
+  Mesh,
+  MeshStandardMaterial,
+  Quaternion,
+  Euler,
+  RepeatWrapping,
+  Shape,
+  ShapeGeometry,
+  SRGBColorSpace,
+  Vector3,
+  Vector2,
+} from "three";
+import { useGLTF } from "@react-three/drei";
 import { INK, VERMILION } from "./artDirection";
 import { type DishCondition, conditionFromCooking } from "../game/culinary";
 import StaticMerge from "./StaticMerge";
+import PropBoundary from "./PropBoundary";
+import { modelUrl } from "./modelUrl";
 
 export interface FoodModelProps {
   dish: string;
@@ -65,13 +88,22 @@ function inkLoop(r: number, y: number, tube = 0.006) {
 
 /** where the sauce sits on the plate: in front of the food, inside the rim —
  *  shared with PlateCorrection so the whisk lands in the pool */
-export const SAUCE_CENTRE = [0.08, 0.30] as const;
+export const SAUCE_CENTRE = [0.08, 0.3] as const;
 /** Saved sauce forms one pool; split sauce separates into pools and oil beads.
  *  Pale lemon for scallop, herb sauce for mullet, gravy for Wellington and lamb. */
-function Sauce({ mode, color = GRAVY }: { mode: "saved" | "split"; color?: string }) {
+function Sauce({
+  mode,
+  color = GRAVY,
+}: {
+  mode: "saved" | "split";
+  color?: string;
+}) {
   if (mode === "saved") {
     return (
-      <mesh position={[SAUCE_CENTRE[0], 0.004, SAUCE_CENTRE[1]]} scale={[1, 0.10, 0.45]}>
+      <mesh
+        position={[SAUCE_CENTRE[0], 0.004, SAUCE_CENTRE[1]]}
+        scale={[1, 0.1, 0.45]}
+      >
         <sphereGeometry args={[0.16, 18, 10]} />
         <meshStandardMaterial color={color} roughness={0.45} />
       </mesh>
@@ -103,7 +135,11 @@ function Sauce({ mode, color = GRAVY }: { mode: "saved" | "split"; color?: strin
           ]}
         >
           <sphereGeometry args={[0.012, 8, 6]} />
-          <meshStandardMaterial color="#c99a4a" roughness={0.2} metalness={0.15} />
+          <meshStandardMaterial
+            color="#c99a4a"
+            roughness={0.2}
+            metalness={0.15}
+          />
         </mesh>
       ))}
     </group>
@@ -139,9 +175,18 @@ function hatchTexture(): CanvasTexture {
   g.fillRect(0, 0, 64, 64);
   g.strokeStyle = "rgba(48,44,43,0.16)";
   g.lineWidth = 1.5;
-  [[8, 12, 24, 8], [30, 20, 50, 14], [12, 34, 30, 40], [40, 44, 56, 38], [6, 52, 22, 58]].forEach(
-    ([x1, y1, x2, y2]) => { g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); }
-  );
+  [
+    [8, 12, 24, 8],
+    [30, 20, 50, 14],
+    [12, 34, 30, 40],
+    [40, 44, 56, 38],
+    [6, 52, 22, 58],
+  ].forEach(([x1, y1, x2, y2]) => {
+    g.beginPath();
+    g.moveTo(x1, y1);
+    g.lineTo(x2, y2);
+    g.stroke();
+  });
   const t = new CanvasTexture(c);
   t.wrapS = t.wrapT = RepeatWrapping;
   t.colorSpace = SRGBColorSpace;
@@ -150,7 +195,17 @@ function hatchTexture(): CanvasTexture {
 }
 
 /** an elliptical cap in the YZ plane (a cut face, normal +X) */
-function Cap({ radii, y, color, x = 0 }: { radii: [number, number]; y: number; color: string; x?: number }) {
+function Cap({
+  radii,
+  y,
+  color,
+  x = 0,
+}: {
+  radii: [number, number];
+  y: number;
+  color: string;
+  x?: number;
+}) {
   return (
     <group position={[x, y, 0]} rotation={[0, Math.PI / 2, 0]}>
       <mesh scale={[radii[0], radii[1], 1]}>
@@ -161,11 +216,21 @@ function Cap({ radii, y, color, x = 0 }: { radii: [number, number]; y: number; c
   );
 }
 
-function Wellington({ finish, technique }: { finish: "classic" | "herb"; technique: DishCondition["technique"] }) {
+function Wellington({
+  finish,
+  technique,
+}: {
+  finish: "classic" | "herb";
+  technique: DishCondition["technique"];
+}) {
   const { loaf, strip, slice } = useMemo(() => {
     const section = wellingtonSection();
     const loaf = new ExtrudeGeometry(section, {
-      depth: 0.4, bevelEnabled: true, bevelThickness: 0.015, bevelSize: 0.015, bevelSegments: 3,
+      depth: 0.4,
+      bevelEnabled: true,
+      bevelThickness: 0.015,
+      bevelSize: 0.015,
+      bevelSegments: 3,
     });
     loaf.rotateY(Math.PI / 2); // length along X, width along Z, Y stays food height
     loaf.translate(-0.22, 0, 0);
@@ -177,21 +242,53 @@ function Wellington({ finish, technique }: { finish: "classic" | "herb"; techniq
     stripShape.lineTo(0.15, 0.17);
     stripShape.quadraticCurveTo(0.08, 0.25, 0, 0.25);
     stripShape.quadraticCurveTo(-0.08, 0.25, -0.15, 0.17);
-    const strip = new ExtrudeGeometry(stripShape, { depth: 0.03, bevelEnabled: false });
+    const strip = new ExtrudeGeometry(stripShape, {
+      depth: 0.03,
+      bevelEnabled: false,
+    });
     strip.rotateY(Math.PI / 2);
-    const slice = new ExtrudeGeometry(section, { depth: 0.045, bevelEnabled: false });
+    const slice = new ExtrudeGeometry(section, {
+      depth: 0.045,
+      bevelEnabled: false,
+    });
     slice.rotateY(Math.PI / 2);
     return { loaf, strip, slice };
   }, []);
-  useLayoutEffect(() => () => { loaf.dispose(); strip.dispose(); slice.dispose(); }, [loaf, strip, slice]);
-  const crust = technique === "under" ? PASTRY_PALE : technique === "over" ? PASTRY_DARK : PASTRY;
-  const centre = technique === "under" ? "#a83a30" : technique === "over" ? "#8a7a68" : MEAT_PINK;
-  const stripColor = technique === "over" ? "#5f3d1d" : technique === "under" ? "#d8b078" : "#e8bd6a";
+  useLayoutEffect(
+    () => () => {
+      loaf.dispose();
+      strip.dispose();
+      slice.dispose();
+    },
+    [loaf, strip, slice],
+  );
+  const crust =
+    technique === "under"
+      ? PASTRY_PALE
+      : technique === "over"
+        ? PASTRY_DARK
+        : PASTRY;
+  const centre =
+    technique === "under"
+      ? "#a83a30"
+      : technique === "over"
+        ? "#8a7a68"
+        : MEAT_PINK;
+  const stripColor =
+    technique === "over"
+      ? "#5f3d1d"
+      : technique === "under"
+        ? "#d8b078"
+        : "#e8bd6a";
   const duxelles = "#4a3220";
   return (
     <group rotation={[0, -0.45, 0]}>
       <mesh geometry={loaf} castShadow>
-        <meshStandardMaterial color={crust} roughness={0.7} map={hatchTexture()} />
+        <meshStandardMaterial
+          color={crust}
+          roughness={0.7}
+          map={hatchTexture()}
+        />
       </mesh>
       {/* pastry bands following the dome, crossed by a lengthwise seam */}
       {[-0.16, -0.08, 0, 0.08, 0.14].map((x) => (
@@ -211,9 +308,17 @@ function Wellington({ finish, technique }: { finish: "classic" | "herb"; techniq
       </group>
       {/* two separately cut slices beside it */}
       {[0, 1].map((i) => (
-        <group key={i} position={[0.26 + i * 0.08, 0, -0.03 + i * 0.07]} rotation={[0, 0.15 + i * 0.2, 0]}>
+        <group
+          key={i}
+          position={[0.26 + i * 0.08, 0, -0.03 + i * 0.07]}
+          rotation={[0, 0.15 + i * 0.2, 0]}
+        >
           <mesh geometry={slice}>
-            <meshStandardMaterial color={crust} roughness={0.7} map={hatchTexture()} />
+            <meshStandardMaterial
+              color={crust}
+              roughness={0.7}
+              map={hatchTexture()}
+            />
           </mesh>
           <Cap radii={[0.11, 0.085]} y={0.135} color={duxelles} x={0.046} />
           <Cap radii={[0.075, 0.06]} y={0.135} color={centre} x={0.05} />
@@ -223,7 +328,11 @@ function Wellington({ finish, technique }: { finish: "classic" | "herb"; techniq
       {finish === "herb" ? (
         <group position={[0, 0.26, 0]}>
           {[0, 1, 2, 3].map((i) => (
-            <mesh key={i} position={[(i - 1.5) * 0.07, 0, (det(i, 7) - 0.5) * 0.1]} rotation={[0, det(i, 9) * 3, 0]}>
+            <mesh
+              key={i}
+              position={[(i - 1.5) * 0.07, 0, (det(i, 7) - 0.5) * 0.1]}
+              rotation={[0, det(i, 9) * 3, 0]}
+            >
               <boxGeometry args={[0.045, 0.006, 0.018]} />
               <meshStandardMaterial color={LEAF} roughness={0.8} />
             </mesh>
@@ -258,16 +367,42 @@ function Scallop({ technique }: { technique: DishCondition["technique"] }) {
   // missing sector, two radial faces close it
   const bodyH = technique === "over" ? 0.07 : 0.1;
   const faceColor =
-    technique === "under" ? "#cfd8d0" : technique === "over" ? "#c8b090" : "#f5eedd";
+    technique === "under"
+      ? "#cfd8d0"
+      : technique === "over"
+        ? "#c8b090"
+        : "#f5eedd";
   return (
     <group>
       <mesh position={[0, bodyH / 2, 0]} castShadow>
-        <cylinderGeometry args={[0.13, 0.115, bodyH, 20, 1, false, Math.PI / 4, Math.PI * 1.75]} />
-        <meshStandardMaterial color={technique === "under" ? "#d8c8b0" : technique === "over" ? "#b89a78" : "#f2e6cf"} roughness={0.55} />
+        <cylinderGeometry
+          args={[0.13, 0.115, bodyH, 20, 1, false, Math.PI / 4, Math.PI * 1.75]}
+        />
+        <meshStandardMaterial
+          color={
+            technique === "under"
+              ? "#d8c8b0"
+              : technique === "over"
+                ? "#b89a78"
+                : "#f2e6cf"
+          }
+          roughness={0.55}
+        />
       </mesh>
       <mesh position={[0, bodyH + 0.003, 0]}>
-        <cylinderGeometry args={[0.1, 0.1, 0.006, 20, 1, false, Math.PI / 4, Math.PI * 1.75]} />
-        <meshStandardMaterial color={technique === "under" ? "#8a5a2a" : technique === "over" ? "#6a4520" : "#c07a2e"} roughness={0.5} />
+        <cylinderGeometry
+          args={[0.1, 0.1, 0.006, 20, 1, false, Math.PI / 4, Math.PI * 1.75]}
+        />
+        <meshStandardMaterial
+          color={
+            technique === "under"
+              ? "#8a5a2a"
+              : technique === "over"
+                ? "#6a4520"
+                : "#c07a2e"
+          }
+          roughness={0.5}
+        />
       </mesh>
       {/* radial cut faces at the two edges of the missing wedge */}
       {[0, Math.PI / 4].map((a) => (
@@ -311,7 +446,16 @@ function RedMullet({ technique }: { technique: DishCondition["technique"] }) {
   return (
     <group>
       <mesh geometry={fillet} castShadow>
-        <meshStandardMaterial color={technique === "under" ? "#d8b8b0" : technique === "over" ? "#9a6a55" : FISH_PINK} roughness={0.55} />
+        <meshStandardMaterial
+          color={
+            technique === "under"
+              ? "#d8b8b0"
+              : technique === "over"
+                ? "#9a6a55"
+                : FISH_PINK
+          }
+          roughness={0.55}
+        />
       </mesh>
       {/* silvery skin sheen + score marks */}
       {[-1, 0, 1].map((i) => (
@@ -323,7 +467,9 @@ function RedMullet({ technique }: { technique: DishCondition["technique"] }) {
       {/* lemon wedge */}
       <group position={[0.22, 0.02, 0.16]} rotation={[0.2, 0.4, 0]}>
         <mesh>
-          <cylinderGeometry args={[0.06, 0.06, 0.025, 16, 1, false, 0, Math.PI / 2]} />
+          <cylinderGeometry
+            args={[0.06, 0.06, 0.025, 16, 1, false, 0, Math.PI / 2]}
+          />
           <meshStandardMaterial color="#f0d95a" roughness={0.6} />
         </mesh>
         <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0.013, 0]}>
@@ -352,7 +498,7 @@ function Risotto({ technique }: { technique: DishCondition["technique"] }) {
       v.set(
         (det(i, 1) - 0.5) * 0.3,
         0.05 + det(i, 2) * (technique === "under" ? 0.06 : 0.04),
-        (det(i, 3) - 0.5) * 0.3
+        (det(i, 3) - 0.5) * 0.3,
       );
       e.set(det(i, 4) * 3, det(i, 5) * 3, det(i, 6) * 3);
       q.setFromEuler(e);
@@ -363,9 +509,26 @@ function Risotto({ technique }: { technique: DishCondition["technique"] }) {
   }, [technique]);
   return (
     <group>
-      <mesh position={[0, 0.03, 0]} scale={[1, technique === "over" ? 0.95 : technique === "under" ? 0.45 : 0.55, 1]} castShadow>
+      <mesh
+        position={[0, 0.03, 0]}
+        scale={[
+          1,
+          technique === "over" ? 0.95 : technique === "under" ? 0.45 : 0.55,
+          1,
+        ]}
+        castShadow
+      >
         <sphereGeometry args={[0.2, 18, 12]} />
-        <meshStandardMaterial color={technique === "under" ? "#d8c890" : technique === "over" ? "#e8d09a" : "#efe0b0"} roughness={0.7} />
+        <meshStandardMaterial
+          color={
+            technique === "under"
+              ? "#d8c890"
+              : technique === "over"
+                ? "#e8d09a"
+                : "#efe0b0"
+          }
+          roughness={0.7}
+        />
       </mesh>
       {technique === "under" && (
         <mesh position={[0.02, 0.008, 0.04]} scale={[1, 0.08, 1]}>
@@ -374,11 +537,18 @@ function Risotto({ technique }: { technique: DishCondition["technique"] }) {
         </mesh>
       )}
       <instancedMesh ref={grains} args={[grainGeo, undefined, count]}>
-        <meshStandardMaterial color={technique === "under" ? "#faf0cc" : "#f5e9c0"} roughness={0.65} />
+        <meshStandardMaterial
+          color={technique === "under" ? "#faf0cc" : "#f5e9c0"}
+          roughness={0.65}
+        />
       </instancedMesh>
       {/* saffron threads */}
       {[0, 1, 2].map((i) => (
-        <mesh key={i} position={[(det(i, 11) - 0.5) * 0.16, 0.1, (det(i, 13) - 0.5) * 0.16]} rotation={[0, det(i, 15) * 3, Math.PI / 2]}>
+        <mesh
+          key={i}
+          position={[(det(i, 11) - 0.5) * 0.16, 0.1, (det(i, 13) - 0.5) * 0.16]}
+          rotation={[0, det(i, 15) * 3, Math.PI / 2]}
+        >
           <cylinderGeometry args={[0.003, 0.003, 0.05, 4]} />
           <meshStandardMaterial color={VERMILION} roughness={0.7} />
         </mesh>
@@ -392,7 +562,13 @@ function LambChop({ technique }: { technique: DishCondition["technique"] }) {
     const s = new Shape();
     s.absarc(0, 0, 0.12, 0, Math.PI * 2);
     s.holes.push(new Shape().absarc(0.02, 0.01, 0.035, 0, Math.PI * 2, true));
-    const g = new ExtrudeGeometry(s, { depth: 0.045, bevelEnabled: true, bevelThickness: 0.01, bevelSize: 0.01, bevelSegments: 2 });
+    const g = new ExtrudeGeometry(s, {
+      depth: 0.045,
+      bevelEnabled: true,
+      bevelThickness: 0.01,
+      bevelSize: 0.01,
+      bevelSegments: 2,
+    });
     g.rotateX(-Math.PI / 2);
     return g;
   }, []);
@@ -400,7 +576,16 @@ function LambChop({ technique }: { technique: DishCondition["technique"] }) {
   return (
     <group>
       <mesh geometry={meat} position={[0, 0.02, 0]} castShadow>
-        <meshStandardMaterial color={technique === "under" ? "#7a3a34" : technique === "over" ? "#8a8278" : "#a86a58"} roughness={0.7} />
+        <meshStandardMaterial
+          color={
+            technique === "under"
+              ? "#7a3a34"
+              : technique === "over"
+                ? "#8a8278"
+                : "#a86a58"
+          }
+          roughness={0.7}
+        />
       </mesh>
       {/* cut face + bone */}
       <mesh position={[0, 0.052, 0]} scale={[0.8, 1, 0.8]}>
@@ -415,21 +600,40 @@ function LambChop({ technique }: { technique: DishCondition["technique"] }) {
         <sphereGeometry args={[0.028, 8, 8]} />
         <meshStandardMaterial color="#efe6d0" roughness={0.7} />
       </mesh>
-
     </group>
   );
 }
 
 function Pommes({ technique }: { technique: DishCondition["technique"] }) {
   const swirl = useMemo(() => {
-    const pts = [new Vector2(0.001, 0), new Vector2(0.16, 0.01), new Vector2(0.13, 0.05), new Vector2(0.09, 0.09), new Vector2(0.05, 0.12), new Vector2(0.001, 0.14)];
+    const pts = [
+      new Vector2(0.001, 0),
+      new Vector2(0.16, 0.01),
+      new Vector2(0.13, 0.05),
+      new Vector2(0.09, 0.09),
+      new Vector2(0.05, 0.12),
+      new Vector2(0.001, 0.14),
+    ];
     return new LatheGeometry(pts, 24);
   }, []);
   useLayoutEffect(() => () => swirl.dispose(), [swirl]);
   return (
     <group>
-      <mesh geometry={swirl} scale={technique === "over" ? [0.8, 1.35, 0.8] : [1, 1, 1]} castShadow>
-        <meshStandardMaterial color={technique === "under" ? "#d0bf98" : technique === "over" ? "#e8d8b0" : CREAM_FOOD} roughness={0.5} />
+      <mesh
+        geometry={swirl}
+        scale={technique === "over" ? [0.8, 1.35, 0.8] : [1, 1, 1]}
+        castShadow
+      >
+        <meshStandardMaterial
+          color={
+            technique === "under"
+              ? "#d0bf98"
+              : technique === "over"
+                ? "#e8d8b0"
+                : CREAM_FOOD
+          }
+          roughness={0.5}
+        />
       </mesh>
       {/* undercooked: distinct lumps the masher missed */}
       {technique === "under" &&
@@ -437,7 +641,14 @@ function Pommes({ technique }: { technique: DishCondition["technique"] }) {
           const a = det(i, 21) * Math.PI * 2;
           const r = 0.05 + det(i, 23) * 0.07;
           return (
-            <mesh key={i} position={[Math.cos(a) * r, 0.045 + det(i, 25) * 0.06, Math.sin(a) * r]}>
+            <mesh
+              key={i}
+              position={[
+                Math.cos(a) * r,
+                0.045 + det(i, 25) * 0.06,
+                Math.sin(a) * r,
+              ]}
+            >
               <sphereGeometry args={[0.016 + det(i, 27) * 0.008, 7, 6]} />
               <meshStandardMaterial color="#e0d0a8" roughness={0.8} />
             </mesh>
@@ -458,24 +669,73 @@ function Pommes({ technique }: { technique: DishCondition["technique"] }) {
   );
 }
 
-function Foie({ technique, collapsed }: { technique: DishCondition["technique"]; collapsed: boolean }) {
+function Foie({
+  technique,
+  collapsed,
+}: {
+  technique: DishCondition["technique"];
+  collapsed: boolean;
+}) {
   return (
     <group>
       {[-0.1, 0.11].map((px, i) => (
-        <group key={i} position={[px, 0, i * 0.06 - 0.02]} scale={technique === "under" ? [1.1, 0.6, 1.1] : [1, 1, 1]}>
+        <group
+          key={i}
+          position={[px, 0, i * 0.06 - 0.02]}
+          scale={technique === "under" ? [1.1, 0.6, 1.1] : [1, 1, 1]}
+        >
           <mesh position={[0, 0.04, 0]} castShadow>
             {/* a collapsed medallion loses a sector — a torn piece sits beside it */}
-            <cylinderGeometry args={[0.095, 0.095, 0.08, 18, 1, false, 0, collapsed && i === 0 ? Math.PI * 1.65 : Math.PI * 2]} />
-            <meshStandardMaterial color={technique === "under" ? "#c8a88a" : technique === "over" ? "#a8886a" : "#d9b99a"} roughness={0.55} side={2} />
+            <cylinderGeometry
+              args={[
+                0.095,
+                0.095,
+                0.08,
+                18,
+                1,
+                false,
+                0,
+                collapsed && i === 0 ? Math.PI * 1.65 : Math.PI * 2,
+              ]}
+            />
+            <meshStandardMaterial
+              color={
+                technique === "under"
+                  ? "#c8a88a"
+                  : technique === "over"
+                    ? "#a8886a"
+                    : "#d9b99a"
+              }
+              roughness={0.55}
+              side={2}
+            />
           </mesh>
           <mesh position={[0, 0.082, 0]}>
-            <cylinderGeometry args={[0.078, 0.078, 0.004, 18, 1, false, 0, collapsed && i === 0 ? Math.PI * 1.65 : Math.PI * 2]} />
+            <cylinderGeometry
+              args={[
+                0.078,
+                0.078,
+                0.004,
+                18,
+                1,
+                false,
+                0,
+                collapsed && i === 0 ? Math.PI * 1.65 : Math.PI * 2,
+              ]}
+            />
             <meshStandardMaterial color="#efd9c0" roughness={0.6} side={2} />
           </mesh>
           {/* overcooked foie dries into crumbles on the surface */}
           {technique === "over" &&
             [0, 1, 2].map((j) => (
-              <mesh key={j} position={[(det(j, 31 + i) - 0.5) * 0.12, 0.09, (det(j, 33 + i) - 0.5) * 0.12]}>
+              <mesh
+                key={j}
+                position={[
+                  (det(j, 31 + i) - 0.5) * 0.12,
+                  0.09,
+                  (det(j, 33 + i) - 0.5) * 0.12,
+                ]}
+              >
                 <sphereGeometry args={[0.009, 6, 5]} />
                 <meshStandardMaterial color="#8a6a52" roughness={0.9} />
               </mesh>
@@ -485,7 +745,14 @@ function Foie({ technique, collapsed }: { technique: DishCondition["technique"];
       {collapsed && (
         <group position={[-0.02, 0, 0.1]}>
           {[0, 1].map((i) => (
-            <mesh key={i} position={[det(i, 37) * 0.05, 0.015 + i * 0.01, det(i, 39) * 0.04]}>
+            <mesh
+              key={i}
+              position={[
+                det(i, 37) * 0.05,
+                0.015 + i * 0.01,
+                det(i, 39) * 0.04,
+              ]}
+            >
               <boxGeometry args={[0.03, 0.025, 0.028]} />
               <meshStandardMaterial color="#d9b99a" roughness={0.7} />
             </mesh>
@@ -508,9 +775,22 @@ function Foie({ technique, collapsed }: { technique: DishCondition["technique"];
   );
 }
 
-function Souffle({ technique, collapsed }: { technique: DishCondition["technique"]; collapsed: boolean }) {
+function Souffle({
+  technique,
+  collapsed,
+}: {
+  technique: DishCondition["technique"];
+  collapsed: boolean;
+}) {
   const ramekin = useMemo(() => {
-    const pts = [new Vector2(0.001, 0), new Vector2(0.11, 0), new Vector2(0.115, 0.12), new Vector2(0.105, 0.12), new Vector2(0.1, 0.02), new Vector2(0.001, 0.02)];
+    const pts = [
+      new Vector2(0.001, 0),
+      new Vector2(0.11, 0),
+      new Vector2(0.115, 0.12),
+      new Vector2(0.105, 0.12),
+      new Vector2(0.1, 0.02),
+      new Vector2(0.001, 0.02),
+    ];
     return new LatheGeometry(pts, 24);
   }, []);
   useLayoutEffect(() => () => ramekin.dispose(), [ramekin]);
@@ -529,9 +809,26 @@ function Souffle({ technique, collapsed }: { technique: DishCondition["technique
         </group>
       ))}
       {/* the rise: proud dome, or a sad collapse */}
-      <mesh position={[0, collapsed ? 0.125 : 0.16, 0]} scale={[1, collapsed ? 0.3 : 1, 1]} castShadow>
-        <sphereGeometry args={[0.105, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2]} />
-        <meshStandardMaterial color={collapsed ? "#b08a5a" : technique === "under" ? "#d8c090" : technique === "over" ? "#8a5c30" : "#e2b25a"} roughness={0.6} />
+      <mesh
+        position={[0, collapsed ? 0.125 : 0.16, 0]}
+        scale={[1, collapsed ? 0.3 : 1, 1]}
+        castShadow
+      >
+        <sphereGeometry
+          args={[0.105, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2]}
+        />
+        <meshStandardMaterial
+          color={
+            collapsed
+              ? "#b08a5a"
+              : technique === "under"
+                ? "#d8c090"
+                : technique === "over"
+                  ? "#8a5c30"
+                  : "#e2b25a"
+          }
+          roughness={0.6}
+        />
       </mesh>
       {collapsed && (
         <mesh position={[0, 0.13, 0]} rotation={[0, 0.5, 0]}>
@@ -543,28 +840,68 @@ function Souffle({ technique, collapsed }: { technique: DishCondition["technique
   );
 }
 
-function Tart({ technique, collapsed }: { technique: DishCondition["technique"]; collapsed: boolean }) {
+function Tart({
+  technique,
+  collapsed,
+}: {
+  technique: DishCondition["technique"];
+  collapsed: boolean;
+}) {
   const shell = useMemo(() => {
-    const pts = [new Vector2(0.001, 0), new Vector2(0.13, 0.005), new Vector2(0.145, 0.04), new Vector2(0.15, 0.055)];
+    const pts = [
+      new Vector2(0.001, 0),
+      new Vector2(0.13, 0.005),
+      new Vector2(0.145, 0.04),
+      new Vector2(0.15, 0.055),
+    ];
     // a collapsed shell loses a sector outright
-    return new LatheGeometry(pts, 28, 0, collapsed ? Math.PI * 1.6 : Math.PI * 2);
+    return new LatheGeometry(
+      pts,
+      28,
+      0,
+      collapsed ? Math.PI * 1.6 : Math.PI * 2,
+    );
   }, [collapsed]);
   useLayoutEffect(() => () => shell.dispose(), [shell]);
   // LatheGeometry sweeps from +Z around +Y — a missing 1.6π..2π sector takes
   // flutes 11..13 with it; crumbs spill into that same gap
-  const flutes = collapsed ? Array.from({ length: 11 }, (_, i) => i) : Array.from({ length: 14 }, (_, i) => i);
+  const flutes = collapsed
+    ? Array.from({ length: 11 }, (_, i) => i)
+    : Array.from({ length: 14 }, (_, i) => i);
   return (
     <group>
       <mesh geometry={shell} castShadow>
-        <meshStandardMaterial color={technique === "under" ? "#caa870" : technique === "over" ? "#8a5c2e" : "#caa258"} roughness={0.7} side={2} />
+        <meshStandardMaterial
+          color={
+            technique === "under"
+              ? "#caa870"
+              : technique === "over"
+                ? "#8a5c2e"
+                : "#caa258"
+          }
+          roughness={0.7}
+          side={2}
+        />
       </mesh>
       {/* fluted rim — three flutes go with the missing sector */}
       {flutes.map((i) => {
         const a = (i * Math.PI * 2) / 14;
         return (
-          <mesh key={i} position={[Math.sin(a) * 0.145, 0.055, Math.cos(a) * 0.145]}>
+          <mesh
+            key={i}
+            position={[Math.sin(a) * 0.145, 0.055, Math.cos(a) * 0.145]}
+          >
             <sphereGeometry args={[0.02, 8, 6]} />
-            <meshStandardMaterial color={technique === "under" ? "#c8a070" : technique === "over" ? "#8a5c2e" : "#d9b268"} roughness={0.7} />
+            <meshStandardMaterial
+              color={
+                technique === "under"
+                  ? "#c8a070"
+                  : technique === "over"
+                    ? "#8a5c2e"
+                    : "#d9b268"
+              }
+              roughness={0.7}
+            />
           </mesh>
         );
       })}
@@ -573,7 +910,10 @@ function Tart({ technique, collapsed }: { technique: DishCondition["technique"];
         [0, 1, 2].map((i) => {
           const a = Math.PI * (1.68 + i * 0.1);
           return (
-            <mesh key={i} position={[Math.sin(a) * 0.17, 0.008, Math.cos(a) * 0.17]}>
+            <mesh
+              key={i}
+              position={[Math.sin(a) * 0.17, 0.008, Math.cos(a) * 0.17]}
+            >
               <sphereGeometry args={[0.012 + det(i, 41) * 0.008, 6, 5]} />
               <meshStandardMaterial color="#caa258" roughness={0.85} />
             </mesh>
@@ -585,7 +925,11 @@ function Tart({ technique, collapsed }: { technique: DishCondition["technique"];
         <meshStandardMaterial color="#efd98f" roughness={0.4} />
       </mesh>
       {technique === "under" && (
-        <mesh position={[0.1, 0.012, 0.08]} rotation={[0, 0.7, 0]} scale={[1, 0.15, 0.55]}>
+        <mesh
+          position={[0.1, 0.012, 0.08]}
+          rotation={[0, 0.7, 0]}
+          scale={[1, 0.15, 0.55]}
+        >
           <sphereGeometry args={[0.1, 12, 8]} />
           <meshStandardMaterial color="#efd98f" roughness={0.35} />
         </mesh>
@@ -595,7 +939,11 @@ function Tart({ technique, collapsed }: { technique: DishCondition["technique"];
         [0, 1, 2].map((i) => {
           const a = (i * Math.PI * 2) / 3 + 0.5;
           return (
-            <mesh key={i} position={[Math.cos(a) * 0.13, 0.058, Math.sin(a) * 0.13]} rotation={[0, -a, 0.5]}>
+            <mesh
+              key={i}
+              position={[Math.cos(a) * 0.13, 0.058, Math.sin(a) * 0.13]}
+              rotation={[0, -a, 0.5]}
+            >
               <boxGeometry args={[0.035, 0.004, 0.006]} />
               <meshStandardMaterial color={INK} roughness={0.9} />
             </mesh>
@@ -608,7 +956,10 @@ function Tart({ technique, collapsed }: { technique: DishCondition["technique"];
         return (
           <mesh key={i} position={[Math.cos(a) * r, 0.075, Math.sin(a) * r]}>
             <sphereGeometry args={[0.024, 10, 8]} />
-            <meshStandardMaterial color={i % 2 ? BERRY : "#3a4a8a"} roughness={0.35} />
+            <meshStandardMaterial
+              color={i % 2 ? BERRY : "#3a4a8a"}
+              roughness={0.35}
+            />
           </mesh>
         );
       })}
@@ -617,12 +968,59 @@ function Tart({ technique, collapsed }: { technique: DishCondition["technique"];
 }
 
 /** Unknown dish: an honest piece of cooked food, not a disguised named dish. */
+/** The Trellis-baked Wellington (assets/dishes/bake.mjs — fal nano-banana
+ *  reference → Trellis 2 mesh → gltf-transform optimize). One fixed mesh, so
+ *  the procedural loaf stays the authority for condition reading: the baked
+ *  take carries ideal and near-ideal plates, while clearly under/over plates
+ *  fall back to the parametric version whose cut face tells the doneness
+ *  story honestly. Tint multiplies can only darken, and the herb finish is a
+ *  procedural extra the mesh does not know. */
+function BakedWellingtonModel({
+  technique,
+}: {
+  technique: DishCondition["technique"];
+}) {
+  const { scene } = useGLTF(modelUrl("dishes/wellington-baked.glb"));
+  const model = useMemo(() => {
+    const m = scene.clone(true);
+    m.updateMatrixWorld(true);
+    const box = new Box3().setFromObject(m);
+    const dims = box.getSize(new Vector3());
+    const c = box.getCenter(new Vector3());
+    m.position.set(-c.x, -box.min.y, -c.z);
+    const tint =
+      technique === "over"
+        ? new Color("#8a5a30")
+        : technique === "under"
+          ? new Color("#fff0d8")
+          : new Color("#ffffff");
+    m.traverse((node) => {
+      const mesh = node as Mesh;
+      if (!mesh.isMesh) return;
+      mesh.userData.staticMerge = false;
+      const mat = (mesh.material as MeshStandardMaterial).clone();
+      mat.color.copy(tint);
+      mat.roughness = Math.min(1, (mat.roughness ?? 0.7) + 0.1);
+      mesh.material = mat;
+      mesh.castShadow = true;
+    });
+    const wrap = new Group();
+    wrap.add(m);
+    wrap.scale.setScalar(0.44 / Math.max(dims.x, dims.z));
+    return wrap;
+  }, [scene, technique]);
+  return <primitive object={model} />;
+}
+
 function Fallback({ quality }: { quality: number }) {
   return (
     <group>
       <mesh position={[0, 0.035, 0]} castShadow>
         <cylinderGeometry args={[0.12, 0.14, 0.07, 14]} />
-        <meshStandardMaterial color={quality < 45 ? "#8a6a44" : "#b88a52"} roughness={0.65} />
+        <meshStandardMaterial
+          color={quality < 45 ? "#8a6a44" : "#b88a52"}
+          roughness={0.65}
+        />
       </mesh>
       <mesh position={[0.14, 0.006, 0.1]} scale={[1, 0.12, 0.7]}>
         <sphereGeometry args={[0.12, 12, 8]} />
@@ -643,15 +1041,41 @@ export default function FoodModel({
   // legacy callers without a condition get a pure, deterministic derivation —
   // quality is already qualityOfCondition's output in the live path, so the
   // resulting fields agree with what the state layer stored
-  const eff = condition ?? conditionFromCooking(dish, quality, {
-    sauce,
-    recipeFinish: finish,
-  });
+  const eff =
+    condition ??
+    conditionFromCooking(dish, quality, {
+      sauce,
+      recipeFinish: finish,
+    });
   const technique = eff.technique;
-  const sauceState = eff.sauce === "none" ? null : eff.sauce === "split" ? ("split" as const) : ("saved" as const);
+  const sauceState =
+    eff.sauce === "none"
+      ? null
+      : eff.sauce === "split"
+        ? ("split" as const)
+        : ("saved" as const);
+  const proceduralWellington = (
+    <Wellington finish={eff.recipeFinish} technique={technique} />
+  );
+  // the baked mesh carries plates it can portray honestly: a right cook
+  // reads as its pink-centred self, and over darkens correctly under the
+  // tint. Undercooked (a raw centre the mesh cannot show), collapsed, and
+  // the herb finish stay procedural — the cut face must not lie.
+  const bakedWellington =
+    technique !== "under" &&
+    eff.structure !== "collapsed" &&
+    eff.recipeFinish !== "herb";
   const body =
     dish === "Beef Wellington" ? (
-      <Wellington finish={eff.recipeFinish} technique={technique} />
+      bakedWellington ? (
+        <PropBoundary fallback={proceduralWellington}>
+          <Suspense fallback={proceduralWellington}>
+            <BakedWellingtonModel technique={technique} />
+          </Suspense>
+        </PropBoundary>
+      ) : (
+        proceduralWellington
+      )
     ) : dish === "Scallop, one" ? (
       <Scallop technique={technique} />
     ) : dish === "Red mullet, crying" ? (
@@ -665,7 +1089,10 @@ export default function FoodModel({
     ) : dish === "Foie torchon" ? (
       <Foie technique={technique} collapsed={eff.structure === "collapsed"} />
     ) : dish === "Soufflé (weeping)" ? (
-      <Souffle technique={technique} collapsed={eff.structure === "collapsed"} />
+      <Souffle
+        technique={technique}
+        collapsed={eff.structure === "collapsed"}
+      />
     ) : dish === "Tart of the day" ? (
       <Tart technique={technique} collapsed={eff.structure === "collapsed"} />
     ) : (
@@ -676,28 +1103,36 @@ export default function FoodModel({
   return (
     <group scale={scale}>
       <StaticMerge key={bakeKey}>
-      {/* a hurried plate lands off-centre, slightly turned, and leaves
+        {/* a hurried plate lands off-centre, slightly turned, and leaves
           three honest smears/crumbs near the rim */}
-      <group position={hurried ? [0.045, 0, -0.035] : [0, 0, 0]} rotation={hurried ? [0, 0.18, 0] : [0, 0, 0]}>
-        {body}
-      </group>
-      {sauceState && <Sauce mode={sauceState} color={SAUCE_COLOR[dish] ?? GRAVY} />}
-      {hurried &&
-        [0, 1, 2].map((i) => {
-          const a = det(i, 47) * Math.PI * 2;
-          const r = 0.3 + det(i, 49) * 0.1;
-          return (
-            <mesh
-              key={i}
-              position={[Math.cos(a) * r, 0.006, Math.sin(a) * r]}
-              scale={[1, 0.25, 0.6]}
-              rotation={[0, det(i, 51) * 3, 0]}
-            >
-              <sphereGeometry args={[0.022 + det(i, 53) * 0.01, 8, 6]} />
-              <meshStandardMaterial color={i === 2 ? "#d9cba0" : SAUCE_COLOR[dish] ?? GRAVY} roughness={0.6} />
-            </mesh>
-          );
-        })}
+        <group
+          position={hurried ? [0.045, 0, -0.035] : [0, 0, 0]}
+          rotation={hurried ? [0, 0.18, 0] : [0, 0, 0]}
+        >
+          {body}
+        </group>
+        {sauceState && (
+          <Sauce mode={sauceState} color={SAUCE_COLOR[dish] ?? GRAVY} />
+        )}
+        {hurried &&
+          [0, 1, 2].map((i) => {
+            const a = det(i, 47) * Math.PI * 2;
+            const r = 0.3 + det(i, 49) * 0.1;
+            return (
+              <mesh
+                key={i}
+                position={[Math.cos(a) * r, 0.006, Math.sin(a) * r]}
+                scale={[1, 0.25, 0.6]}
+                rotation={[0, det(i, 51) * 3, 0]}
+              >
+                <sphereGeometry args={[0.022 + det(i, 53) * 0.01, 8, 6]} />
+                <meshStandardMaterial
+                  color={i === 2 ? "#d9cba0" : (SAUCE_COLOR[dish] ?? GRAVY)}
+                  roughness={0.6}
+                />
+              </mesh>
+            );
+          })}
       </StaticMerge>
     </group>
   );
