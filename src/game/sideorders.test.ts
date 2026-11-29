@@ -6,6 +6,7 @@ vi.mock("./sound", () => ({
   setMasterMuted: vi.fn(),
 }));
 vi.mock("./voice", () => ({
+  speakBaked: vi.fn(),
   speakChorus: vi.fn(),
   speakLine: vi.fn(),
   speakReview: vi.fn(),

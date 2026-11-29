@@ -75,6 +75,44 @@ const LINES = [
   { key: "petra-note-served", text: "Inspect before you judge. The plate tells you everything; you only have to look." },
 ];
 
+
+// The pass calls the room (src/game/state.ts shoutLine): the fire call on
+// every ticket and SERVICE on every clean plate. Keys are the exact strings
+// shoutLine builds — the spoken take drops the menu's parenthetical poetry
+// into natural kitchen short-hand. All Petra: the pass is her voice.
+const PASS_CALLS = [
+  { key: "petra-fire-scallop",   match: "Firing Scallop, one!",           text: "Firing scallop, one!" },
+  { key: "petra-fire-wellington",match: "Firing Beef Wellington!",        text: "Firing Wellington!" },
+  { key: "petra-fire-mullet",    match: "Firing Red mullet, crying!",     text: "Firing mullet — crying!" },
+  { key: "petra-fire-risotto",   match: "Firing Risotto (stood up)!",     text: "Firing risotto — stood up!" },
+  { key: "petra-fire-lambsauce", match: "Firing Lamb sauce (missing)!",   text: "Firing lamb sauce — missing!" },
+  { key: "petra-fire-pommes",    match: "Firing Pommes purée!",           text: "Firing pommes purée!" },
+  { key: "petra-fire-foie",      match: "Firing Foie torchon!",           text: "Firing foie torchon!" },
+  { key: "petra-fire-souffle",   match: "Firing Soufflé (weeping)!",      text: "Firing soufflé — weeping!" },
+  { key: "petra-fire-tart",      match: "Firing Tart of the day!",        text: "Firing tart of the day!" },
+  { key: "petra-service-call",   match: "Service!",                       text: "Service!" },
+];
+
+// Petra's untargeted rage (CHEF_BARKS in src/game/barks.ts) — the fixed
+// strings, index-keyed like the chorus so voice.ts wiring stays mechanical.
+// The templated station/grudge barks carry cook names and stay text-only.
+const CHEF_BARK_LINES = [
+  "IT'S STILL RAW.",
+  "WHERE'S THE LAMB SAUCE?",
+  "Perfection is a thousand small things. Do one of them.",
+  "It's not the pan. It's you.",
+  "My grandmother plates faster. She's dead.",
+  "The pass does not forgive.",
+  "Season it like you mean it.",
+  "This is a kitchen, not a group therapy session.",
+  "You're so raw you're still swimming.",
+  "This wouldn't pass at a food fight.",
+  "It needs… everything.",
+  "The garnish gave up. Like you.",
+  "I have seen better technique in a food blender.",
+  "One day you'll make me proud. It is not today.",
+];
+
 async function tts(text, who, rate = 1.0) {
   const v = VOICES[who];
   const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${v.id}`, {
@@ -122,6 +160,30 @@ for (const line of LINES) {
   execFileSync("ffmpeg", ["-y", "-i", path, "-af", "loudnorm=I=-19:TP=-1.5:LRA=11", "-c:a", "libmp3lame", "-q:a", "4", join(OUT, `${line.key}.mp3`)], { stdio: "pipe" });
   named[line.key] = `${line.key}.mp3`;
   console.log(`  → public/voice/${line.key}.mp3 (petra)`);
+}
+
+
+for (const line of PASS_CALLS) {
+  const path = stem(line.key, "petra");
+  if (!existsSync(path)) {
+    console.log(`gen ${line.key}: "${line.text}"`);
+    writeFileSync(path, await tts(line.text, "petra"));
+  }
+  execFileSync("ffmpeg", ["-y", "-i", path, "-af", "loudnorm=I=-19:TP=-1.5:LRA=11", "-c:a", "libmp3lame", "-q:a", "4", join(OUT, `${line.key}.mp3`)], { stdio: "pipe" });
+  named[line.key] = `${line.key}.mp3`;
+  console.log(`  → public/voice/${line.key}.mp3 (petra)`);
+}
+
+for (let i = 0; i < CHEF_BARK_LINES.length; i++) {
+  const key = `petra-bark-${i}`;
+  const path = stem(key, "petra");
+  if (!existsSync(path)) {
+    console.log(`gen ${key}: "${CHEF_BARK_LINES[i]}"`);
+    writeFileSync(path, await tts(CHEF_BARK_LINES[i], "petra"));
+  }
+  execFileSync("ffmpeg", ["-y", "-i", path, "-af", "loudnorm=I=-19:TP=-1.5:LRA=11", "-c:a", "libmp3lame", "-q:a", "4", join(OUT, `${key}.mp3`)], { stdio: "pipe" });
+  named[key] = `${key}.mp3`;
+  console.log(`  → public/voice/${key}.mp3 (petra)`);
 }
 
 writeFileSync(join(OUT, "manifest.json"), JSON.stringify({

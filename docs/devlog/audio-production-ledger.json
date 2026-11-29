@@ -1,6 +1,6 @@
 {
-  "scope": "Audio production — ElevenLabs direct (SFX, music, voice fragments)",
-  "approval": "Owner: 'use elevenlabs directly for elevenlabs related work … i am on the creator plan, logged in' (29 Nov). Pilot-first, batch costs shown before batch spend.",
+  "scope": "Audio production \u2014 ElevenLabs direct (SFX, music, voice fragments)",
+  "approval": "Owner: 'use elevenlabs directly for elevenlabs related work \u2026 i am on the creator plan, logged in' (29 Nov). Pilot-first, batch costs shown before batch spend.",
   "providers": {
     "elevenlabs": {
       "account": "user plan (pro tier, key in ~/.zshrc)",
@@ -21,9 +21,9 @@
       "bytes": 40585,
       "sha256": "5a46cc402a0ee310526259e3438199edef2b50becf3a9d9a23a711845ae5d6b1",
       "elapsed_ms": 2267,
-      "cost_credits": "unknown — read from usage dashboard, typical ~150/request",
+      "cost_credits": "unknown \u2014 read from usage dashboard, typical ~150/request",
       "generated_at": "2026-11-29T01:51:28.881Z",
-      "licence": "ElevenLabs output, commercial use permitted on paid plan — retain terms snapshot"
+      "licence": "ElevenLabs output, commercial use permitted on paid plan \u2014 retain terms snapshot"
     },
     {
       "id": "sfx-sear-pilot-01",
@@ -38,9 +38,9 @@
       "bytes": 65244,
       "sha256": "2cd49401ce8111adcec2e0a4eb40bce38c330721a03b3d64cddbb9b68b9f64b7",
       "elapsed_ms": 1976,
-      "cost_credits": "unknown — read from usage dashboard, typical ~150/request",
+      "cost_credits": "unknown \u2014 read from usage dashboard, typical ~150/request",
       "generated_at": "2026-11-29T01:51:30.862Z",
-      "licence": "ElevenLabs output, commercial use permitted on paid plan — retain terms snapshot"
+      "licence": "ElevenLabs output, commercial use permitted on paid plan \u2014 retain terms snapshot"
     },
     {
       "id": "sfx-print-pilot-01",
@@ -55,9 +55,9 @@
       "bytes": 48944,
       "sha256": "6ce176878d671b089830bf4d6dde1550dcdc24a5e54247497f44bce3ca1e685b",
       "elapsed_ms": 1836,
-      "cost_credits": "unknown — read from usage dashboard, typical ~150/request",
+      "cost_credits": "unknown \u2014 read from usage dashboard, typical ~150/request",
       "generated_at": "2026-11-29T01:51:32.698Z",
-      "licence": "ElevenLabs output, commercial use permitted on paid plan — retain terms snapshot"
+      "licence": "ElevenLabs output, commercial use permitted on paid plan \u2014 retain terms snapshot"
     },
     {
       "id": "sfx-bell-pilot-01",
@@ -72,9 +72,9 @@
       "bytes": 24702,
       "sha256": "90de5c32a60234780b85b1bb7cc409679210e249812727ba2f8df35ee43e7498",
       "elapsed_ms": 1806,
-      "cost_credits": "unknown — read from usage dashboard, typical ~150/request",
+      "cost_credits": "unknown \u2014 read from usage dashboard, typical ~150/request",
       "generated_at": "2026-11-29T01:51:34.505Z",
-      "licence": "ElevenLabs output, commercial use permitted on paid plan — retain terms snapshot"
+      "licence": "ElevenLabs output, commercial use permitted on paid plan \u2014 retain terms snapshot"
     },
     {
       "id": "sfx-chop-pilot-01",
@@ -89,9 +89,9 @@
       "bytes": 40585,
       "sha256": "7ed4095ead661e85d53a55b579992531ffd2a60fe0f05cb8f60419cd1f1baa84",
       "elapsed_ms": 1451,
-      "cost_credits": "unknown — read from usage dashboard, typical ~150/request",
+      "cost_credits": "unknown \u2014 read from usage dashboard, typical ~150/request",
       "generated_at": "2026-11-29T01:51:35.956Z",
-      "licence": "ElevenLabs output, commercial use permitted on paid plan — retain terms snapshot"
+      "licence": "ElevenLabs output, commercial use permitted on paid plan \u2014 retain terms snapshot"
     },
     {
       "id": "sfx-slam-01",
@@ -108,7 +108,7 @@
       "elapsed_ms": 1555,
       "cost_credits": 30,
       "generated_at": "2026-11-29T01:54:12.107Z",
-      "licence": "ElevenLabs output, commercial use permitted on paid plan — retain terms snapshot"
+      "licence": "ElevenLabs output, commercial use permitted on paid plan \u2014 retain terms snapshot"
     },
     {
       "id": "sfx-rip-01",
@@ -125,7 +125,7 @@
       "elapsed_ms": 2280,
       "cost_credits": 30,
       "generated_at": "2026-11-29T01:54:14.756Z",
-      "licence": "ElevenLabs output, commercial use permitted on paid plan — retain terms snapshot"
+      "licence": "ElevenLabs output, commercial use permitted on paid plan \u2014 retain terms snapshot"
     },
     {
       "id": "sfx-gasp-01",
@@ -142,7 +142,7 @@
       "elapsed_ms": 1706,
       "cost_credits": 30,
       "generated_at": "2026-11-29T01:54:16.789Z",
-      "licence": "ElevenLabs output, commercial use permitted on paid plan — retain terms snapshot"
+      "licence": "ElevenLabs output, commercial use permitted on paid plan \u2014 retain terms snapshot"
     },
     {
       "id": "sfx-flash-01",
@@ -159,7 +159,7 @@
       "elapsed_ms": 1780,
       "cost_credits": 30,
       "generated_at": "2026-11-29T01:54:18.857Z",
-      "licence": "ElevenLabs output, commercial use permitted on paid plan — retain terms snapshot"
+      "licence": "ElevenLabs output, commercial use permitted on paid plan \u2014 retain terms snapshot"
     },
     {
       "id": "sfx-applause-01",
@@ -176,7 +176,7 @@
       "elapsed_ms": 1684,
       "cost_credits": 30,
       "generated_at": "2026-11-29T01:54:20.811Z",
-      "licence": "ElevenLabs output, commercial use permitted on paid plan — retain terms snapshot"
+      "licence": "ElevenLabs output, commercial use permitted on paid plan \u2014 retain terms snapshot"
     },
     {
       "id": "sfx-hiss-01",
@@ -193,7 +193,7 @@
       "elapsed_ms": 3947,
       "cost_credits": 30,
       "generated_at": "2026-11-29T01:54:25.170Z",
-      "licence": "ElevenLabs output, commercial use permitted on paid plan — retain terms snapshot"
+      "licence": "ElevenLabs output, commercial use permitted on paid plan \u2014 retain terms snapshot"
     },
     {
       "id": "sfx-whisk-01",
@@ -210,7 +210,7 @@
       "elapsed_ms": 1544,
       "cost_credits": 30,
       "generated_at": "2026-11-29T01:54:27.048Z",
-      "licence": "ElevenLabs output, commercial use permitted on paid plan — retain terms snapshot"
+      "licence": "ElevenLabs output, commercial use permitted on paid plan \u2014 retain terms snapshot"
     },
     {
       "id": "sfx-rattle-01",
@@ -227,7 +227,7 @@
       "elapsed_ms": 1701,
       "cost_credits": 30,
       "generated_at": "2026-11-29T01:54:29.112Z",
-      "licence": "ElevenLabs output, commercial use permitted on paid plan — retain terms snapshot"
+      "licence": "ElevenLabs output, commercial use permitted on paid plan \u2014 retain terms snapshot"
     },
     {
       "id": "sfx-step-01",
@@ -244,7 +244,7 @@
       "elapsed_ms": 1780,
       "cost_credits": 30,
       "generated_at": "2026-11-29T01:54:31.186Z",
-      "licence": "ElevenLabs output, commercial use permitted on paid plan — retain terms snapshot"
+      "licence": "ElevenLabs output, commercial use permitted on paid plan \u2014 retain terms snapshot"
     },
     {
       "id": "sfx-clatter-01",
@@ -261,7 +261,7 @@
       "elapsed_ms": 1650,
       "cost_credits": 30,
       "generated_at": "2026-11-29T01:54:33.091Z",
-      "licence": "ElevenLabs output, commercial use permitted on paid plan — retain terms snapshot"
+      "licence": "ElevenLabs output, commercial use permitted on paid plan \u2014 retain terms snapshot"
     },
     {
       "id": "sfx-splash-01",
@@ -278,7 +278,7 @@
       "elapsed_ms": 1515,
       "cost_credits": 30,
       "generated_at": "2026-11-29T01:54:34.926Z",
-      "licence": "ElevenLabs output, commercial use permitted on paid plan — retain terms snapshot"
+      "licence": "ElevenLabs output, commercial use permitted on paid plan \u2014 retain terms snapshot"
     },
     {
       "id": "sfx-knife-01",
@@ -295,7 +295,7 @@
       "elapsed_ms": 1423,
       "cost_credits": 30,
       "generated_at": "2026-11-29T01:54:36.907Z",
-      "licence": "ElevenLabs output, commercial use permitted on paid plan — retain terms snapshot"
+      "licence": "ElevenLabs output, commercial use permitted on paid plan \u2014 retain terms snapshot"
     },
     {
       "id": "sfx-boardTap-01",
@@ -312,7 +312,7 @@
       "elapsed_ms": 1423,
       "cost_credits": 30,
       "generated_at": "2026-11-29T01:54:38.893Z",
-      "licence": "ElevenLabs output, commercial use permitted on paid plan — retain terms snapshot"
+      "licence": "ElevenLabs output, commercial use permitted on paid plan \u2014 retain terms snapshot"
     },
     {
       "id": "music-title-loop-01",
@@ -326,9 +326,297 @@
       "bytes": 961350,
       "sha256": "5be249a751b69036ec3302e2249e769a746be2efe590a2fc48ff12a371a276a6",
       "elapsed_ms": 6082,
-      "cost_credits": "unknown — read from usage dashboard",
+      "cost_credits": "unknown \u2014 read from usage dashboard",
       "generated_at": "2026-11-29T01:55:51.103Z",
-      "licence": "ElevenLabs output, commercial use permitted on paid plan — retain terms snapshot"
+      "licence": "ElevenLabs output, commercial use permitted on paid plan \u2014 retain terms snapshot"
+    },
+    {
+      "kind": "voice",
+      "provider": "elevenlabs-direct",
+      "model": "eleven_turbo_v2_5",
+      "voice": "petra (Alice Xb7hH8MSUJpSbSDYk0k2)",
+      "at": "2026-11-29T02:45:41.763534+00:00",
+      "output": "public/voice/petra-bark-0.mp3",
+      "sha256": "194991281ebbcbcbbab795b858897bef0987dad348dd7e6a95d8b5f8ee6b0ac1",
+      "bytes": 14156,
+      "cost": "subscription credits (no marginal cash)",
+      "script": "scripts/elevenlabs-bake.mjs"
+    },
+    {
+      "kind": "voice",
+      "provider": "elevenlabs-direct",
+      "model": "eleven_turbo_v2_5",
+      "voice": "petra (Alice Xb7hH8MSUJpSbSDYk0k2)",
+      "at": "2026-11-29T02:45:41.763534+00:00",
+      "output": "public/voice/petra-bark-1.mp3",
+      "sha256": "fc4e38091c88ca24bbe49b8f46b5380190a825af784e5a46e55c35c9381a9913",
+      "bytes": 18356,
+      "cost": "subscription credits (no marginal cash)",
+      "script": "scripts/elevenlabs-bake.mjs"
+    },
+    {
+      "kind": "voice",
+      "provider": "elevenlabs-direct",
+      "model": "eleven_turbo_v2_5",
+      "voice": "petra (Alice Xb7hH8MSUJpSbSDYk0k2)",
+      "at": "2026-11-29T02:45:41.763534+00:00",
+      "output": "public/voice/petra-bark-10.mp3",
+      "sha256": "df9471ad87ba5c710b39adf441445cca436f8fa3045435c87d08630322090c75",
+      "bytes": 14876,
+      "cost": "subscription credits (no marginal cash)",
+      "script": "scripts/elevenlabs-bake.mjs"
+    },
+    {
+      "kind": "voice",
+      "provider": "elevenlabs-direct",
+      "model": "eleven_turbo_v2_5",
+      "voice": "petra (Alice Xb7hH8MSUJpSbSDYk0k2)",
+      "at": "2026-11-29T02:45:41.763534+00:00",
+      "output": "public/voice/petra-bark-11.mp3",
+      "sha256": "dd7b1f75717cbd6b6670ba17c1614833bfae064b81bf1be8c091eebb73e023aa",
+      "bytes": 24980,
+      "cost": "subscription credits (no marginal cash)",
+      "script": "scripts/elevenlabs-bake.mjs"
+    },
+    {
+      "kind": "voice",
+      "provider": "elevenlabs-direct",
+      "model": "eleven_turbo_v2_5",
+      "voice": "petra (Alice Xb7hH8MSUJpSbSDYk0k2)",
+      "at": "2026-11-29T02:45:41.763534+00:00",
+      "output": "public/voice/petra-bark-12.mp3",
+      "sha256": "24010eb73d76a87c5bef84fc5254c39c18ed9f6ed83203f26e3f090833fbc437",
+      "bytes": 31052,
+      "cost": "subscription credits (no marginal cash)",
+      "script": "scripts/elevenlabs-bake.mjs"
+    },
+    {
+      "kind": "voice",
+      "provider": "elevenlabs-direct",
+      "model": "eleven_turbo_v2_5",
+      "voice": "petra (Alice Xb7hH8MSUJpSbSDYk0k2)",
+      "at": "2026-11-29T02:45:41.763534+00:00",
+      "output": "public/voice/petra-bark-13.mp3",
+      "sha256": "e6734a71fec2c7bb884826bfa7ea3135ecf7c7ddd03bf6d4796d95d8d3122ce0",
+      "bytes": 32636,
+      "cost": "subscription credits (no marginal cash)",
+      "script": "scripts/elevenlabs-bake.mjs"
+    },
+    {
+      "kind": "voice",
+      "provider": "elevenlabs-direct",
+      "model": "eleven_turbo_v2_5",
+      "voice": "petra (Alice Xb7hH8MSUJpSbSDYk0k2)",
+      "at": "2026-11-29T02:45:41.763534+00:00",
+      "output": "public/voice/petra-bark-2.mp3",
+      "sha256": "4ce08b08fc4c98a5cd373ec66a61fa661233074318e05a7f018221046b015003",
+      "bytes": 43052,
+      "cost": "subscription credits (no marginal cash)",
+      "script": "scripts/elevenlabs-bake.mjs"
+    },
+    {
+      "kind": "voice",
+      "provider": "elevenlabs-direct",
+      "model": "eleven_turbo_v2_5",
+      "voice": "petra (Alice Xb7hH8MSUJpSbSDYk0k2)",
+      "at": "2026-11-29T02:45:41.763534+00:00",
+      "output": "public/voice/petra-bark-3.mp3",
+      "sha256": "673f9415eeb44ec8268bb66ca14dd9411f5cf7700a7638bec7f8af4526ff5962",
+      "bytes": 23996,
+      "cost": "subscription credits (no marginal cash)",
+      "script": "scripts/elevenlabs-bake.mjs"
+    },
+    {
+      "kind": "voice",
+      "provider": "elevenlabs-direct",
+      "model": "eleven_turbo_v2_5",
+      "voice": "petra (Alice Xb7hH8MSUJpSbSDYk0k2)",
+      "at": "2026-11-29T02:45:41.763534+00:00",
+      "output": "public/voice/petra-bark-4.mp3",
+      "sha256": "76697e5cdad726fa8b8df693031c3b2933d73f4477035c03ff8e3f0c900617a4",
+      "bytes": 30860,
+      "cost": "subscription credits (no marginal cash)",
+      "script": "scripts/elevenlabs-bake.mjs"
+    },
+    {
+      "kind": "voice",
+      "provider": "elevenlabs-direct",
+      "model": "eleven_turbo_v2_5",
+      "voice": "petra (Alice Xb7hH8MSUJpSbSDYk0k2)",
+      "at": "2026-11-29T02:45:41.763534+00:00",
+      "output": "public/voice/petra-bark-5.mp3",
+      "sha256": "cf9ee25ac2ec5a7c5eba0c5c58f889d4852d187c6116b024708e82407d45f57c",
+      "bytes": 19820,
+      "cost": "subscription credits (no marginal cash)",
+      "script": "scripts/elevenlabs-bake.mjs"
+    },
+    {
+      "kind": "voice",
+      "provider": "elevenlabs-direct",
+      "model": "eleven_turbo_v2_5",
+      "voice": "petra (Alice Xb7hH8MSUJpSbSDYk0k2)",
+      "at": "2026-11-29T02:45:41.763534+00:00",
+      "output": "public/voice/petra-bark-6.mp3",
+      "sha256": "5daa09e2ebb90a1b08c78cb0cb3c18a9e0310524ac3296ddab2a55c415332f63",
+      "bytes": 20276,
+      "cost": "subscription credits (no marginal cash)",
+      "script": "scripts/elevenlabs-bake.mjs"
+    },
+    {
+      "kind": "voice",
+      "provider": "elevenlabs-direct",
+      "model": "eleven_turbo_v2_5",
+      "voice": "petra (Alice Xb7hH8MSUJpSbSDYk0k2)",
+      "at": "2026-11-29T02:45:41.763534+00:00",
+      "output": "public/voice/petra-bark-7.mp3",
+      "sha256": "eb02ef117601b7fc1596abc12b08b149a7cb9ed6efa0835e6a84e4fa29e0a1c8",
+      "bytes": 35516,
+      "cost": "subscription credits (no marginal cash)",
+      "script": "scripts/elevenlabs-bake.mjs"
+    },
+    {
+      "kind": "voice",
+      "provider": "elevenlabs-direct",
+      "model": "eleven_turbo_v2_5",
+      "voice": "petra (Alice Xb7hH8MSUJpSbSDYk0k2)",
+      "at": "2026-11-29T02:45:41.763534+00:00",
+      "output": "public/voice/petra-bark-8.mp3",
+      "sha256": "187e278224ebbe2fccaf64705f4433f8a1f77fe7782f6a429d61cf62854847ad",
+      "bytes": 23684,
+      "cost": "subscription credits (no marginal cash)",
+      "script": "scripts/elevenlabs-bake.mjs"
+    },
+    {
+      "kind": "voice",
+      "provider": "elevenlabs-direct",
+      "model": "eleven_turbo_v2_5",
+      "voice": "petra (Alice Xb7hH8MSUJpSbSDYk0k2)",
+      "at": "2026-11-29T02:45:41.763534+00:00",
+      "output": "public/voice/petra-bark-9.mp3",
+      "sha256": "d750b65bf350faaae78ae65fdb2e29877586151ff81431ddf6c67ff1c0b40158",
+      "bytes": 24596,
+      "cost": "subscription credits (no marginal cash)",
+      "script": "scripts/elevenlabs-bake.mjs"
+    },
+    {
+      "kind": "voice",
+      "provider": "elevenlabs-direct",
+      "model": "eleven_turbo_v2_5",
+      "voice": "petra (Alice Xb7hH8MSUJpSbSDYk0k2)",
+      "at": "2026-11-29T02:45:41.763534+00:00",
+      "output": "public/voice/petra-fire-foie.mp3",
+      "sha256": "33a80a43a04ed8a47a798bff1f6a282aa6d76d50e307906b0b8fc24bcf77bb9e",
+      "bytes": 16868,
+      "cost": "subscription credits (no marginal cash)",
+      "script": "scripts/elevenlabs-bake.mjs"
+    },
+    {
+      "kind": "voice",
+      "provider": "elevenlabs-direct",
+      "model": "eleven_turbo_v2_5",
+      "voice": "petra (Alice Xb7hH8MSUJpSbSDYk0k2)",
+      "at": "2026-11-29T02:45:41.763534+00:00",
+      "output": "public/voice/petra-fire-lambsauce.mp3",
+      "sha256": "5a731845aaeebbc9db479c98daa558a0a20abb2feff72f93949be378b14551d7",
+      "bytes": 23396,
+      "cost": "subscription credits (no marginal cash)",
+      "script": "scripts/elevenlabs-bake.mjs"
+    },
+    {
+      "kind": "voice",
+      "provider": "elevenlabs-direct",
+      "model": "eleven_turbo_v2_5",
+      "voice": "petra (Alice Xb7hH8MSUJpSbSDYk0k2)",
+      "at": "2026-11-29T02:45:41.763534+00:00",
+      "output": "public/voice/petra-fire-mullet.mp3",
+      "sha256": "e149ffad96be4123254a9d15c21ea16471892f1caf2178c4b74120de1a448293",
+      "bytes": 19508,
+      "cost": "subscription credits (no marginal cash)",
+      "script": "scripts/elevenlabs-bake.mjs"
+    },
+    {
+      "kind": "voice",
+      "provider": "elevenlabs-direct",
+      "model": "eleven_turbo_v2_5",
+      "voice": "petra (Alice Xb7hH8MSUJpSbSDYk0k2)",
+      "at": "2026-11-29T02:45:41.763534+00:00",
+      "output": "public/voice/petra-fire-pommes.mp3",
+      "sha256": "2cef1fc0b12bce66acdcb5d75016cdd75c937fbc8ba692337926f42d4df02e4b",
+      "bytes": 18596,
+      "cost": "subscription credits (no marginal cash)",
+      "script": "scripts/elevenlabs-bake.mjs"
+    },
+    {
+      "kind": "voice",
+      "provider": "elevenlabs-direct",
+      "model": "eleven_turbo_v2_5",
+      "voice": "petra (Alice Xb7hH8MSUJpSbSDYk0k2)",
+      "at": "2026-11-29T02:45:41.763534+00:00",
+      "output": "public/voice/petra-fire-risotto.mp3",
+      "sha256": "e4b1ef64cb8975d9a1fd8f41d2f17fce8b625b25bd7e10205f462ca1c2e77a4d",
+      "bytes": 24116,
+      "cost": "subscription credits (no marginal cash)",
+      "script": "scripts/elevenlabs-bake.mjs"
+    },
+    {
+      "kind": "voice",
+      "provider": "elevenlabs-direct",
+      "model": "eleven_turbo_v2_5",
+      "voice": "petra (Alice Xb7hH8MSUJpSbSDYk0k2)",
+      "at": "2026-11-29T02:45:41.763534+00:00",
+      "output": "public/voice/petra-fire-scallop.mp3",
+      "sha256": "814a78300e4d3124b4ebd0f803c6006b3764a2b470188b0cbd37942f9a3804d5",
+      "bytes": 15476,
+      "cost": "subscription credits (no marginal cash)",
+      "script": "scripts/elevenlabs-bake.mjs"
+    },
+    {
+      "kind": "voice",
+      "provider": "elevenlabs-direct",
+      "model": "eleven_turbo_v2_5",
+      "voice": "petra (Alice Xb7hH8MSUJpSbSDYk0k2)",
+      "at": "2026-11-29T02:45:41.763534+00:00",
+      "output": "public/voice/petra-fire-souffle.mp3",
+      "sha256": "ebf209b3a6882d22c6c7956301c5b1372c350d72781c324fba9d8d9f1098646e",
+      "bytes": 24860,
+      "cost": "subscription credits (no marginal cash)",
+      "script": "scripts/elevenlabs-bake.mjs"
+    },
+    {
+      "kind": "voice",
+      "provider": "elevenlabs-direct",
+      "model": "eleven_turbo_v2_5",
+      "voice": "petra (Alice Xb7hH8MSUJpSbSDYk0k2)",
+      "at": "2026-11-29T02:45:41.763534+00:00",
+      "output": "public/voice/petra-fire-tart.mp3",
+      "sha256": "cac67a2925104e26fa696d12066b15b5b700ee879925b73a1188bfb9efb0dd23",
+      "bytes": 18644,
+      "cost": "subscription credits (no marginal cash)",
+      "script": "scripts/elevenlabs-bake.mjs"
+    },
+    {
+      "kind": "voice",
+      "provider": "elevenlabs-direct",
+      "model": "eleven_turbo_v2_5",
+      "voice": "petra (Alice Xb7hH8MSUJpSbSDYk0k2)",
+      "at": "2026-11-29T02:45:41.763534+00:00",
+      "output": "public/voice/petra-fire-wellington.mp3",
+      "sha256": "da98e00fe2119696ffdab75a354421038b39860734f050a7f3cad1ec0d27f1cf",
+      "bytes": 13628,
+      "cost": "subscription credits (no marginal cash)",
+      "script": "scripts/elevenlabs-bake.mjs"
+    },
+    {
+      "kind": "voice",
+      "provider": "elevenlabs-direct",
+      "model": "eleven_turbo_v2_5",
+      "voice": "petra (Alice Xb7hH8MSUJpSbSDYk0k2)",
+      "at": "2026-11-29T02:45:41.763534+00:00",
+      "output": "public/voice/petra-service-call.mp3",
+      "sha256": "3e694cbc1ffaee307bdfdfd824fc5cc870e5fac58e45e4350101cddbf85d7bb3",
+      "bytes": 11492,
+      "cost": "subscription credits (no marginal cash)",
+      "script": "scripts/elevenlabs-bake.mjs"
     }
   ]
 }

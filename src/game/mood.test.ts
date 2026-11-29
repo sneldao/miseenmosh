@@ -1,5 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { deriveMood, spikeStrengths, SPIKE_DECAY, type MoodInputs } from "./mood";
+import {
+  deriveMood,
+  spikeStrengths,
+  SPIKE_DECAY,
+  type MoodInputs,
+} from "./mood";
 
 vi.mock("./sound", () => ({
   sfx: vi.fn(),
@@ -7,6 +12,7 @@ vi.mock("./sound", () => ({
   setMasterMuted: vi.fn(),
 }));
 vi.mock("./voice", () => ({
+  speakBaked: vi.fn(),
   speakChorus: vi.fn(),
   speakLine: vi.fn(),
   speakReview: vi.fn(),
@@ -53,34 +59,50 @@ describe("deriveMood — one language, five states", () => {
   });
   it("FOCUSED: high morale and working, or relief still fresh", () => {
     expect(deriveMood({ ...base, working: true })).toBe("FOCUSED");
-    expect(deriveMood(base, { anger: 0, panic: 0, strain: 0, relief: 0.8 })).toBe("FOCUSED");
+    expect(
+      deriveMood(base, { anger: 0, panic: 0, strain: 0, relief: 0.8 }),
+    ).toBe("FOCUSED");
   });
   it("STRAINED: tired morale, overload clock, or a strain spike", () => {
     expect(deriveMood({ ...base, morale: 50 })).toBe("STRAINED");
     expect(deriveMood({ ...base, overloadT: 3 })).toBe("STRAINED");
-    expect(deriveMood(base, { anger: 0, panic: 0, strain: 0.5, relief: 0 })).toBe("STRAINED");
+    expect(
+      deriveMood(base, { anger: 0, panic: 0, strain: 0.5, relief: 0 }),
+    ).toBe("STRAINED");
   });
   it("ANGRY: low morale, a grudge, or an anger spike", () => {
     expect(deriveMood({ ...base, morale: 30 })).toBe("ANGRY");
     expect(deriveMood({ ...base, grudge: "sent back" })).toBe("ANGRY");
-    expect(deriveMood(base, { anger: 1, panic: 0, strain: 0, relief: 0 })).toBe("ANGRY");
+    expect(deriveMood(base, { anger: 1, panic: 0, strain: 0, relief: 0 })).toBe(
+      "ANGRY",
+    );
   });
   it("EDGE: burning, panic spike, feral morale, or deep trauma", () => {
     expect(deriveMood({ ...base, burning: true })).toBe("EDGE");
-    expect(deriveMood(base, { anger: 0, panic: 1, strain: 0, relief: 0 })).toBe("EDGE");
+    expect(deriveMood(base, { anger: 0, panic: 1, strain: 0, relief: 0 })).toBe(
+      "EDGE",
+    );
     expect(deriveMood({ ...base, morale: 10 })).toBe("EDGE");
     expect(deriveMood({ ...base, trauma: 3 })).toBe("EDGE");
   });
   it("grudge and trauma hold even when morale is fine", () => {
-    expect(deriveMood({ ...base, morale: 95, grudge: "screamed at" })).toBe("ANGRY");
+    expect(deriveMood({ ...base, morale: 95, grudge: "screamed at" })).toBe(
+      "ANGRY",
+    );
     expect(deriveMood({ ...base, morale: 95, trauma: 4 })).toBe("EDGE");
   });
   it("walked out is a status, not a mood", () => {
-    expect(deriveMood({ ...base, walkedOut: true, burning: true })).toBe("CALM");
+    expect(deriveMood({ ...base, walkedOut: true, burning: true })).toBe(
+      "CALM",
+    );
   });
   it("priority: panic beats anger, anger beats strain", () => {
-    expect(deriveMood(base, { anger: 1, panic: 1, strain: 1, relief: 0 })).toBe("EDGE");
-    expect(deriveMood(base, { anger: 1, panic: 0, strain: 1, relief: 0 })).toBe("ANGRY");
+    expect(deriveMood(base, { anger: 1, panic: 1, strain: 1, relief: 0 })).toBe(
+      "EDGE",
+    );
+    expect(deriveMood(base, { anger: 1, panic: 0, strain: 1, relief: 0 })).toBe(
+      "ANGRY",
+    );
   });
 });
 
@@ -92,7 +114,9 @@ describe("spikeStrengths — the ~45 s decay", () => {
     const half = spikeStrengths({ angerAt: 100 }, 100 + SPIKE_DECAY / 2);
     expect(half.anger).toBeCloseTo(0.5, 5);
     expect(spikeStrengths({ angerAt: 100 }, 100 + SPIKE_DECAY).anger).toBe(0);
-    expect(spikeStrengths({ angerAt: 100 }, 100 + SPIKE_DECAY + 10).anger).toBe(0);
+    expect(spikeStrengths({ angerAt: 100 }, 100 + SPIKE_DECAY + 10).anger).toBe(
+      0,
+    );
   });
   it("a decayed spike no longer moves the mood", () => {
     const now = 200;
@@ -105,13 +129,28 @@ describe("spikeStrengths — the ~45 s decay", () => {
 
 describe("mood in the service tick", () => {
   const railTicket = (id: number, station = 0): State["tickets"][number] => ({
-    id, dish: "Scallops", table: 3, station, age: 1, state: "rail",
-    plateAt: 0, plateDur: 2, byChef: false, quality: -1, verdict: null, sear: null, sauce: null,
+    id,
+    dish: "Scallops",
+    table: 3,
+    station,
+    age: 1,
+    state: "rail",
+    plateAt: 0,
+    plateDur: 2,
+    byChef: false,
+    quality: -1,
+    verdict: null,
+    sear: null,
+    sauce: null,
   });
   const toService = (over: Partial<State> = {}) =>
     useGame.setState({
-      phase: "service", paused: false, openingStep: null,
-      serviceTime: 30, guests: [], events: [],
+      phase: "service",
+      paused: false,
+      openingStep: null,
+      serviceTime: 30,
+      guests: [],
+      events: [],
       tickets: [railTicket(1), railTicket(2)],
       ...over,
     } satisfies Partial<State>);
@@ -120,7 +159,9 @@ describe("mood in the service tick", () => {
     useGame = await freshGame();
     // boot cooks are empty — resetCareer installs the real brigade fixtures
     useGame.getState().resetCareer();
-    useGame.setState({ cooks: useGame.getState().cooks.map((c) => ({ ...c, morale: 90 })) });
+    useGame.setState({
+      cooks: useGame.getState().cooks.map((c) => ({ ...c, morale: 90 })),
+    });
   });
 
   it("high-morale cooks read CALM idle and FOCUSED on their ticket", () => {
@@ -128,7 +169,12 @@ describe("mood in the service tick", () => {
     useGame.getState().tick(0.1);
     expect(useGame.getState().cooks[0].mood).toBe("CALM");
     // plating ticket on Petra's station → she is working
-    toService({ tickets: [railTicket(1), { ...railTicket(2), state: "plating", plateAt: 40, plateDur: 10 }] });
+    toService({
+      tickets: [
+        railTicket(1),
+        { ...railTicket(2), state: "plating", plateAt: 40, plateDur: 10 },
+      ],
+    });
     useGame.getState().tick(0.1);
     expect(useGame.getState().cooks[0].mood).toBe("FOCUSED");
   });
@@ -147,10 +193,13 @@ describe("mood in the service tick", () => {
   });
 
   it("a station fire spikes panic → EDGE on that cook only", () => {
-    const cooks = useGame.getState().cooks.map((c, i) =>
-      i === 0 ? { ...c, overloadT: 9 } : c
-    );
-    toService({ cooks, tickets: [railTicket(1), railTicket(2), railTicket(3)] });
+    const cooks = useGame
+      .getState()
+      .cooks.map((c, i) => (i === 0 ? { ...c, overloadT: 9 } : c));
+    toService({
+      cooks,
+      tickets: [railTicket(1), railTicket(2), railTicket(3)],
+    });
     useGame.getState().tick(0.1);
     const st = useGame.getState();
     expect(st.cooks[0].burning).toBe(true);
@@ -161,13 +210,30 @@ describe("mood in the service tick", () => {
 
 describe("pacing floor — a no-empty guard", () => {
   const railTicket = (id: number, station = 0): State["tickets"][number] => ({
-    id, dish: "Scallops", table: 3, station, age: 1, state: "rail",
-    plateAt: 0, plateDur: 2, byChef: false, quality: -1, verdict: null, sear: null, sauce: null,
+    id,
+    dish: "Scallops",
+    table: 3,
+    station,
+    age: 1,
+    state: "rail",
+    plateAt: 0,
+    plateDur: 2,
+    byChef: false,
+    quality: -1,
+    verdict: null,
+    sear: null,
+    sauce: null,
   });
   const toService = (over: Partial<State> = {}) =>
     useGame.setState({
-      phase: "service", paused: false, openingStep: null,
-      serviceTime: 30, guests: [], events: [], tickets: [], nextTicketIn: 30,
+      phase: "service",
+      paused: false,
+      openingStep: null,
+      serviceTime: 30,
+      guests: [],
+      events: [],
+      tickets: [],
+      nextTicketIn: 30,
       ...over,
     } satisfies Partial<State>);
   let useGame: Game;

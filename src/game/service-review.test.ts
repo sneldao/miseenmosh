@@ -1,7 +1,21 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { criticForNight, criticTell, criticAssessment, CRITICS } from "./critics";
-import { appendServiceEvent, MAX_SERVICE_EVENTS, type ServiceEvent } from "./serviceEvents";
-import { buildServiceStory, nightAccounts, petraCoachingNote, type ReviewFacts } from "./serviceReview";
+import {
+  criticForNight,
+  criticTell,
+  criticAssessment,
+  CRITICS,
+} from "./critics";
+import {
+  appendServiceEvent,
+  MAX_SERVICE_EVENTS,
+  type ServiceEvent,
+} from "./serviceEvents";
+import {
+  buildServiceStory,
+  nightAccounts,
+  petraCoachingNote,
+  type ReviewFacts,
+} from "./serviceReview";
 import { conditionFromCooking } from "./culinary";
 import { morningCards } from "./beats";
 import { speakChorus } from "./voice";
@@ -12,6 +26,7 @@ vi.mock("./sound", () => ({
   setMasterMuted: vi.fn(),
 }));
 vi.mock("./voice", () => ({
+  speakBaked: vi.fn(),
   speakChorus: vi.fn(),
   speakLine: vi.fn(),
   speakReview: vi.fn(),
@@ -30,7 +45,9 @@ const localStorageStub = {
   removeItem: (k: string) => void storage.delete(k),
   clear: () => storage.clear(),
   key: () => null,
-  get length() { return storage.size; },
+  get length() {
+    return storage.size;
+  },
 };
 vi.stubGlobal("localStorage", localStorageStub);
 vi.stubGlobal("performance", { now: () => Date.now() });
@@ -66,7 +83,16 @@ const baseFacts: ReviewFacts = {
 };
 
 const storyText = (r: ReturnType<typeof buildServiceStory>) =>
-  [r.headline, r.incident, r.consequence, r.criticVerdict, r.folkloreLine, r.cover].filter(Boolean).join(" ");
+  [
+    r.headline,
+    r.incident,
+    r.consequence,
+    r.criticVerdict,
+    r.folkloreLine,
+    r.cover,
+  ]
+    .filter(Boolean)
+    .join(" ");
 
 describe("critic rotation and tells", () => {
   it("maps nights to personas", () => {
@@ -77,7 +103,8 @@ describe("critic rotation and tells", () => {
       [8, "madameV"],
       [9, "kid"],
     ];
-    for (const [night, persona] of cases) expect(criticForNight(night), `night ${night}`).toBe(persona);
+    for (const [night, persona] of cases)
+      expect(criticForNight(night), `night ${night}`).toBe(persona);
   });
 
   it("uses the persona's own tell kind", () => {
@@ -105,27 +132,51 @@ describe("service story selection", () => {
   });
 
   it("a zero-star walkout does not claim the stars have a cost", () => {
-    const story = buildServiceStory({ ...baseFacts, stars: 0, walkoutNames: ["PETRA", "DIMITRI"] });
+    const story = buildServiceStory({
+      ...baseFacts,
+      stars: 0,
+      walkoutNames: ["PETRA", "DIMITRI"],
+    });
     expect(story.headline).toBe("THE BRIGADE PAID THE PRICE");
     expect(story.incident).toContain("the empty stations belong");
   });
 
   it("quiet service gets the quiet headline", () => {
-    const story = buildServiceStory({ ...baseFacts, walkoutNames: [], smashed: 0, complaints: 0 });
+    const story = buildServiceStory({
+      ...baseFacts,
+      walkoutNames: [],
+      smashed: 0,
+      complaints: 0,
+    });
     expect(story.headline).toBe("A SERVICE WITHOUT SHOUTING");
   });
 
   it("screams break the quiet headline but do not cap culinary stars", () => {
-    const story = buildServiceStory({ ...baseFacts, walkoutNames: [], smashed: 0, complaints: 0, screams: 2 });
+    const story = buildServiceStory({
+      ...baseFacts,
+      walkoutNames: [],
+      smashed: 0,
+      complaints: 0,
+      screams: 2,
+    });
     expect(story.headline).not.toBe("A SERVICE WITHOUT SHOUTING");
     expect(story.criticVerdict).toContain("2 shouts");
     expect(story.criticVerdict).not.toContain("no higher than two stars");
   });
 
   it("unknown inspector and clocked-but-unfed read as their own failures", () => {
-    const unknown = buildServiceStory({ ...baseFacts, walkoutNames: [], spotted: false, criticServed: 0 });
+    const unknown = buildServiceStory({
+      ...baseFacts,
+      walkoutNames: [],
+      spotted: false,
+      criticServed: 0,
+    });
     expect(unknown.criticVerdict).toBe("The inspector left unidentified.");
-    const unfed = buildServiceStory({ ...baseFacts, walkoutNames: [], criticServed: 0 });
+    const unfed = buildServiceStory({
+      ...baseFacts,
+      walkoutNames: [],
+      criticServed: 0,
+    });
     expect(unfed.criticVerdict).toContain("never fed");
     expect(unfed.headline).toBe("SPOTTED. NEVER SERVED.");
   });
@@ -136,28 +187,55 @@ describe("service story selection", () => {
       walkoutNames: [],
       smashed: 0,
       complaints: 0,
-      events: [{ kind: "rescue", at: 60, cookId: 0, cookName: "PETRA", action: "catch", dish: "Wellington" }],
+      events: [
+        {
+          kind: "rescue",
+          at: 60,
+          cookId: 0,
+          cookName: "PETRA",
+          action: "catch",
+          dish: "Wellington",
+        },
+      ],
     });
     expect(rescue.headline).toBe("PETRA HELD THE LINE");
     expect(rescue.incident).toContain("Wellington");
-    const none = buildServiceStory({ ...baseFacts, walkoutNames: [], smashed: 0, complaints: 0 });
+    const none = buildServiceStory({
+      ...baseFacts,
+      walkoutNames: [],
+      smashed: 0,
+      complaints: 0,
+    });
     expect(storyText(none)).not.toMatch(/caught|held the line/i);
   });
 
   it("final-night consequences carry no tomorrow hook", () => {
-    const last = buildServiceStory({ ...baseFacts, walkoutNames: [], isFinalNight: true });
+    const last = buildServiceStory({
+      ...baseFacts,
+      walkoutNames: [],
+      isFinalNight: true,
+    });
     expect(last.consequence).not.toMatch(/[Tt]omorrow/);
     expect(last.consequence).toContain("residency ends");
-    const bankrupt = buildServiceStory({ ...baseFacts, walkoutNames: [], isFinalNight: true, smashed: 0 });
+    const bankrupt = buildServiceStory({
+      ...baseFacts,
+      walkoutNames: [],
+      isFinalNight: true,
+      smashed: 0,
+    });
     expect(bankrupt.consequence).not.toMatch(/[Tt]omorrow/);
   });
 });
 
 describe("folklore narration", () => {
   const folk = (result: string, test: "fork" | "flash" | "return" = "fork") =>
-    ({ kind: "folklore", at: 40, test, result, table: 7 }) as Extract<ServiceEvent, { kind: "folklore" }>;
+    ({ kind: "folklore", at: 40, test, result, table: 7 }) as Extract<
+      ServiceEvent,
+      { kind: "folklore" }
+    >;
   const line = (o: ReviewFacts["folkloreOutcome"]) =>
-    buildServiceStory({ ...baseFacts, walkoutNames: [], folkloreOutcome: o }).folkloreLine;
+    buildServiceStory({ ...baseFacts, walkoutNames: [], folkloreOutcome: o })
+      .folkloreLine;
 
   it("reports what actually happened", () => {
     expect(line(folk("expired"))).toContain("went unanswered");
@@ -173,7 +251,12 @@ describe("bounded service history", () => {
     const initial: ServiceEvent[] = [];
     let events = initial;
     for (let i = 0; i < 150; i++) {
-      events = appendServiceEvent(events, { kind: "scream", at: i, power: 1, over: false });
+      events = appendServiceEvent(events, {
+        kind: "scream",
+        at: i,
+        power: 1,
+        over: false,
+      });
     }
     expect(events).toHaveLength(MAX_SERVICE_EVENTS);
     expect(events[0].at).toBe(22);
@@ -191,12 +274,25 @@ describe("store integration", () => {
     useGame.getState().resetCareer();
   });
 
-  const saveEnvelope = (career: State["career"], cooks: State["cooks"], version?: number) =>
-    JSON.stringify(version === undefined ? { career, cooks } : { version, career, cooks });
+  const saveEnvelope = (
+    career: State["career"],
+    cooks: State["cooks"],
+    version?: number,
+  ) =>
+    JSON.stringify(
+      version === undefined ? { career, cooks } : { version, career, cooks },
+    );
 
   it("startService applies the night's critic over a stale saved persona", () => {
     const cur = useGame.getState();
-    const career = { ...cur.career, night: 6, cash: 120, stars: 3, venue: 1, criticPersona: "gilliam" as const };
+    const career = {
+      ...cur.career,
+      night: 6,
+      cash: 120,
+      stars: 3,
+      venue: 1,
+      criticPersona: "gilliam" as const,
+    };
     storage.set("mem-career", saveEnvelope(career, cur.cooks));
     useGame.getState().start();
     useGame.getState().startService();
@@ -209,7 +305,12 @@ describe("store integration", () => {
 
   it("night 9 overrides to the kid", () => {
     const cur = useGame.getState();
-    const career = { ...cur.career, night: 9, venue: 1, criticPersona: "madameV" as const };
+    const career = {
+      ...cur.career,
+      night: 9,
+      venue: 1,
+      criticPersona: "madameV" as const,
+    };
     storage.set("mem-career", saveEnvelope(career, cur.cooks));
     useGame.getState().start();
     useGame.getState().startService();
@@ -217,7 +318,13 @@ describe("store integration", () => {
   });
 
   it("startService resets leftover service history", () => {
-    const outcome: Extract<ServiceEvent, { kind: "folklore" }> = { kind: "folklore", at: 1, test: "fork", result: "expired", table: 7 };
+    const outcome: Extract<ServiceEvent, { kind: "folklore" }> = {
+      kind: "folklore",
+      at: 1,
+      test: "fork",
+      result: "expired",
+      table: 7,
+    };
     useGame.setState({
       phase: "briefing",
       events: [outcome, { kind: "scream", at: 2, power: 1, over: false }],
@@ -236,17 +343,31 @@ describe("store integration", () => {
       stars: 4,
       cash: 80,
       venue: 1,
-      lastReview: { night: 1, headline: "A SERVICE WITHOUT SHOUTING", incident: "Quiet.", consequence: "Tomorrow." },
+      lastReview: {
+        night: 1,
+        headline: "A SERVICE WITHOUT SHOUTING",
+        incident: "Quiet.",
+        consequence: "Tomorrow.",
+      },
     };
     storage.set("mem-career", saveEnvelope(career, cur.cooks, 1));
     useGame.getState().start();
     useGame.getState().startService();
-    expect(useGame.getState().career.lastReview?.headline).toBe("A SERVICE WITHOUT SHOUTING");
+    expect(useGame.getState().career.lastReview?.headline).toBe(
+      "A SERVICE WITHOUT SHOUTING",
+    );
   });
 
   it("malformed lastReview is omitted, rest of the career survives", () => {
     const cur = useGame.getState();
-    const career = { ...cur.career, night: 3, stars: 4, cash: 90, venue: 1, lastReview: { night: "oops" } as never };
+    const career = {
+      ...cur.career,
+      night: 3,
+      stars: 4,
+      cash: 90,
+      venue: 1,
+      lastReview: { night: "oops" } as never,
+    };
     storage.set("mem-career", saveEnvelope(career, cur.cooks, 1));
     useGame.getState().start();
     useGame.getState().startService();
@@ -291,7 +412,9 @@ describe("store integration", () => {
     expect(s.career.cash).toBe(250);
   });
 
-  const passPlate = (over: Partial<State["tickets"][number]> = {}): State["tickets"][number] => ({
+  const passPlate = (
+    over: Partial<State["tickets"][number]> = {},
+  ): State["tickets"][number] => ({
     id: 1,
     dish: "Scallops",
     table: 3,
@@ -325,20 +448,41 @@ describe("store integration", () => {
     const evs = useGame.getState().events.filter((e) => e.kind === "plate");
     expect(evs).toHaveLength(1);
     const ev = evs[0] as Extract<ServiceEvent, { kind: "plate" }>;
-    expect(ev).toMatchObject({ ticketId: 1, dish: "Scallops", table: 3, verdict: "serve", cookName: "PETRA" });
+    expect(ev).toMatchObject({
+      ticketId: 1,
+      dish: "Scallops",
+      table: 3,
+      verdict: "serve",
+      cookName: "PETRA",
+    });
 
     toService();
     useGame.getState().judge("sendback");
-    expect(useGame.getState().events.filter((e) => e.kind === "plate").at(-1)).toMatchObject({ verdict: "sendback" });
+    expect(
+      useGame
+        .getState()
+        .events.filter((e) => e.kind === "plate")
+        .at(-1),
+    ).toMatchObject({ verdict: "sendback" });
 
     toService();
     useGame.getState().judge("smash");
-    expect(useGame.getState().events.filter((e) => e.kind === "plate").at(-1)).toMatchObject({ verdict: "smash" });
+    expect(
+      useGame
+        .getState()
+        .events.filter((e) => e.kind === "plate")
+        .at(-1),
+    ).toMatchObject({ verdict: "smash" });
 
     // a chef-covered station credits THE CHEF, not the absent cook
     toService({ tickets: [passPlate({ byChef: true })] });
     useGame.getState().judge("serve");
-    expect(useGame.getState().events.filter((e) => e.kind === "plate").at(-1)).toMatchObject({ cookName: "THE CHEF" });
+    expect(
+      useGame
+        .getState()
+        .events.filter((e) => e.kind === "plate")
+        .at(-1),
+    ).toMatchObject({ cookName: "THE CHEF" });
 
     // paused with a live plate: no mutation, no event
     toService();
@@ -350,20 +494,44 @@ describe("store integration", () => {
     expect(useGame.getState().served).toBe(before.served);
 
     // review phase with a live plate: same
-    useGame.setState({ paused: false, phase: "review" } satisfies Partial<State>);
+    useGame.setState({
+      paused: false,
+      phase: "review",
+    } satisfies Partial<State>);
     useGame.getState().judge("serve");
     expect(useGame.getState().events).toBe(before.events);
     expect(useGame.getState().tickets).toBe(before.tickets);
   });
 
   it("keeps coursing, requests, features and provenance out of culinary quality", () => {
-    const critic = { id: 0, kind: "critic" as const, table: 3, isCritic: true, tells: 0, tellAt: -1, tellClock: 99, mercy: 0, tellKind: null };
+    const critic = {
+      id: 0,
+      kind: "critic" as const,
+      table: 3,
+      isCritic: true,
+      tells: 0,
+      tellAt: -1,
+      tellClock: 99,
+      mercy: 0,
+      tellKind: null,
+    };
     toService({
       guests: [critic],
       tickets: [passPlate({ quality: 80, age: 10 })],
       tableServeAt: { 3: 9 },
-      request: { ticketId: 1, table: 3, dish: "Scallops", mod: "FAST", until: 20 },
-      career: { ...useGame.getState().career, featuredDish: "Scallops", stories: ["lorna"], criticPersona: "madameV" },
+      request: {
+        ticketId: 1,
+        table: 3,
+        dish: "Scallops",
+        mod: "FAST",
+        until: 20,
+      },
+      career: {
+        ...useGame.getState().career,
+        featuredDish: "Scallops",
+        stories: ["lorna"],
+        criticPersona: "madameV",
+      },
     });
     useGame.getState().judge("serve");
     const s = useGame.getState();
@@ -372,21 +540,47 @@ describe("store integration", () => {
     expect(s.hospitalitySum).toBe(93);
     expect(s.hospitalityCount).toBe(1);
     expect(s.criticHospitalityQ).toBe(93);
-    expect(s.events.find((e) => e.kind === "plate")).toMatchObject({ quality: 80, guestScore: 93 });
+    expect(s.events.find((e) => e.kind === "plate")).toMatchObject({
+      quality: 80,
+      guestScore: 93,
+    });
   });
 
   it("awards no direct stars for detection, silence or smashing", () => {
-    const cooks = useGame.getState().cooks.map((c) => ({ ...c, walkedOut: false, morale: 80 }));
+    const cooks = useGame
+      .getState()
+      .cooks.map((c) => ({ ...c, walkedOut: false, morale: 80 }));
     useGame.setState({
-      phase: "service", paused: false, serviceTime: 149.9, guests: [], tickets: [], cooks,
-      served: 12, qualitySum: 12 * 88, hospitalitySum: 12 * 82, hospitalityCount: 12,
-      misses: 0, complaints: 0, screams: 0, smashed: 8, criticSpotted: true,
-      career: { ...useGame.getState().career, night: 2, criticPersona: "gilliam" },
+      phase: "service",
+      paused: false,
+      serviceTime: 149.9,
+      guests: [],
+      tickets: [],
+      cooks,
+      served: 12,
+      qualitySum: 12 * 88,
+      hospitalitySum: 12 * 82,
+      hospitalityCount: 12,
+      misses: 0,
+      complaints: 0,
+      screams: 0,
+      smashed: 8,
+      criticSpotted: true,
+      career: {
+        ...useGame.getState().career,
+        night: 2,
+        criticPersona: "gilliam",
+      },
     } satisfies Partial<State>);
     useGame.getState().tick(0.2);
     expect(useGame.getState().review).toMatchObject({
-      stars: 5, foodStars: 3, hospitalityStars: 1, brigadeStars: 1,
-      penalties: 0, avgQuality: 88, avgHospitality: 82,
+      stars: 5,
+      foodStars: 3,
+      hospitalityStars: 1,
+      brigadeStars: 1,
+      penalties: 0,
+      avgQuality: 88,
+      avgHospitality: 82,
     });
   });
   it("scream records the event and keeps the chorus line", () => {
@@ -397,7 +591,11 @@ describe("store integration", () => {
     expect(useGame.getState().chorusText.length).toBeGreaterThan(0);
 
     useGame.getState().scream(1.3);
-    const sc = useGame.getState().events.find((e) => e.kind === "scream" && (e as { over: boolean }).over) as Extract<ServiceEvent, { kind: "scream" }>;
+    const sc = useGame
+      .getState()
+      .events.find(
+        (e) => e.kind === "scream" && (e as { over: boolean }).over,
+      ) as Extract<ServiceEvent, { kind: "scream" }>;
     expect(sc.power).toBeCloseTo(1.3);
     expect(sc.over).toBe(true);
     const held = vi.mocked(speakChorus).mock.calls.at(-1)!;
@@ -417,19 +615,40 @@ describe("store integration", () => {
   it("flag records once and guards", () => {
     toService({
       serviceTime: 20,
-      guests: [{ id: 5, kind: "walkin", table: 4, isCritic: false, tells: 0, tellAt: -1, tellClock: 0, mercy: 0, tellKind: null }],
+      guests: [
+        {
+          id: 5,
+          kind: "walkin",
+          table: 4,
+          isCritic: false,
+          tells: 0,
+          tellAt: -1,
+          tellClock: 0,
+          mercy: 0,
+          tellKind: null,
+        },
+      ],
       criticFlagged: false,
     });
     useGame.getState().flagGuest(5);
-    const flags = useGame.getState().events.filter((e) => e.kind === "critic-flag");
+    const flags = useGame
+      .getState()
+      .events.filter((e) => e.kind === "critic-flag");
     expect(flags).toHaveLength(1);
     expect(flags[0]).toMatchObject({ result: "wrong", table: 4 });
     useGame.getState().flagGuest(5);
-    expect(useGame.getState().events.filter((e) => e.kind === "critic-flag")).toHaveLength(1);
+    expect(
+      useGame.getState().events.filter((e) => e.kind === "critic-flag"),
+    ).toHaveLength(1);
 
-    useGame.setState({ paused: true, criticFlagged: false } satisfies Partial<State>);
+    useGame.setState({
+      paused: true,
+      criticFlagged: false,
+    } satisfies Partial<State>);
     useGame.getState().flagGuest(5);
-    expect(useGame.getState().events.filter((e) => e.kind === "critic-flag")).toHaveLength(1);
+    expect(
+      useGame.getState().events.filter((e) => e.kind === "critic-flag"),
+    ).toHaveLength(1);
   });
 
   it("a final-tick walkout names the cook in the same review", () => {
@@ -441,20 +660,34 @@ describe("store integration", () => {
       guests: [],
       tickets: [],
       cooks: [anwar],
-      career: { ...useGame.getState().career, night: 1, venue: 1, cash: 50, criticPersona: "gilliam" },
+      career: {
+        ...useGame.getState().career,
+        night: 1,
+        venue: 1,
+        cash: 50,
+        criticPersona: "gilliam",
+      },
     } satisfies Partial<State>);
     useGame.getState().tick(0.2);
     const st = useGame.getState();
     expect(st.phase).toBe("review");
-    expect(st.events.some((e) => e.kind === "walkout" && e.cookName === "ANWAR")).toBe(true);
+    expect(
+      st.events.some((e) => e.kind === "walkout" && e.cookName === "ANWAR"),
+    ).toBe(true);
     expect(st.review?.incident).toContain("ANWAR");
     // continueNext persists lastReview with matching arithmetic
     const cashBefore = st.career.cash;
     useGame.getState().continueNext();
     const c = useGame.getState().career;
     const acc = nightAccounts({
-      covers: st.review!.covers, price: 22, walkedOut: 1, cooks: 1,
-      smashed: 0, betCash: st.review!.betCash ?? 0, cash: cashBefore, debtTake: 0,
+      covers: st.review!.covers,
+      price: 22,
+      walkedOut: 1,
+      cooks: 1,
+      smashed: 0,
+      betCash: st.review!.betCash ?? 0,
+      cash: cashBefore,
+      debtTake: 0,
     });
     expect(c.cash).toBe(acc.nextCash);
     expect(c.lastReview?.night).toBe(1);
@@ -462,9 +695,11 @@ describe("store integration", () => {
   });
 
   it("a service walkout speaks on the morning before the next-service reset", () => {
-    const cooks = useGame.getState().cooks.map((cook, i) => (
-      i === 0 ? { ...cook, morale: 0 } : { ...cook, morale: 90 }
-    ));
+    const cooks = useGame
+      .getState()
+      .cooks.map((cook, i) =>
+        i === 0 ? { ...cook, morale: 0 } : { ...cook, morale: 90 },
+      );
     useGame.setState({
       phase: "service",
       paused: false,
@@ -472,17 +707,30 @@ describe("store integration", () => {
       guests: [],
       tickets: [],
       cooks,
-      career: { ...useGame.getState().career, night: 1, venue: 0, cash: 50, criticPersona: "gilliam" },
+      career: {
+        ...useGame.getState().career,
+        night: 1,
+        venue: 0,
+        cash: 50,
+        criticPersona: "gilliam",
+      },
     } satisfies Partial<State>);
     useGame.getState().tick(0.2);
     expect(useGame.getState().phase).toBe("review");
-    expect(useGame.getState().cooks[0]).toMatchObject({ name: "PETRA", walkedOut: true });
+    expect(useGame.getState().cooks[0]).toMatchObject({
+      name: "PETRA",
+      walkedOut: true,
+    });
 
     useGame.getState().continueNext();
     const morning = useGame.getState();
     expect(morning.phase).toBe("briefing");
     expect(morning.cooks[0].walkedOut).toBe(true);
-    expect(morningCards(morning.career, morning.cooks).find((card) => card.cookId === 0)).toMatchObject({
+    expect(
+      morningCards(morning.career, morning.cooks).find(
+        (card) => card.cookId === 0,
+      ),
+    ).toMatchObject({
       speaker: "PETRA",
       fact: "walkedOut",
     });
@@ -494,7 +742,17 @@ describe("store integration", () => {
 
   it("folklore expiry and ticket miss on the closing tick reach the review", () => {
     const anwar = { ...useGame.getState().cooks[2], morale: 90 };
-    const critic = { id: 0, kind: "critic" as const, table: 12, isCritic: true, tells: 0, tellAt: -1, tellClock: 1e9, mercy: 0, tellKind: null };
+    const critic = {
+      id: 0,
+      kind: "critic" as const,
+      table: 12,
+      isCritic: true,
+      tells: 0,
+      tellAt: -1,
+      tellClock: 1e9,
+      mercy: 0,
+      tellKind: null,
+    };
     useGame.setState({
       phase: "service",
       paused: false,
@@ -512,12 +770,22 @@ describe("store integration", () => {
       criticServed: 1,
       criticSpotted: true,
       cooks: [anwar],
-      career: { ...useGame.getState().career, night: 1, venue: 1, cash: 50, criticPersona: "gilliam" },
+      career: {
+        ...useGame.getState().career,
+        night: 1,
+        venue: 1,
+        cash: 50,
+        criticPersona: "gilliam",
+      },
     } satisfies Partial<State>);
     useGame.getState().tick(0.2);
     const st = useGame.getState();
     expect(st.phase).toBe("review");
-    expect(st.folkloreOutcome).toMatchObject({ test: "fork", result: "expired", table: 12 });
+    expect(st.folkloreOutcome).toMatchObject({
+      test: "fork",
+      result: "expired",
+      table: 12,
+    });
     // the fork penalty lands in hospitality, never in culinary quality
     expect(st.criticQ).toBe(60);
     expect(st.criticHospitalityQ).toBe(45);
@@ -542,14 +810,26 @@ describe("store integration", () => {
       cooks: [{ ...useGame.getState().cooks[0], morale: 90, walkedOut: false }],
     } satisfies Partial<State>);
     useGame.getState().tick(0.2);
-    expect(useGame.getState().folkloreOutcome).toMatchObject({ test: "flash", result: "allowed" });
+    expect(useGame.getState().folkloreOutcome).toMatchObject({
+      test: "flash",
+      result: "allowed",
+    });
     expect(useGame.getState().review?.folkloreLine).toContain("let them post");
   });
 });
 
 describe("nightAccounts", () => {
   it("keeps the original arithmetic", () => {
-    const acc = nightAccounts({ covers: 10, price: 42, walkedOut: 0, cooks: 3, smashed: 2, betCash: 20, cash: 100, debtTake: 0 });
+    const acc = nightAccounts({
+      covers: 10,
+      price: 42,
+      walkedOut: 0,
+      cooks: 3,
+      smashed: 2,
+      betCash: 20,
+      cash: 100,
+      debtTake: 0,
+    });
     expect(acc.covers).toBe(420);
     expect(acc.wages).toBe(90);
     expect(acc.breakage).toBe(24);
@@ -558,14 +838,41 @@ describe("nightAccounts", () => {
   });
 
   it("walkouts pay half wage", () => {
-    const acc = nightAccounts({ covers: 0, price: 42, walkedOut: 1, cooks: 3, smashed: 0, betCash: 0, cash: 0, debtTake: 0 });
+    const acc = nightAccounts({
+      covers: 0,
+      price: 42,
+      walkedOut: 1,
+      cooks: 3,
+      smashed: 0,
+      betCash: 0,
+      cash: 0,
+      debtTake: 0,
+    });
     expect(acc.wages).toBe(75);
   });
 
   it("debt is collected on the final night and bankruptcy is strictly below -60", () => {
-    const acc = nightAccounts({ covers: 0, price: 42, walkedOut: 0, cooks: 3, smashed: 0, betCash: 0, cash: 30, debtTake: 25 });
+    const acc = nightAccounts({
+      covers: 0,
+      price: 42,
+      walkedOut: 0,
+      cooks: 3,
+      smashed: 0,
+      betCash: 0,
+      cash: 30,
+      debtTake: 25,
+    });
     expect(acc.nextCash).toBe(30 - 90 - 25);
-    const edge = nightAccounts({ covers: 0, price: 42, walkedOut: 0, cooks: 2, smashed: 0, betCash: 0, cash: 0, debtTake: 0 });
+    const edge = nightAccounts({
+      covers: 0,
+      price: 42,
+      walkedOut: 0,
+      cooks: 2,
+      smashed: 0,
+      betCash: 0,
+      cash: 0,
+      debtTake: 0,
+    });
     expect(edge.nextCash).toBe(-60);
     // -60 survives: residency continues
     expect(edge.nextCash < -60).toBe(false);
@@ -574,7 +881,14 @@ describe("nightAccounts", () => {
 
 describe("critic assessment copy", () => {
   it("spotted and fed reads quality plus conduct", () => {
-    const v = criticAssessment("madameV", { spotted: true, criticServed: 2, criticAvg: 80, criticAvgHospitality: 82, screams: 0, smashed: 0 });
+    const v = criticAssessment("madameV", {
+      spotted: true,
+      criticServed: 2,
+      criticAvg: 80,
+      criticAvgHospitality: 82,
+      screams: 0,
+      smashed: 0,
+    });
     expect(v).toContain("excellent");
     expect(v).toContain("attentive");
     expect(v).toContain("kept its voice down");
@@ -593,7 +907,8 @@ describe("night-1 opening", () => {
     useGame.setState({ phase: "title" } satisfies Partial<State>);
     useGame.getState().enterResidency(options);
     // night 1 now stages a briefing first — the tests drive past it
-    if (useGame.getState().phase === "briefing") useGame.getState().startService();
+    if (useGame.getState().phase === "briefing")
+      useGame.getState().startService();
     return useGame.getState();
   };
 
@@ -620,8 +935,18 @@ describe("night-1 opening", () => {
     expect(t.openingStep).toBe("serve");
     expect(t.firstPerson).toBe(false);
     expect(t.tickets).toHaveLength(1);
-    expect(t.tickets[0]).toMatchObject({ state: "pass", quality: 88, dish: "Beef Wellington" });
-    expect(t.feed.some((f) => f.text === "Service, chef. First plate is honest." && f.who === "PETRA")).toBe(true);
+    expect(t.tickets[0]).toMatchObject({
+      state: "pass",
+      quality: 88,
+      dish: "Beef Wellington",
+    });
+    expect(
+      t.feed.some(
+        (f) =>
+          f.text === "Service, chef. First plate is honest." &&
+          f.who === "PETRA",
+      ),
+    ).toBe(true);
   });
 
   it("prep requests the kitchen book instead of skipping the briefing", async () => {
@@ -650,7 +975,12 @@ describe("night-1 opening", () => {
     {
       const g = useGame.getState();
       expect(g.openingStep).toBe("inspect");
-      expect(g.feed.some((f) => f.text === "Second one — turn it. Then judge." && f.who === "PETRA")).toBe(true);
+      expect(
+        g.feed.some(
+          (f) =>
+            f.text === "Second one — turn it. Then judge." && f.who === "PETRA",
+        ),
+      ).toBe(true);
       g.setInspecting(true);
       g.turnPlate(Math.PI / 4);
       g.acknowledgeOpeningDefect();
@@ -658,7 +988,13 @@ describe("night-1 opening", () => {
     useGame.getState().judge("serve");
     const s = useGame.getState();
     expect(s.openingStep).toBeNull();
-    expect(s.feed.some((f) => f.text === "The inspector's out there. Feed them first." && f.who === "THE ROOM")).toBe(true);
+    expect(
+      s.feed.some(
+        (f) =>
+          f.text === "The inspector's out there. Feed them first." &&
+          f.who === "THE ROOM",
+      ),
+    ).toBe(true);
   });
 
   it("the family meal records its choice for the morning", async () => {
@@ -679,7 +1015,11 @@ describe("night-1 opening", () => {
 
   it("a newer-version save still blocks entry and stays untouched", () => {
     const cur = useGame.getState();
-    const payload = JSON.stringify({ version: 3, career: { ...cur.career, night: 3 }, cooks: cur.cooks });
+    const payload = JSON.stringify({
+      version: 3,
+      career: { ...cur.career, night: 3 },
+      cooks: cur.cooks,
+    });
     storage.set("mem-career", payload);
     const s = enterFromTitle();
     expect(s.phase).toBe("title");
@@ -706,7 +1046,13 @@ describe("night-1 opening", () => {
 
   it("a legacy night-2 save enters briefing with no opening step", () => {
     const cur = useGame.getState();
-    storage.set("mem-career", JSON.stringify({ career: { ...cur.career, night: 2, cash: 80 }, cooks: cur.cooks }));
+    storage.set(
+      "mem-career",
+      JSON.stringify({
+        career: { ...cur.career, night: 2, cash: 80 },
+        cooks: cur.cooks,
+      }),
+    );
     useGame.setState({ phase: "title" } satisfies Partial<State>);
     useGame.getState().enterResidency();
     const s = useGame.getState();
@@ -761,11 +1107,20 @@ describe("night-1 opening", () => {
     const s = useGame.getState();
     const plates = s.events.filter((e) => e.kind === "plate");
     expect(plates).toHaveLength(1);
-    expect(plates[0]).toMatchObject({ verdict: "serve", ticketId: first.id, dish: "Beef Wellington", table: first.table });
+    expect(plates[0]).toMatchObject({
+      verdict: "serve",
+      ticketId: first.id,
+      dish: "Beef Wellington",
+      table: first.table,
+    });
     expect(s.served).toBe(1);
     expect(s.openingStep).toBe("call");
     expect(s.tickets).toHaveLength(1);
-    expect(s.tickets[0]).toMatchObject({ state: "rail", dish: "Beef Wellington", table: first.table });
+    expect(s.tickets[0]).toMatchObject({
+      state: "rail",
+      dish: "Beef Wellington",
+      table: first.table,
+    });
   });
 
   it("a rejected verdict on the first plate is a no-op", () => {
@@ -848,7 +1203,9 @@ describe("night-1 opening", () => {
     expect(s.openingStep).toBeNull();
     expect(s.smashed).toBe(1);
     expect(s.nextTicketIn).toBe(8);
-    expect(s.events.some((e) => e.kind === "plate" && e.verdict === "smash")).toBe(true);
+    expect(
+      s.events.some((e) => e.kind === "plate" && e.verdict === "smash"),
+    ).toBe(true);
   });
 
   it("a paused opening cannot progress", () => {
@@ -897,8 +1254,22 @@ describe("night-1 opening", () => {
     expect(useGame.getState().firstPerson).toBe(true);
     useGame.getState().toggleFirstPerson();
     useGame.setState({
-      tickets: [{ ...useGame.getState().tickets[0], id: 42, state: "rail" as const }],
-      guests: [{ id: 1, kind: "regulars" as const, table: 42, isCritic: false, tells: 0, tellAt: -1, tellClock: 0, mercy: 0, tellKind: null }],
+      tickets: [
+        { ...useGame.getState().tickets[0], id: 42, state: "rail" as const },
+      ],
+      guests: [
+        {
+          id: 1,
+          kind: "regulars" as const,
+          table: 42,
+          isCritic: false,
+          tells: 0,
+          tellAt: -1,
+          tellClock: 0,
+          mercy: 0,
+          tellKind: null,
+        },
+      ],
       // champagne unlocks on night 2 — the opening teaches the pass first
       career: { ...useGame.getState().career, night: 2 },
     } satisfies Partial<State>);
@@ -918,7 +1289,8 @@ describe("walking the line (stance)", () => {
   const toNight2Service = () => {
     useGame.setState({ phase: "title" } satisfies Partial<State>);
     useGame.getState().enterResidency();
-    if (useGame.getState().phase === "briefing") useGame.getState().startService();
+    if (useGame.getState().phase === "briefing")
+      useGame.getState().startService();
     useGame.setState({
       career: { ...useGame.getState().career, night: 2 },
       // the opening tutorial is over — the line is walkable
@@ -930,7 +1302,8 @@ describe("walking the line (stance)", () => {
   it("night 1 holds the chef at the pass", () => {
     useGame.setState({ phase: "title" } satisfies Partial<State>);
     useGame.getState().enterResidency();
-    if (useGame.getState().phase === "briefing") useGame.getState().startService();
+    if (useGame.getState().phase === "briefing")
+      useGame.getState().startService();
     // past the tutorial plates: night 1 service proper still holds the pass
     useGame.setState({ openingStep: null } satisfies Partial<State>);
     useGame.getState().setStance("sauce");
@@ -943,7 +1316,9 @@ describe("walking the line (stance)", () => {
     const g = () => useGame.getState();
     g().setStance("sauce");
     expect(g().stance).toBe("sauce");
-    expect(g().feed.at(-1)).toMatchObject({ text: "On the pan. The line leans in." });
+    expect(g().feed.at(-1)).toMatchObject({
+      text: "On the pan. The line leans in.",
+    });
     g().stepStance(-1);
     expect(g().stance).toBe("sinks");
     expect(g().feed.at(-1)).toMatchObject({ who: "THE PORTER" });
@@ -964,11 +1339,23 @@ describe("walking the line (stance)", () => {
   it("pass verbs refuse off the pass and name the way back", () => {
     toNight2Service();
     useGame.setState({
-      tickets: [{
-        id: 7, dish: "Beef Wellington", station: 0, table: 10, state: "pass",
-        age: 1, plateAt: 0, plateDur: 1, byChef: false,
-        quality: 80, verdict: null, sear: null, sauce: null,
-      }],
+      tickets: [
+        {
+          id: 7,
+          dish: "Beef Wellington",
+          station: 0,
+          table: 10,
+          state: "pass",
+          age: 1,
+          plateAt: 0,
+          plateDur: 1,
+          byChef: false,
+          quality: 80,
+          verdict: null,
+          sear: null,
+          sauce: null,
+        },
+      ],
     } satisfies Partial<State>);
     useGame.getState().setStance("sauce");
     const served = useGame.getState().served;
@@ -989,16 +1376,27 @@ describe("walking the line (stance)", () => {
 
   it("a fire drags the chef home from the room", () => {
     toNight2Service();
-    const cooks = useGame.getState().cooks.map((c) =>
-      c.station === 0 ? { ...c, overloadT: 7.9 } : c
-    );
+    const cooks = useGame
+      .getState()
+      .cooks.map((c) => (c.station === 0 ? { ...c, overloadT: 7.9 } : c));
     const plating = (id: number) => ({
-      id, dish: "Beef Wellington", station: 0, table: 10, state: "plating" as const,
-      age: 1, plateAt: 100, plateDur: 60, byChef: false,
-      quality: -1, verdict: null, sear: null, sauce: null,
+      id,
+      dish: "Beef Wellington",
+      station: 0,
+      table: 10,
+      state: "plating" as const,
+      age: 1,
+      plateAt: 100,
+      plateDur: 60,
+      byChef: false,
+      quality: -1,
+      verdict: null,
+      sear: null,
+      sauce: null,
     });
     useGame.setState({
-      serviceTime: 10, cooks,
+      serviceTime: 10,
+      cooks,
       tickets: [plating(1), plating(2), plating(3)],
     } satisfies Partial<State>);
     useGame.getState().setStance("room");
@@ -1006,27 +1404,51 @@ describe("walking the line (stance)", () => {
     useGame.getState().tick(0.5);
     expect(useGame.getState().cooks[0].burning).toBe(true);
     expect(useGame.getState().stance).toBe("pass");
-    expect(useGame.getState().feed.some((f) => f.text === "Smoke — back to the pass.")).toBe(true);
+    expect(
+      useGame
+        .getState()
+        .feed.some((f) => f.text === "Smoke — back to the pass."),
+    ).toBe(true);
   });
 
   it("the walk is stamped for the morning", () => {
     toNight2Service();
     useGame.getState().setStance("sauce");
     useGame.getState().setStance("room");
-    expect(useGame.getState().career.lastWalk).toEqual({ night: 2, stops: ["sauce", "room"] });
+    expect(useGame.getState().career.lastWalk).toEqual({
+      night: 2,
+      stops: ["sauce", "room"],
+    });
     useGame.getState().setStance("pass"); // coming home is not a stop
-    expect(useGame.getState().career.lastWalk).toEqual({ night: 2, stops: ["sauce", "room"] });
+    expect(useGame.getState().career.lastWalk).toEqual({
+      night: 2,
+      stops: ["sauce", "room"],
+    });
   });
 
   it("at the sauce station the whisk is twice as fast", () => {
     toNight2Service();
     useGame.setState({
-      tickets: [{
-        id: 7, dish: "Lamb sauce (missing)", station: 1, table: 10, state: "pass",
-        age: 1, plateAt: 0, plateDur: 1, byChef: false,
-        quality: 40, verdict: null, sear: null, sauce: null,
-        condition: conditionFromCooking("Lamb sauce (missing)", 88, { sauce: "split" }),
-      }],
+      tickets: [
+        {
+          id: 7,
+          dish: "Lamb sauce (missing)",
+          station: 1,
+          table: 10,
+          state: "pass",
+          age: 1,
+          plateAt: 0,
+          plateDur: 1,
+          byChef: false,
+          quality: 40,
+          verdict: null,
+          sear: null,
+          sauce: null,
+          condition: conditionFromCooking("Lamb sauce (missing)", 88, {
+            sauce: "split",
+          }),
+        },
+      ],
     } satisfies Partial<State>);
     useGame.getState().correctPlate();
     const atPass = useGame.getState().correction;
@@ -1036,39 +1458,81 @@ describe("walking the line (stance)", () => {
     useGame.getState().correctPlate();
     const atSauce = useGame.getState().correction;
     expect(atSauce!.endsAt - atSauce!.startedAt).toBeCloseTo(1.2);
-    expect(useGame.getState().feed.some((f) => f.text === "Your hands on the whisk — twice as fast.")).toBe(true);
+    expect(
+      useGame
+        .getState()
+        .feed.some(
+          (f) => f.text === "Your hands on the whisk — twice as fast.",
+        ),
+    ).toBe(true);
   });
 
   it("arriving at the sauce mid-split buys the pan four seconds", () => {
     toNight2Service();
     useGame.setState({
-      tickets: [{
-        id: 9, dish: "Lamb sauce (missing)", station: 1, table: 10, state: "plating",
-        age: 1, plateAt: 100, plateDur: 60, byChef: false,
-        quality: -1, verdict: null, sear: null, sauce: null,
-      }],
+      tickets: [
+        {
+          id: 9,
+          dish: "Lamb sauce (missing)",
+          station: 1,
+          table: 10,
+          state: "plating",
+          age: 1,
+          plateAt: 100,
+          plateDur: 60,
+          byChef: false,
+          quality: -1,
+          verdict: null,
+          sear: null,
+          sauce: null,
+        },
+      ],
       sauce: { ticketId: 9, until: 20 },
     } satisfies Partial<State>);
     useGame.getState().setStance("sauce");
     expect(useGame.getState().sauce).toMatchObject({ ticketId: 9, until: 24 });
-    expect(useGame.getState().feed.some((f) => f.text === "Four more seconds — you're on the pan.")).toBe(true);
+    expect(
+      useGame
+        .getState()
+        .feed.some((f) => f.text === "Four more seconds — you're on the pan."),
+    ).toBe(true);
   });
 
   it("at the sinks overload accrues half as fast", () => {
     toNight2Service();
     const plating = (id: number) => ({
-      id, dish: "Beef Wellington", station: 0, table: 10, state: "plating" as const,
-      age: 1, plateAt: 100, plateDur: 60, byChef: false,
-      quality: -1, verdict: null, sear: null, sauce: null,
+      id,
+      dish: "Beef Wellington",
+      station: 0,
+      table: 10,
+      state: "plating" as const,
+      age: 1,
+      plateAt: 100,
+      plateDur: 60,
+      byChef: false,
+      quality: -1,
+      verdict: null,
+      sear: null,
+      sauce: null,
     });
-    const cooks = () => useGame.getState().cooks.map((c) =>
-      c.station === 0 ? { ...c, overloadT: 0, smoked: true } : c
-    );
-    useGame.setState({ serviceTime: 10, cooks: cooks(), tickets: [plating(1), plating(2), plating(3)] } satisfies Partial<State>);
+    const cooks = () =>
+      useGame
+        .getState()
+        .cooks.map((c) =>
+          c.station === 0 ? { ...c, overloadT: 0, smoked: true } : c,
+        );
+    useGame.setState({
+      serviceTime: 10,
+      cooks: cooks(),
+      tickets: [plating(1), plating(2), plating(3)],
+    } satisfies Partial<State>);
     useGame.getState().tick(2);
     const atPass = useGame.getState().cooks[0].overloadT;
     expect(atPass).toBeCloseTo(2);
-    useGame.setState({ serviceTime: 10, cooks: cooks() } satisfies Partial<State>);
+    useGame.setState({
+      serviceTime: 10,
+      cooks: cooks(),
+    } satisfies Partial<State>);
     useGame.getState().setStance("sinks");
     useGame.getState().tick(2);
     expect(useGame.getState().cooks[0].overloadT).toBeCloseTo(1);
@@ -1076,41 +1540,79 @@ describe("walking the line (stance)", () => {
 
   it("champagne carried out there lands harder", () => {
     const guest = {
-      id: 1, kind: "regulars" as const, table: 10, isCritic: false,
-      tells: 0, tellAt: -1, tellClock: 40, mercy: 0, tellKind: null,
+      id: 1,
+      kind: "regulars" as const,
+      table: 10,
+      isCritic: false,
+      tells: 0,
+      tellAt: -1,
+      tellClock: 40,
+      mercy: 0,
+      tellKind: null,
     };
     const rail = (id: number) => ({
-      id, dish: "Beef Wellington", station: 0, table: 10, state: "rail" as const,
-      age: 20, plateAt: 0, plateDur: 0, byChef: false,
-      quality: -1, verdict: null, sear: null, sauce: null,
+      id,
+      dish: "Beef Wellington",
+      station: 0,
+      table: 10,
+      state: "rail" as const,
+      age: 20,
+      plateAt: 0,
+      plateDur: 0,
+      byChef: false,
+      quality: -1,
+      verdict: null,
+      sear: null,
+      sauce: null,
     });
     toNight2Service();
-    useGame.setState({ serviceTime: 10, guests: [{ ...guest }], tickets: [rail(1), rail(2)] } satisfies Partial<State>);
+    useGame.setState({
+      serviceTime: 10,
+      guests: [{ ...guest }],
+      tickets: [rail(1), rail(2)],
+    } satisfies Partial<State>);
     useGame.getState().compTable();
     expect(useGame.getState().tickets[0].age).toBe(10);
     expect(useGame.getState().guests[0].tellClock).toBe(60);
     // second night out, from your hands
     toNight2Service();
-    useGame.setState({ serviceTime: 10, guests: [{ ...guest }], tickets: [rail(1), rail(2)] } satisfies Partial<State>);
+    useGame.setState({
+      serviceTime: 10,
+      guests: [{ ...guest }],
+      tickets: [rail(1), rail(2)],
+    } satisfies Partial<State>);
     useGame.getState().setStance("room");
     useGame.getState().compTable();
     expect(useGame.getState().tickets[0].age).toBe(5);
     expect(useGame.getState().guests[0].tellClock).toBe(70);
-    expect(useGame.getState().feed.some((f) => f.text.includes("from your hands"))).toBe(true);
+    expect(
+      useGame.getState().feed.some((f) => f.text.includes("from your hands")),
+    ).toBe(true);
   });
 
   it("sauce and sinks stances face the flames — no recall", () => {
     toNight2Service();
-    const cooks = useGame.getState().cooks.map((c) =>
-      c.station === 0 ? { ...c, overloadT: 7.9 } : c
-    );
+    const cooks = useGame
+      .getState()
+      .cooks.map((c) => (c.station === 0 ? { ...c, overloadT: 7.9 } : c));
     const plating = (id: number) => ({
-      id, dish: "Beef Wellington", station: 0, table: 10, state: "plating" as const,
-      age: 1, plateAt: 100, plateDur: 60, byChef: false,
-      quality: -1, verdict: null, sear: null, sauce: null,
+      id,
+      dish: "Beef Wellington",
+      station: 0,
+      table: 10,
+      state: "plating" as const,
+      age: 1,
+      plateAt: 100,
+      plateDur: 60,
+      byChef: false,
+      quality: -1,
+      verdict: null,
+      sear: null,
+      sauce: null,
     });
     useGame.setState({
-      serviceTime: 10, cooks,
+      serviceTime: 10,
+      cooks,
       tickets: [plating(1), plating(2), plating(3)],
     } satisfies Partial<State>);
     useGame.getState().setStance("sauce");
@@ -1185,7 +1687,10 @@ describe("controls glossary modal", () => {
   });
 
   it("title open/close never touches paused", () => {
-    useGame.setState({ phase: "title", paused: false } satisfies Partial<State>);
+    useGame.setState({
+      phase: "title",
+      paused: false,
+    } satisfies Partial<State>);
     useGame.getState().toggleGlossary();
     let s = useGame.getState();
     expect(s.glossary).toBe(true);
@@ -1205,57 +1710,104 @@ describe("flagship station and recipe flow", () => {
     useGame.getState().resetCareer();
   });
 
-  const rail = (over: Partial<State["tickets"][number]>): State["tickets"][number] => ({
-    id: 1, dish: "Beef Wellington", table: 11, station: 0, age: 0,
-    state: "rail", plateAt: 0, plateDur: 0, byChef: false,
-    quality: -1, verdict: null, sear: null, sauce: null, ...over,
+  const rail = (
+    over: Partial<State["tickets"][number]>,
+  ): State["tickets"][number] => ({
+    id: 1,
+    dish: "Beef Wellington",
+    table: 11,
+    station: 0,
+    age: 0,
+    state: "rail",
+    plateAt: 0,
+    plateDur: 0,
+    byChef: false,
+    quality: -1,
+    verdict: null,
+    sear: null,
+    sauce: null,
+    ...over,
   });
   const pristine = (dish = "Beef Wellington") =>
     conditionFromCooking(dish, 88, {});
   const toService = (over: Partial<State> = {}) => {
     useGame.setState({
-      phase: "service", paused: false, serviceTime: 10,
-      events: [], tickets: [], openingStep: null, correction: null,
-      selectedTicketId: null, inspecting: false, lastDelivery: null,
+      phase: "service",
+      paused: false,
+      serviceTime: 10,
+      events: [],
+      tickets: [],
+      openingStep: null,
+      correction: null,
+      selectedTicketId: null,
+      inspecting: false,
+      lastDelivery: null,
       career: { ...useGame.getState().career, night: 3 },
       ...over,
     } satisfies Partial<State>);
   };
 
   it("A: stations work independently; the pass holds one plate at a time", () => {
-    toService({ tickets: [
-      rail({ id: 1, station: 0 }), rail({ id: 2, station: 0 }), rail({ id: 3, station: 1, dish: "Pommes purée" }),
-    ]});
+    toService({
+      tickets: [
+        rail({ id: 1, station: 0 }),
+        rail({ id: 2, station: 0 }),
+        rail({ id: 3, station: 1, dish: "Pommes purée" }),
+      ],
+    });
     const g = useGame.getState();
     g.plateToPass(1);
     g.plateToPass(3);
-    expect(useGame.getState().tickets.filter((t) => t.state === "plating")).toHaveLength(2);
+    expect(
+      useGame.getState().tickets.filter((t) => t.state === "plating"),
+    ).toHaveLength(2);
     // same-station second rail order stays on the rail while the slot is busy
     useGame.getState().plateToPass(2);
-    expect(useGame.getState().tickets.find((t) => t.id === 2)!.state).toBe("rail");
+    expect(useGame.getState().tickets.find((t) => t.id === 2)!.state).toBe(
+      "rail",
+    );
     useGame.getState().tick(20);
-    expect(useGame.getState().tickets.filter((t) => t.state === "ready")).toHaveLength(2);
+    expect(
+      useGame.getState().tickets.filter((t) => t.state === "ready"),
+    ).toHaveLength(2);
     // calling the second station-0 order is rejected while its ready slot is full
     useGame.getState().plateToPass(2);
-    expect(useGame.getState().tickets.find((t) => t.id === 2)!.state).toBe("rail");
+    expect(useGame.getState().tickets.find((t) => t.id === 2)!.state).toBe(
+      "rail",
+    );
     // collect frees the station; the pass holds exactly one plate
     useGame.getState().collectPlate(1);
     let s = useGame.getState();
     expect(s.tickets.find((t) => t.id === 1)!.state).toBe("pass");
     expect(s.tickets.find((t) => t.id === 3)!.state).toBe("ready");
     useGame.getState().collectPlate(3);
-    expect(useGame.getState().tickets.find((t) => t.id === 3)!.state).toBe("ready");
+    expect(useGame.getState().tickets.find((t) => t.id === 3)!.state).toBe(
+      "ready",
+    );
     // while holding the plate the chef may still call the freed station
     useGame.getState().plateToPass(2);
-    expect(useGame.getState().tickets.find((t) => t.id === 2)!.state).toBe("plating");
-    expect(useGame.getState().tickets.find((t) => t.id === 2)!.byChef).toBe(false);
+    expect(useGame.getState().tickets.find((t) => t.id === 2)!.state).toBe(
+      "plating",
+    );
+    expect(useGame.getState().tickets.find((t) => t.id === 2)!.byChef).toBe(
+      false,
+    );
   });
 
   it("B: firePlate hits only the aimed ticket and persists the sear", () => {
-    toService({ tickets: [
-      rail({ id: 1, state: "plating", plateAt: 12, plateDur: 4 }),
-      rail({ id: 2, station: 1, dish: "Pommes purée", state: "plating", plateAt: 12, plateDur: 4 }),
-    ]});
+    toService({
+      tickets: [
+        rail({ id: 1, state: "plating", plateAt: 12, plateDur: 4 }),
+        rail({
+          id: 2,
+          station: 1,
+          dish: "Pommes purée",
+          state: "plating",
+          plateAt: 12,
+          plateDur: 4,
+        }),
+      ],
+    });
     useGame.getState().selectTicket(2);
     useGame.getState().firePlate();
     const s = useGame.getState();
@@ -1265,14 +1817,26 @@ describe("flagship station and recipe flow", () => {
     // no selection, no action — and an unknown id is a no-op
     useGame.setState({ selectedTicketId: null } satisfies Partial<State>);
     useGame.getState().firePlate();
-    expect(useGame.getState().tickets.find((t) => t.id === 1)!.state).toBe("plating");
+    expect(useGame.getState().tickets.find((t) => t.id === 1)!.state).toBe(
+      "plating",
+    );
     useGame.getState().firePlate(999);
-    expect(useGame.getState().tickets.find((t) => t.id === 1)!.state).toBe("plating");
+    expect(useGame.getState().tickets.find((t) => t.id === 1)!.state).toBe(
+      "plating",
+    );
     // a full ready slot defends the pending plate: it waits, never rerolls
-    toService({ tickets: [
-      rail({ id: 5, state: "ready", readyAt: 5, condition: pristine(), quality: 88 }),
-      rail({ id: 6, state: "plating", plateAt: 10, plateDur: 4 }),
-    ]});
+    toService({
+      tickets: [
+        rail({
+          id: 5,
+          state: "ready",
+          readyAt: 5,
+          condition: pristine(),
+          quality: 88,
+        }),
+        rail({ id: 6, state: "plating", plateAt: 10, plateDur: 4 }),
+      ],
+    });
     useGame.getState().tick(0.5);
     const after = useGame.getState();
     expect(after.tickets.find((t) => t.id === 6)!.state).toBe("plating");
@@ -1281,22 +1845,45 @@ describe("flagship station and recipe flow", () => {
 
   it("C: ready and held food cools on the service clock; chilled dishes never do", () => {
     const hot = { ...pristine(), recipeFinish: "classic" as const };
-    toService({ serviceTime: 0, tickets: [
-      rail({ id: 1, dish: "Beef Wellington", state: "ready", readyAt: 0, condition: hot, quality: 88 }),
-      rail({ id: 2, dish: "Foie torchon", station: 2, state: "ready", readyAt: 0,
-             condition: conditionFromCooking("Foie torchon", 88), quality: 88 }),
-    ]});
+    toService({
+      serviceTime: 0,
+      tickets: [
+        rail({
+          id: 1,
+          dish: "Beef Wellington",
+          state: "ready",
+          readyAt: 0,
+          condition: hot,
+          quality: 88,
+        }),
+        rail({
+          id: 2,
+          dish: "Foie torchon",
+          station: 2,
+          state: "ready",
+          readyAt: 0,
+          condition: conditionFromCooking("Foie torchon", 88),
+          quality: 88,
+        }),
+      ],
+    });
     useGame.getState().tick(17.9);
     let s = useGame.getState();
-    expect(s.tickets.find((t) => t.id === 1)!.condition!.temperature).toBe("hot");
+    expect(s.tickets.find((t) => t.id === 1)!.condition!.temperature).toBe(
+      "hot",
+    );
     expect(s.tickets.find((t) => t.id === 1)!.quality).toBe(88);
     useGame.getState().tick(0.2);
     s = useGame.getState();
-    expect(s.tickets.find((t) => t.id === 1)!.condition!.temperature).toBe("warm");
+    expect(s.tickets.find((t) => t.id === 1)!.condition!.temperature).toBe(
+      "warm",
+    );
     expect(s.tickets.find((t) => t.id === 1)!.quality).toBe(80);
     useGame.getState().tick(17);
     s = useGame.getState();
-    expect(s.tickets.find((t) => t.id === 1)!.condition!.temperature).toBe("cold");
+    expect(s.tickets.find((t) => t.id === 1)!.condition!.temperature).toBe(
+      "cold",
+    );
     expect(s.tickets.find((t) => t.id === 1)!.quality).toBe(64);
     expect(s.tickets.find((t) => t.id === 2)!.quality).toBe(88);
     // a paused tick never advances the clock
@@ -1308,10 +1895,26 @@ describe("flagship station and recipe flow", () => {
 
   it("D: a split sauce can be brought together, once, truthfully", () => {
     const split = { ...pristine("Beef Wellington"), sauce: "split" as const };
-    toService({ tickets: [
-      rail({ id: 1, state: "pass", readyAt: 10, condition: split, quality: 70 }),
-      rail({ id: 2, station: 1, dish: "Pommes purée", state: "ready", readyAt: 10, condition: pristine("Pommes purée"), quality: 88 }),
-    ]});
+    toService({
+      tickets: [
+        rail({
+          id: 1,
+          state: "pass",
+          readyAt: 10,
+          condition: split,
+          quality: 70,
+        }),
+        rail({
+          id: 2,
+          station: 1,
+          dish: "Pommes purée",
+          state: "ready",
+          readyAt: 10,
+          condition: pristine("Pommes purée"),
+          quality: 88,
+        }),
+      ],
+    });
     const morale0 = useGame.getState().cooks[0].morale;
     useGame.getState().correctPlate();
     let s = useGame.getState();
@@ -1328,12 +1931,16 @@ describe("flagship station and recipe flow", () => {
     // a paused clock freezes the correction too
     useGame.setState({ paused: true } satisfies Partial<State>);
     useGame.getState().tick(3);
-    expect(useGame.getState().tickets.find((t) => t.id === 1)!.condition!.sauce).toBe("split");
+    expect(
+      useGame.getState().tickets.find((t) => t.id === 1)!.condition!.sauce,
+    ).toBe("split");
     useGame.setState({ paused: false } satisfies Partial<State>);
     // 2.39s in: still split. The final 0.02s is the whole job.
     useGame.getState().tick(2.39);
     const almost = useGame.getState();
-    expect(almost.tickets.find((t) => t.id === 1)!.condition!.sauce).toBe("split");
+    expect(almost.tickets.find((t) => t.id === 1)!.condition!.sauce).toBe(
+      "split",
+    );
     expect(almost.correction).not.toBeNull();
     useGame.getState().tick(0.02);
     s = useGame.getState();
@@ -1344,8 +1951,13 @@ describe("flagship station and recipe flow", () => {
     expect(s.correction).toBeNull();
     // +2 for the help, minus the ambient drain of those same seconds
     expect(s.cooks[0].morale).toBeGreaterThan(morale0);
-    expect(s.events.filter((e) => e.kind === "intervention" && e.action === "whisk")).toHaveLength(1);
-    expect(s.career.lastSauceHelp).toMatchObject({ night: 3, cookName: s.cooks[0].name });
+    expect(
+      s.events.filter((e) => e.kind === "intervention" && e.action === "whisk"),
+    ).toHaveLength(1);
+    expect(s.career.lastSauceHelp).toMatchObject({
+      night: 3,
+      cookName: s.cooks[0].name,
+    });
     // the untouched ready plate was not part of the correction
     expect(s.tickets.find((t) => t.id === 2)!.condition!.sauce).toBe("none");
     // no second correction on a smooth sauce, and none without a held plate
@@ -1355,20 +1967,43 @@ describe("flagship station and recipe flow", () => {
     useGame.getState().correctPlate();
     expect(useGame.getState().correction).toBeNull();
     // a held plate that dies of age mid-correction cancels it silently
-    toService({ serviceTime: 50, tickets: [
-      rail({ id: 9, age: 54.9, state: "pass", readyAt: 40, condition: { ...split }, quality: 70 }),
-    ]});
+    toService({
+      serviceTime: 50,
+      tickets: [
+        rail({
+          id: 9,
+          age: 54.9,
+          state: "pass",
+          readyAt: 40,
+          condition: { ...split },
+          quality: 70,
+        }),
+      ],
+    });
     useGame.getState().correctPlate();
     expect(useGame.getState().correction).toBeTruthy();
     useGame.getState().tick(0.3);
     s = useGame.getState();
     expect(s.correction).toBeNull();
-    expect(s.events.filter((e) => e.kind === "intervention" && e.action === "whisk")).toHaveLength(0);
+    expect(
+      s.events.filter((e) => e.kind === "intervention" && e.action === "whisk"),
+    ).toHaveLength(0);
   });
 
   it("E: a truthful send-back names the fault, preserves age, and makes the cook work the remake", () => {
     const split = { ...pristine("Beef Wellington"), sauce: "split" as const };
-    toService({ tickets: [rail({ id: 1, age: 27, state: "pass", readyAt: 10, condition: split, quality: 70 })] });
+    toService({
+      tickets: [
+        rail({
+          id: 1,
+          age: 27,
+          state: "pass",
+          readyAt: 10,
+          condition: split,
+          quality: 70,
+        }),
+      ],
+    });
     useGame.getState().judge("sendback");
     let s = useGame.getState();
     expect(s.tickets[0].state).toBe("rail");
@@ -1387,19 +2022,45 @@ describe("flagship station and recipe flow", () => {
     expect(s.tickets[0].age).toBe(47);
     expect(s.tickets[0].condition!.sauce).toBe("smooth");
     // rejecting a perfect plate still earns the grudge — and never erases an old one
-    toService({ tickets: [rail({ id: 2, state: "pass", readyAt: 10, condition: pristine(), quality: 88 })] });
+    toService({
+      tickets: [
+        rail({
+          id: 2,
+          state: "pass",
+          readyAt: 10,
+          condition: pristine(),
+          quality: 88,
+        }),
+      ],
+    });
     useGame.getState().judge("sendback");
     expect(useGame.getState().cooks[0].grudge).toBe("sent back");
     useGame.setState({
-      cooks: useGame.getState().cooks.map((c, i) => (i === 0 ? { ...c, grudge: "86ed" } : c)),
-      tickets: [rail({ id: 3, state: "pass", readyAt: 10, condition: split, quality: 70 })],
+      cooks: useGame
+        .getState()
+        .cooks.map((c, i) => (i === 0 ? { ...c, grudge: "86ed" } : c)),
+      tickets: [
+        rail({
+          id: 3,
+          state: "pass",
+          readyAt: 10,
+          condition: split,
+          quality: 70,
+        }),
+      ],
     } satisfies Partial<State>);
     useGame.getState().judge("sendback");
     expect(useGame.getState().cooks[0].grudge).toBe("86ed");
   });
 
   it("a requested remake correction can survive or fail under the next cook's work", () => {
-    const weakCook = { ...useGame.getState().cooks[0], skill: 0, morale: 50, grudge: null, walkedOut: false };
+    const weakCook = {
+      ...useGame.getState().cooks[0],
+      skill: 0,
+      morale: 50,
+      grudge: null,
+      walkedOut: false,
+    };
     toService({
       rng: () => 0.99,
       cooks: [weakCook, ...useGame.getState().cooks.slice(1)],
@@ -1407,7 +2068,9 @@ describe("flagship station and recipe flow", () => {
     });
     useGame.getState().plateToPass(1);
     useGame.getState().firePlate();
-    expect(useGame.getState().tickets[0].condition!.technique).not.toBe("right");
+    expect(useGame.getState().tickets[0].condition!.technique).not.toBe(
+      "right",
+    );
 
     toService({
       rng: () => 0,
@@ -1420,12 +2083,32 @@ describe("flagship station and recipe flow", () => {
   });
 
   it("F: a walkout returns unfinished work to the rail; the chef works one station", () => {
-    toService({ tickets: [
-      rail({ id: 1, state: "plating", plateAt: 11, plateDur: 4, requestedCorrection: "sauce" }),
-      rail({ id: 2, station: 0, state: "ready", readyAt: 5, condition: pristine(), quality: 88 }),
-      rail({ id: 3, station: 1, dish: "Pommes purée" }),
-      rail({ id: 4, station: 2, dish: "Soufflé (weeping)" }),
-    ], cooks: useGame.getState().cooks.map((c, i) => (i <= 1 ? { ...c, walkedOut: true, walkoutAt: 9 } : c)) });
+    toService({
+      tickets: [
+        rail({
+          id: 1,
+          state: "plating",
+          plateAt: 11,
+          plateDur: 4,
+          requestedCorrection: "sauce",
+        }),
+        rail({
+          id: 2,
+          station: 0,
+          state: "ready",
+          readyAt: 5,
+          condition: pristine(),
+          quality: 88,
+        }),
+        rail({ id: 3, station: 1, dish: "Pommes purée" }),
+        rail({ id: 4, station: 2, dish: "Soufflé (weeping)" }),
+      ],
+      cooks: useGame
+        .getState()
+        .cooks.map((c, i) =>
+          i <= 1 ? { ...c, walkedOut: true, walkoutAt: 9 } : c,
+        ),
+    });
     useGame.getState().tick(0.5);
     let s = useGame.getState();
     const back = s.tickets.find((t) => t.id === 1)!;
@@ -1435,31 +2118,83 @@ describe("flagship station and recipe flow", () => {
     expect(s.tickets.find((t) => t.id === 2)!.state).toBe("ready");
     // the ready plate still owns its station's slot until it is collected
     useGame.getState().collectPlate(2);
-    expect(useGame.getState().tickets.find((t) => t.id === 2)!.state).toBe("pass");
+    expect(useGame.getState().tickets.find((t) => t.id === 2)!.state).toBe(
+      "pass",
+    );
     // the chef can call it — but cannot cover two stations at once
     useGame.getState().plateToPass(1);
-    expect(useGame.getState().tickets.find((t) => t.id === 1)!.byChef).toBe(true);
+    expect(useGame.getState().tickets.find((t) => t.id === 1)!.byChef).toBe(
+      true,
+    );
     useGame.getState().plateToPass(3);
-    expect(useGame.getState().tickets.find((t) => t.id === 3)!.state).toBe("rail");
+    expect(useGame.getState().tickets.find((t) => t.id === 3)!.state).toBe(
+      "rail",
+    );
     // TTL applies on the completion tick — finishing cannot outrun a walking table
-    toService({ tickets: [rail({ id: 8, age: 54.9, state: "plating", plateAt: 9, plateDur: 4 })] });
+    toService({
+      tickets: [
+        rail({ id: 8, age: 54.9, state: "plating", plateAt: 9, plateDur: 4 }),
+      ],
+    });
     useGame.getState().tick(0.3);
     expect(useGame.getState().tickets.find((t) => t.id === 8)).toBeUndefined();
     // simultaneous completions survive as distinct ready plates — live cooks only;
     // a walked-out cook's pan goes cold on the rail instead
-    toService({ tickets: [
-      rail({ id: 10, state: "plating", plateAt: 10, plateDur: 4 }),
-      rail({ id: 11, station: 1, dish: "Pommes purée", state: "plating", plateAt: 10, plateDur: 4 }),
-    ], cooks: useGame.getState().cooks.map((c) => ({ ...c, walkedOut: false })) });
+    toService({
+      tickets: [
+        rail({ id: 10, state: "plating", plateAt: 10, plateDur: 4 }),
+        rail({
+          id: 11,
+          station: 1,
+          dish: "Pommes purée",
+          state: "plating",
+          plateAt: 10,
+          plateDur: 4,
+        }),
+      ],
+      cooks: useGame.getState().cooks.map((c) => ({ ...c, walkedOut: false })),
+    });
     useGame.getState().tick(0.5);
-    expect(useGame.getState().tickets.filter((t) => t.state === "ready").map((t) => t.id).sort()).toEqual([10, 11]);
+    expect(
+      useGame
+        .getState()
+        .tickets.filter((t) => t.state === "ready")
+        .map((t) => t.id)
+        .sort(),
+    ).toEqual([10, 11]);
   });
 
   it("G: runTable serves only the held plate unless ready peers are explicitly committed", () => {
     const table = [
-      rail({ id: 1, table: 12, dish: "Beef Wellington", state: "pass", readyAt: 10, condition: pristine(), quality: 88 }),
-      rail({ id: 2, table: 12, dish: "Pommes purée", station: 1, state: "ready", readyAt: 10, condition: pristine("Pommes purée"), quality: 88 }),
-      rail({ id: 3, table: 13, dish: "Soufflé (weeping)", station: 2, state: "ready", readyAt: 10, condition: pristine("Soufflé (weeping)"), quality: 88 }),
+      rail({
+        id: 1,
+        table: 12,
+        dish: "Beef Wellington",
+        state: "pass",
+        readyAt: 10,
+        condition: pristine(),
+        quality: 88,
+      }),
+      rail({
+        id: 2,
+        table: 12,
+        dish: "Pommes purée",
+        station: 1,
+        state: "ready",
+        readyAt: 10,
+        condition: pristine("Pommes purée"),
+        quality: 88,
+      }),
+      rail({
+        id: 3,
+        table: 13,
+        dish: "Soufflé (weeping)",
+        station: 2,
+        state: "ready",
+        readyAt: 10,
+        condition: pristine("Soufflé (weeping)"),
+        quality: 88,
+      }),
     ];
     toService({ tickets: table });
     useGame.getState().runTable();
@@ -1468,8 +2203,12 @@ describe("flagship station and recipe flow", () => {
     expect(s.tickets.find((t) => t.id === 2)!.state).toBe("ready");
     expect(s.tickets.find((t) => t.id === 3)!.state).toBe("ready");
     expect(s.lastDelivery).toMatchObject({ table: 12 });
-    expect(s.lastDelivery!.plates.map((p) => p.dish)).toEqual(["Beef Wellington"]);
-    expect(s.events.filter((e) => e.kind === "plate" && e.verdict === "serve")).toHaveLength(1);
+    expect(s.lastDelivery!.plates.map((p) => p.dish)).toEqual([
+      "Beef Wellington",
+    ]);
+    expect(
+      s.events.filter((e) => e.kind === "plate" && e.verdict === "serve"),
+    ).toHaveLength(1);
 
     toService({ served: 0, tickets: table });
     useGame.getState().runTable(true);
@@ -1477,11 +2216,26 @@ describe("flagship station and recipe flow", () => {
     expect(s.served).toBe(2);
     expect(s.tickets.find((t) => t.id === 2)!.state).toBe("done");
     expect(s.tickets.find((t) => t.id === 3)!.state).toBe("ready");
-    expect(s.lastDelivery!.plates.map((p) => p.dish).sort()).toEqual(["Beef Wellington", "Pommes purée"].sort());
-    expect(s.events.filter((e) => e.kind === "plate" && e.verdict === "serve")).toHaveLength(2);
+    expect(s.lastDelivery!.plates.map((p) => p.dish).sort()).toEqual(
+      ["Beef Wellington", "Pommes purée"].sort(),
+    );
+    expect(
+      s.events.filter((e) => e.kind === "plate" && e.verdict === "serve"),
+    ).toHaveLength(2);
 
     // paused and correcting are hard no-ops
-    toService({ served: 0, tickets: [rail({ id: 4, state: "pass", readyAt: 10, condition: pristine(), quality: 88 })] });
+    toService({
+      served: 0,
+      tickets: [
+        rail({
+          id: 4,
+          state: "pass",
+          readyAt: 10,
+          condition: pristine(),
+          quality: 88,
+        }),
+      ],
+    });
     useGame.setState({ paused: true } satisfies Partial<State>);
     useGame.getState().runTable(true);
     expect(useGame.getState().served).toBe(0);
@@ -1531,11 +2285,18 @@ describe("flagship station and recipe flow", () => {
 
   it("I: a developed Wellington persists, revises once a night, and walks on first", () => {
     const cook = useGame.getState().cooks.find((c) => c.station === 0)!;
-    useGame.setState({ phase: "briefing", career: { ...useGame.getState().career, night: 2 } } satisfies Partial<State>);
+    useGame.setState({
+      phase: "briefing",
+      career: { ...useGame.getState().career, night: 2 },
+    } satisfies Partial<State>);
     useGame.getState().developWellington("herb");
     let s = useGame.getState();
     expect(s.career.recipeHistory).toHaveLength(1);
-    expect(s.career.recipeHistory![0]).toMatchObject({ finish: "herb", contributor: cook.name, night: 2 });
+    expect(s.career.recipeHistory![0]).toMatchObject({
+      finish: "herb",
+      contributor: cook.name,
+      night: 2,
+    });
     expect(JSON.parse(storage.get("mem-career")!).version).toBe(2);
     useGame.getState().developWellington("classic");
     expect(useGame.getState().career.recipeHistory).toHaveLength(1);
@@ -1557,51 +2318,132 @@ describe("flagship station and recipe flow", () => {
     expect(called.recipeContributor).toBe(cook.name);
     // herb finish costs time — the same call with classic is 0.8s shorter
     const herbDur = called.plateDur;
-    useGame.setState({ phase: "briefing", career: { ...useGame.getState().career, recipeHistory: [{ dish: "Beef Wellington", finish: "classic", contributor: cook.name, night: 2 }] } } satisfies Partial<State>);
+    useGame.setState({
+      phase: "briefing",
+      career: {
+        ...useGame.getState().career,
+        recipeHistory: [
+          {
+            dish: "Beef Wellington",
+            finish: "classic",
+            contributor: cook.name,
+            night: 2,
+          },
+        ],
+      },
+    } satisfies Partial<State>);
     useGame.getState().startService();
-    const welly2 = useGame.getState().tickets.find((t) => t.dish === "Beef Wellington")!;
+    const welly2 = useGame
+      .getState()
+      .tickets.find((t) => t.dish === "Beef Wellington")!;
     useGame.getState().plateToPass(welly2.id);
-    const classicDur = useGame.getState().tickets.find((t) => t.id === welly2.id)!.plateDur;
+    const classicDur = useGame
+      .getState()
+      .tickets.find((t) => t.id === welly2.id)!.plateDur;
     expect(herbDur - classicDur).toBeCloseTo(0.8, 5);
   });
 
   it("I2: old saves keep their careers; malformed optional memory is dropped safely", async () => {
     // v0/v1 load as before
     const cooks = useGame.getState().cooks;
-    storage.set("mem-career", JSON.stringify({ career: { night: 4, cash: 200 }, cooks }));
+    storage.set(
+      "mem-career",
+      JSON.stringify({ career: { night: 4, cash: 200 }, cooks }),
+    );
     useGame = await freshGame();
     expect(useGame.getState().career.night).toBe(4);
-    storage.set("mem-career", JSON.stringify({ version: 1, career: { night: 5, cash: 300 }, cooks }));
+    storage.set(
+      "mem-career",
+      JSON.stringify({ version: 1, career: { night: 5, cash: 300 }, cooks }),
+    );
     useGame = await freshGame();
     expect(useGame.getState().career.night).toBe(5);
     // v2 keeps its recipe history and sauce-help memory
-    storage.set("mem-career", JSON.stringify({ version: 2, cooks,
-      career: { night: 3, cash: 10,
-        recipeHistory: [{ dish: "Beef Wellington", finish: "herb", contributor: "PETRA", night: 3 }],
-        lastSauceHelp: { night: 2, cookName: "DIMITRI", dish: "Lamb sauce (missing)" } } }));
+    storage.set(
+      "mem-career",
+      JSON.stringify({
+        version: 2,
+        cooks,
+        career: {
+          night: 3,
+          cash: 10,
+          recipeHistory: [
+            {
+              dish: "Beef Wellington",
+              finish: "herb",
+              contributor: "PETRA",
+              night: 3,
+            },
+          ],
+          lastSauceHelp: {
+            night: 2,
+            cookName: "DIMITRI",
+            dish: "Lamb sauce (missing)",
+          },
+        },
+      }),
+    );
     useGame = await freshGame();
     let s = useGame.getState();
     expect(s.career.recipeHistory![0].contributor).toBe("PETRA");
     expect(s.career.lastSauceHelp!.cookName).toBe("DIMITRI");
     // same-length sanitization still applies — a padded name is cleaned, not kept
-    storage.set("mem-career", JSON.stringify({ version: 2, cooks,
-      career: { night: 3, cash: 10,
-        recipeHistory: [{ dish: "Beef Wellington", finish: "herb", contributor: " PETRA ", night: 3 }] } }));
+    storage.set(
+      "mem-career",
+      JSON.stringify({
+        version: 2,
+        cooks,
+        career: {
+          night: 3,
+          cash: 10,
+          recipeHistory: [
+            {
+              dish: "Beef Wellington",
+              finish: "herb",
+              contributor: " PETRA ",
+              night: 3,
+            },
+          ],
+        },
+      }),
+    );
     useGame = await freshGame();
     s = useGame.getState();
     expect(s.career.recipeHistory).toHaveLength(1);
     expect(s.career.recipeHistory![0].contributor).toBe("PETRA");
     // a non-array history becomes an empty array rather than a loaded gun
-    storage.set("mem-career", JSON.stringify({ version: 2, cooks,
-      career: { night: 3, cash: 10, recipeHistory: 42 } }));
+    storage.set(
+      "mem-career",
+      JSON.stringify({
+        version: 2,
+        cooks,
+        career: { night: 3, cash: 10, recipeHistory: 42 },
+      }),
+    );
     useGame = await freshGame();
     expect(useGame.getState().career.recipeHistory).toEqual([]);
     // corrupt optional memory is dropped without discarding the career
-    storage.set("mem-career", JSON.stringify({ version: 2, cooks,
-      career: { night: 3, cash: 10,
-        recipeHistory: [{ dish: "Foie torchon", finish: "green", contributor: "", night: 99 }],
-        lastSauceHelp: { night: "later", cookName: 42, dish: null },
-        lastReview: { nope: true } } }));
+    storage.set(
+      "mem-career",
+      JSON.stringify({
+        version: 2,
+        cooks,
+        career: {
+          night: 3,
+          cash: 10,
+          recipeHistory: [
+            {
+              dish: "Foie torchon",
+              finish: "green",
+              contributor: "",
+              night: 99,
+            },
+          ],
+          lastSauceHelp: { night: "later", cookName: 42, dish: null },
+          lastReview: { nope: true },
+        },
+      }),
+    );
     useGame = await freshGame();
     s = useGame.getState();
     expect(s.career.night).toBe(3);
@@ -1618,12 +2460,28 @@ describe("flagship station and recipe flow", () => {
 
   it("A2: the ready guard sees the whole array, and overdue plates arrive cooled", () => {
     // plating BEFORE an existing ready in array order must not stack a second ready
-    toService({ serviceTime: 10, nextTicketIn: 999, barkAt: 9999, tickets: [
-      rail({ id: 1, state: "plating", plateAt: 9, plateDur: 4 }),
-      rail({ id: 2, state: "ready", readyAt: 5, condition: pristine(), quality: 88 }),
-    ]});
+    toService({
+      serviceTime: 10,
+      nextTicketIn: 999,
+      barkAt: 9999,
+      tickets: [
+        rail({ id: 1, state: "plating", plateAt: 9, plateDur: 4 }),
+        rail({
+          id: 2,
+          state: "ready",
+          readyAt: 5,
+          condition: pristine(),
+          quality: 88,
+        }),
+      ],
+    });
     let rolls = 0;
-    useGame.setState({ rng: () => { rolls += 1; return 0.5; } } satisfies Partial<State>);
+    useGame.setState({
+      rng: () => {
+        rolls += 1;
+        return 0.5;
+      },
+    } satisfies Partial<State>);
     useGame.getState().tick(0.5);
     let s = useGame.getState();
     expect(s.tickets.find((t) => t.id === 1)!.state).toBe("plating");
@@ -1631,19 +2489,29 @@ describe("flagship station and recipe flow", () => {
     // blocked plating consumes no finishPlating rolls
     expect(rolls).toBe(0);
     // ready-first order behaves identically
-    toService({ serviceTime: 10, tickets: [
-      rail({ id: 3, state: "ready", readyAt: 5, condition: pristine(), quality: 88 }),
-      rail({ id: 4, state: "plating", plateAt: 9, plateDur: 4 }),
-    ]});
+    toService({
+      serviceTime: 10,
+      tickets: [
+        rail({
+          id: 3,
+          state: "ready",
+          readyAt: 5,
+          condition: pristine(),
+          quality: 88,
+        }),
+        rail({ id: 4, state: "plating", plateAt: 9, plateDur: 4 }),
+      ],
+    });
     useGame.getState().tick(0.5);
     s = useGame.getState();
     expect(s.tickets.find((t) => t.id === 4)!.state).toBe("plating");
     expect(s.tickets.filter((t) => t.state === "ready")).toHaveLength(1);
     // when the block finally clears, the plate has already waited out its heat:
     // plateAt 0, released at serviceTime 36 — it lands cold, not hot-then-cold
-    toService({ serviceTime: 36, tickets: [
-      rail({ id: 5, state: "plating", plateAt: 0, plateDur: 4 }),
-    ]});
+    toService({
+      serviceTime: 36,
+      tickets: [rail({ id: 5, state: "plating", plateAt: 0, plateDur: 4 })],
+    });
     useGame.getState().tick(0.5);
     const late = useGame.getState().tickets.find((t) => t.id === 5)!;
     expect(late.state).toBe("ready");
@@ -1653,9 +2521,24 @@ describe("flagship station and recipe flow", () => {
   });
 
   it("A4: a cook who already left cannot finish a ghost plate; firing it is refused", () => {
-    toService({ serviceTime: 20, tickets: [
-      rail({ id: 1, state: "plating", plateAt: 5, plateDur: 4, age: 10, requestedCorrection: "sauce" }),
-    ], cooks: useGame.getState().cooks.map((c, i) => (i === 0 ? { ...c, walkedOut: true, walkoutAt: 8 } : c)) });
+    toService({
+      serviceTime: 20,
+      tickets: [
+        rail({
+          id: 1,
+          state: "plating",
+          plateAt: 5,
+          plateDur: 4,
+          age: 10,
+          requestedCorrection: "sauce",
+        }),
+      ],
+      cooks: useGame
+        .getState()
+        .cooks.map((c, i) =>
+          i === 0 ? { ...c, walkedOut: true, walkoutAt: 8 } : c,
+        ),
+    });
     useGame.getState().tick(0.1);
     const back = useGame.getState().tickets.find((t) => t.id === 1)!;
     expect(back.state).toBe("rail");
@@ -1665,19 +2548,35 @@ describe("flagship station and recipe flow", () => {
     expect(back.requestedCorrection).toBe("sauce");
     expect(back.age).toBeGreaterThan(10);
     // the ghost job can't be fired either
-    toService({ serviceTime: 20, tickets: [
-      rail({ id: 2, state: "plating", plateAt: 25, plateDur: 4 }),
-    ], cooks: useGame.getState().cooks.map((c, i) => (i === 0 ? { ...c, walkedOut: true, walkoutAt: 8 } : c)) });
+    toService({
+      serviceTime: 20,
+      tickets: [rail({ id: 2, state: "plating", plateAt: 25, plateDur: 4 })],
+      cooks: useGame
+        .getState()
+        .cooks.map((c, i) =>
+          i === 0 ? { ...c, walkedOut: true, walkoutAt: 8 } : c,
+        ),
+    });
     useGame.getState().firePlate(2);
-    expect(useGame.getState().tickets.find((t) => t.id === 2)!.state).toBe("plating");
+    expect(useGame.getState().tickets.find((t) => t.id === 2)!.state).toBe(
+      "plating",
+    );
   });
 
   it("A5: inspection belongs to the held plate; the rail selection survives it", () => {
     const split = { ...pristine(), sauce: "split" as const };
-    toService({ tickets: [
-      rail({ id: 1, state: "pass", readyAt: 9, condition: split, quality: 70 }),
-      rail({ id: 2, station: 1, dish: "Pommes purée" }),
-    ]});
+    toService({
+      tickets: [
+        rail({
+          id: 1,
+          state: "pass",
+          readyAt: 9,
+          condition: split,
+          quality: 70,
+        }),
+        rail({ id: 2, station: 1, dish: "Pommes purée" }),
+      ],
+    });
     useGame.getState().selectTicket(2);
     useGame.getState().setInspecting(true);
     useGame.getState().turnPlate(0.7);
@@ -1690,10 +2589,18 @@ describe("flagship station and recipe flow", () => {
     expect(s.selectedTicketId).toBe(2);
     // expiring a SELECTED rail ticket doesn't close a live inspection —
     // the inspection only dies with its held plate
-    toService({ tickets: [
-      rail({ id: 3, state: "pass", readyAt: 9, condition: pristine(), quality: 88 }),
-      rail({ id: 4, station: 1, dish: "Pommes purée", age: 54.9 }),
-    ]});
+    toService({
+      tickets: [
+        rail({
+          id: 3,
+          state: "pass",
+          readyAt: 9,
+          condition: pristine(),
+          quality: 88,
+        }),
+        rail({ id: 4, station: 1, dish: "Pommes purée", age: 54.9 }),
+      ],
+    });
     useGame.getState().selectTicket(4);
     useGame.getState().setInspecting(true);
     useGame.getState().tick(0.3);
@@ -1702,9 +2609,18 @@ describe("flagship station and recipe flow", () => {
     expect(s.selectedTicketId).toBeNull();
     expect(s.inspecting).toBe(true);
     // and when the held plate itself walks, the inspection is over
-    toService({ tickets: [
-      rail({ id: 5, state: "pass", readyAt: 9, condition: pristine(), quality: 88, age: 54.9 }),
-    ]});
+    toService({
+      tickets: [
+        rail({
+          id: 5,
+          state: "pass",
+          readyAt: 9,
+          condition: pristine(),
+          quality: 88,
+          age: 54.9,
+        }),
+      ],
+    });
     useGame.getState().setInspecting(true);
     useGame.getState().turnPlate(0.4);
     useGame.getState().tick(0.3);
@@ -1715,19 +2631,38 @@ describe("flagship station and recipe flow", () => {
 
   it("A6: the glossary modal swallows plate verbs whole", () => {
     const split = { ...pristine(), sauce: "split" as const };
-    toService({ tickets: [
-      rail({ id: 1, state: "pass", readyAt: 9, condition: split, quality: 70 }),
-      rail({ id: 2, station: 1, dish: "Pommes purée" }),
-      rail({ id: 3, station: 2, dish: "Soufflé (weeping)", state: "plating", plateAt: 12, plateDur: 4 }),
-    ]});
+    toService({
+      tickets: [
+        rail({
+          id: 1,
+          state: "pass",
+          readyAt: 9,
+          condition: split,
+          quality: 70,
+        }),
+        rail({ id: 2, station: 1, dish: "Pommes purée" }),
+        rail({
+          id: 3,
+          station: 2,
+          dish: "Soufflé (weeping)",
+          state: "plating",
+          plateAt: 12,
+          plateDur: 4,
+        }),
+      ],
+    });
     useGame.setState({ inspecting: true } satisfies Partial<State>);
     useGame.setState({ glossary: true } satisfies Partial<State>);
     useGame.getState().plateToPass(2);
-    expect(useGame.getState().tickets.find((t) => t.id === 2)!.state).toBe("rail");
+    expect(useGame.getState().tickets.find((t) => t.id === 2)!.state).toBe(
+      "rail",
+    );
     useGame.getState().selectTicket(2);
     expect(useGame.getState().selectedTicketId).toBeNull();
     useGame.getState().firePlate(3);
-    expect(useGame.getState().tickets.find((t) => t.id === 3)!.state).toBe("plating");
+    expect(useGame.getState().tickets.find((t) => t.id === 3)!.state).toBe(
+      "plating",
+    );
     useGame.getState().turnPlate(0.5);
     expect(useGame.getState().inspectionTurn).toBe(0);
     useGame.getState().judge("serve");
@@ -1739,11 +2674,27 @@ describe("flagship station and recipe flow", () => {
   });
 
   it("serve events keep food quality honest when coursing inflates hospitality", () => {
-    toService({ serviceTime: 10, tableServeAt: { 11: 5 }, tickets: [
-      rail({ id: 1, table: 11, state: "pass", readyAt: 10, condition: pristine(), quality: 88 }),
-    ]});
+    toService({
+      serviceTime: 10,
+      tableServeAt: { 11: 5 },
+      tickets: [
+        rail({
+          id: 1,
+          table: 11,
+          state: "pass",
+          readyAt: 10,
+          condition: pristine(),
+          quality: 88,
+        }),
+      ],
+    });
     useGame.getState().judge("serve");
-    const ev = useGame.getState().events.find((e) => e.kind === "plate") as Extract<ServiceEvent, { kind: "plate" }>;
+    const ev = useGame
+      .getState()
+      .events.find((e) => e.kind === "plate") as Extract<
+      ServiceEvent,
+      { kind: "plate" }
+    >;
     expect(ev.quality).toBe(88);
     expect(ev.guestScore).toBe(71);
   });
@@ -1751,7 +2702,14 @@ describe("flagship station and recipe flow", () => {
 
 describe("petraCoachingNote", () => {
   const shape = (over: Partial<Parameters<typeof petraCoachingNote>[0]>) =>
-    petraCoachingNote({ stars: 0, walkouts: 0, misses: 0, smashed: 0, served: 0, ...over });
+    petraCoachingNote({
+      stars: 0,
+      walkouts: 0,
+      misses: 0,
+      smashed: 0,
+      served: 0,
+      ...over,
+    });
 
   it("stays quiet on decent nights", () => {
     expect(shape({ stars: 2, served: 10 })).toBeNull();
@@ -1766,6 +2724,8 @@ describe("petraCoachingNote", () => {
   });
 
   it("puts the deadliest failure first", () => {
-    expect(shape({ walkouts: 1, misses: 4, smashed: 3 })).toMatch(/Call tickets in ones/);
+    expect(shape({ walkouts: 1, misses: 4, smashed: 3 })).toMatch(
+      /Call tickets in ones/,
+    );
   });
 });

@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { mulberry32, daySeed } from "./seed";
 import { sfx, unlockAudio, setMasterMuted } from "./sound";
-import { speakChorus, speakLine, speakReview } from "./voice";
+import { speakBaked, speakChorus, speakLine, speakReview } from "./voice";
 import { initOg, submitBoard, unlockAch, trackEvent } from "./og";
 import {
   CHEF_BARKS,
@@ -3920,6 +3920,7 @@ export const useGame = create<GameState>((set, get) => ({
         who = "THE PASS";
       }
       feed = pushFeed(feed, bark, "drama", who);
+      speakBaked(bark);
       barkAt = serviceTime + 16 + rng() * 14;
     }
 

@@ -136,6 +136,35 @@ const NAMED: Record<string, string> = {
     "voice/petra-note-smashed.mp3",
   "Inspect before you judge. The plate tells you everything; you only have to look.":
     "voice/petra-note-served.mp3",
+  // pass calls (state.ts shoutLine) — the fire call on every ticket and the
+  // SERVICE on every clean plate; keys are the exact strings shoutLine builds
+  "Firing Scallop, one!": "voice/petra-fire-scallop.mp3",
+  "Firing Beef Wellington!": "voice/petra-fire-wellington.mp3",
+  "Firing Red mullet, crying!": "voice/petra-fire-mullet.mp3",
+  "Firing Risotto (stood up)!": "voice/petra-fire-risotto.mp3",
+  "Firing Lamb sauce (missing)!": "voice/petra-fire-lambsauce.mp3",
+  "Firing Pommes purée!": "voice/petra-fire-pommes.mp3",
+  "Firing Foie torchon!": "voice/petra-fire-foie.mp3",
+  "Firing Soufflé (weeping)!": "voice/petra-fire-souffle.mp3",
+  "Firing Tart of the day!": "voice/petra-fire-tart.mp3",
+  "Service!": "voice/petra-service-call.mp3",
+  // untargeted rage (CHEF_BARKS, index-keyed) — the templated station barks
+  // carry cook names, have no fixed string, and stay on the feed as text
+  "IT'S STILL RAW.": "voice/petra-bark-0.mp3",
+  "WHERE'S THE LAMB SAUCE?": "voice/petra-bark-1.mp3",
+  "Perfection is a thousand small things. Do one of them.":
+    "voice/petra-bark-2.mp3",
+  "It's not the pan. It's you.": "voice/petra-bark-3.mp3",
+  "My grandmother plates faster. She's dead.": "voice/petra-bark-4.mp3",
+  "The pass does not forgive.": "voice/petra-bark-5.mp3",
+  "Season it like you mean it.": "voice/petra-bark-6.mp3",
+  "This is a kitchen, not a group therapy session.": "voice/petra-bark-7.mp3",
+  "You're so raw you're still swimming.": "voice/petra-bark-8.mp3",
+  "This wouldn't pass at a food fight.": "voice/petra-bark-9.mp3",
+  "It needs… everything.": "voice/petra-bark-10.mp3",
+  "The garnish gave up. Like you.": "voice/petra-bark-11.mp3",
+  "I have seen better technique in a food blender.": "voice/petra-bark-12.mp3",
+  "One day you'll make me proud. It is not today.": "voice/petra-bark-13.mp3",
 };
 
 function playBakedByName(key: string): boolean {
@@ -273,6 +302,13 @@ export function speakChorus(line: string, over: boolean) {
 export function speakLine(text: string, seed = 1) {
   if (playBakedByName(text.trim())) return;
   say(text.slice(0, 140), { pitch: 0.9, rate: 1.0, seed });
+}
+
+/** Baked-or-silent: ambient lines that stay feed text when no take exists.
+ *  The templated barks substitute cook names, never match NAMED, and quietly
+ *  stay written — only the fixed strings earn Petra's voice out loud. */
+export function speakBaked(text: string) {
+  playBakedByName(text.trim());
 }
 
 let reviewTimer: number | null = null;
