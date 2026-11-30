@@ -22,6 +22,12 @@ characters/ 14MB → models-opt/characters/ 12MB (~14%).
 guest-a 1.4→1.3, guest-b 3.0→2.6, guest-c 2.4→1.8, guest-d 2.2→1.8,
 guest-e 2.8→2.5, second-row 1.0→0.84, waiter 1.4→1.2 (MB).
 Swap deliberately, never in place, never join rigs.
+
+Props batch 30 Nov (`optimize --instance --join --compress meshopt`, all validate):
+tablesetting 392→332KB (~15%), bustub 487→360KB (~26%),
+platestack 56→14KB (~75%). Static only — no skins/anims to break.
+Next: swap these three into `public/models/` with a screenshot sign-off,
+then KTX2 probe for VRAM (disk is done, GPU is not).
 Conclusion: keep `public/models/` untouched for now. The real win is a
 future LOD1 set for the 7 characters (`characters/` ~14MB) + `instance/join`
 for `second-row`, tablesettings and platestacks — validated copies in

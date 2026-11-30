@@ -76,9 +76,26 @@ export default function DebugDirector() {
       }}
     >
       <div>
-        CAM {shot.name} p{shot.priority} pos[
+        CAM {shot.name} p{shot.priority} t{shot.tween.toFixed(1)} pos[
         {shot.pos.map((n) => n.toFixed(1)).join(",")}] look[
         {shot.look.map((n) => n.toFixed(1)).join(",")}] fov{shot.fov}
+      </div>
+      <div style={{ display: "flex", gap: 2, margin: "2px 0" }}>
+        {["pass", "stance", "opening", "inspect", "brigade", "critic"].map(
+          (n) => (
+            <span
+              key={n}
+              title={n}
+              style={{
+                width: 18,
+                height: 6,
+                borderRadius: 2,
+                background:
+                  shot.name === n ? "#7de2a8" : "rgba(125,226,168,.22)",
+              }}
+            />
+          ),
+        )}
       </div>
       <div>
         BOARD st[{board.ticketsByStation.join("/")}] sauce
@@ -110,9 +127,18 @@ export default function DebugDirector() {
             strain: bb.spikes.strain,
           },
         });
+        const dot =
+          st.stage === "AT_RISK"
+            ? "#ff6b5e"
+            : st.stage === "STRAINED"
+              ? "#ffcf6b"
+              : st.stage === "WALKED"
+                ? "#888"
+                : "#7de2a8";
         return (
           <div key={c.id}>
-            {c.name} {st.stage}({st.reason}) :: {node}
+            <span style={{ color: dot }}>●</span> {c.name} {st.stage}(
+            {st.reason}) :: {node}
           </div>
         );
       })}
