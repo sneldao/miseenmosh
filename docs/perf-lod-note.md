@@ -31,12 +31,26 @@ Swapped 30 Nov: tablesetting/bustub/platestack `-opt` copies are now live in
 service renders FP hands/bell/brigade/HUD, no prop errors, no void;
 `?debug=props` shows no skipped props.
 
-KTX2 verdict 30 Nov: BLOCKED — no `ktx` encoder on this machine
-(`optimize --texture-compress ktx2` fails at the uastc step on shaker.glb).
-Disk is done, GPU is not: every 512px WebP still expands to ~1.4MB VRAM
-(`guest-b` 11.5MB GPU). Fallback stands: `LOOK.maxDpr 1.5` caps the
-DPR multiplier (captures show 1.5 at 2175×1104). Revisit with KTX-Software
-installed or a hosted encode step.
+KTX2 verdict 30 Nov (closed): `ktx` v4.4.2 installed project-local
+(`tools/bin/`, gitignored, no sudo needed — pkg payload extracted by hand).
+`optimize --texture-compress ktx2` now runs, but converts ZERO textures:
+all 11 textured GLBs already carry `EXT_texture_webp`, which the ktx path
+refuses (`Skipping, unsupported texture type "image/webp"` on every
+character + prop). The shaker 49→11KB trial was pure meshopt re-opt
+(no textures in the file at all). No PNG sources exist (`assets/` holds a
+single ref PNG), so webp→PNG→KTX2 would be generation loss for dubious
+gain. Runtime isn't ready either: no KTX2Loader wired, and an offline
+review can't fetch a CDN basis transcoder — shipping KTX2 needs bundled
+transcoder + loader code first. Disk is done (webp everywhere), GPU is
+not: every 512px WebP still expands to ~1.4MB VRAM (`guest-b` 11.5MB
+GPU). Fallback stands: `LOOK.maxDpr 1.5` caps the DPR multiplier
+(captures show 1.5 at 2175×1104). Revisit only with PNG sources or a
+pipeline that emits KTX2 before the webp bake.
+
+`scripts/lod-characters.mjs` takes `LOD_TEXTURES=ktx2` (default stays
+`webp`, the shippable format) so the measurement is reproducible when
+sources allow it. Rebuilt LOD1s 30 Nov are clean self-contained webp
+(same bytes as the eye-review batch, maxDrift ≤ 0.00009 re-validated).
 
 Deployed 30 Nov: release `29d3897c` (deploy `78a05887`), preview
 https://opengame.io/g/9i7mjkmdx4?preview=29d3897c-5706-41cd-bb51-925df68cdf60 —
