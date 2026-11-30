@@ -19,7 +19,20 @@ const OUT = join(ROOT, "assets/dishes");
 const LEDGER = join(ROOT, "docs/devlog/fal-production-ledger.json");
 mkdirSync(OUT, { recursive: true });
 
-const FAL_KEY = readFileSync(`${process.env.HOME}/.config/fal/key`, "utf8").trim();
+/** The key comes from the environment first so a thread can supply it without
+ *  touching the filesystem; the local key file stays the fallback for folks
+ *  who already have one set up. */
+function falKey() {
+  const fromEnv = process.env.FAL_KEY?.trim();
+  if (fromEnv) return fromEnv;
+  try {
+    return readFileSync(`${process.env.HOME}/.config/fal/key`, "utf8").trim();
+  } catch {
+    console.error("No fal key: set FAL_KEY or write ~/.config/fal/key");
+    process.exit(1);
+  }
+}
+const FAL_KEY = falKey();
 const IMAGE_MODEL = "fal-ai/nano-banana";
 const MESH_MODEL = "fal-ai/trellis-2";
 
