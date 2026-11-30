@@ -48,6 +48,16 @@ import {
 } from "./idleLoops";
 import type { GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 
+// per-frame gaze scratch: three quaternions and three axes, allocated once
+// for the whole page rather than nine objects per cook per frame
+const GAZE_Y = new Quaternion();
+const GAZE_P = new Quaternion();
+const GAZE_R = new Quaternion();
+const AXIS_X = new Vector3(1, 0, 0);
+const AXIS_Y = new Vector3(0, 1, 0);
+const AXIS_Z = new Vector3(0, 0, 1);
+
+
 const REQUIRED_CLIPS = ["PetraReady", "PetraWork", "Walking", "Running"] as const;
 
 /** the generated apron-rip reads at the station, then the scripted slide runs the exit */
@@ -493,9 +503,9 @@ export default function PetraCook({ x, gltf, tool }: { x: number; gltf: GLTF; to
     gaze.current.yaw += (wantYaw - gaze.current.yaw) * damp;
     gaze.current.pitch += (wantPitch - gaze.current.pitch) * damp;
     gaze.current.roll += (wantRoll - gaze.current.roll) * damp;
-    const gy = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), gaze.current.yaw);
-    const gp = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), gaze.current.pitch);
-    const gr = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), gaze.current.roll);
+    const gy = GAZE_Y.setFromAxisAngle(AXIS_Y, gaze.current.yaw);
+    const gp = GAZE_P.setFromAxisAngle(AXIS_X, gaze.current.pitch);
+    const gr = GAZE_R.setFromAxisAngle(AXIS_Z, gaze.current.roll);
     rig.head.quaternion.multiply(gy).multiply(gp).multiply(gr);
 
     // --- the body carries the mood: additive offsets on top of the clip's

@@ -125,16 +125,20 @@ export default function App() {
 
   return (
     <FrameBoundary>
+      {/* the DPR floor goes below 1 on purpose: on a weak GPU a soft 0.85
+          beats a stutter, and AdaptiveDpr climbs back when it can */}
       <Canvas
         shadows
-        dpr={[1, LOOK.maxDpr]}
+        dpr={[0.85, LOOK.maxDpr]}
         camera={{ position: [0, 3.6, 7.3], fov: 40, near: 0.1, far: 60 }}
         gl={{ antialias: true, powerPreference: "high-performance" }}
       >
         {/* a machine that cannot hold 60 drops resolution instead of slowing
-            the service clock: the night is 150 seconds on every machine */}
+            the service clock: the night is 150 seconds on every machine.
+            The canvas is 4.4M pixels at DPR 1.5 under six lights, so fill is
+            where the frame budget actually goes. */}
         <PerformanceMonitor />
-        <AdaptiveDpr />
+        <AdaptiveDpr pixelated={false} />
         <Suspense fallback={null}>
           <KitchenScene />
         </Suspense>
