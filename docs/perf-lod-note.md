@@ -29,8 +29,18 @@ platestack 56→14KB (~75%). Static only — no skins/anims to break.
 Swapped 30 Nov: tablesetting/bustub/platestack `-opt` copies are now live in
 `public/models/` (487→360, 392→332, 56→14KB). Browser sign-off: arcade
 service renders FP hands/bell/brigade/HUD, no prop errors, no void;
-`?debug=props` shows no skipped props. Next: KTX2 probe for VRAM
-(disk is done, GPU is not).
+`?debug=props` shows no skipped props.
+
+KTX2 verdict 30 Nov: BLOCKED — no `ktx` encoder on this machine
+(`optimize --texture-compress ktx2` fails at the uastc step on shaker.glb).
+Disk is done, GPU is not: every 512px WebP still expands to ~1.4MB VRAM
+(`guest-b` 11.5MB GPU). Fallback stands: `LOOK.maxDpr 1.5` caps the
+DPR multiplier (captures show 1.5 at 2175×1104). Revisit with KTX-Software
+installed or a hosted encode step.
+
+Deployed 30 Nov: release `29d3897c` (deploy `78a05887`), preview
+https://opengame.io/g/9i7mjkmdx4?preview=29d3897c-5706-41cd-bb51-925df68cdf60 —
+publish filed as SUB-6103 (version 23 live until it passes).
 Conclusion: keep `public/models/` untouched for now. The real win is a
 future LOD1 set for the 7 characters (`characters/` ~14MB) + `instance/join`
 for `second-row`, tablesettings and platestacks — validated copies in
