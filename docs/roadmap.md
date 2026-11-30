@@ -111,20 +111,20 @@ desktop mouse+keyboard, <50MB to first playable (warning), first frame
       each, night-gated disclosure; Night 1 enters service directly via the
       two-action opening (revised 21 Nov: replaced mid-rush cold open;
       prep lives in the optional KITCHEN BOOK)
-      *(family-meal ritual already in: praise / crispy bit / silence,
-      clears grudges)*
+      _(family-meal ritual already in: praise / crispy bit / silence,
+      clears grudges)_
 - [ ] Phase 4 — venue re-dress (stall → bistro → flagship), lighting tiers
 - [ ] Full cast + props via the pipeline (Idol Max / meshy-t2.5)
-- [ ] Complete audio pass: 8–12 voices, music score *(synth SFX +
+- [ ] Complete audio pass: 8–12 voices, music score _(synth SFX +
       ambience beds done; first voice slice shipped 20 Nov — local-synth
-      YES-CHEF chorus + review read-out, VOICE toggle (U); ElevenLabs bake to go)*
+      YES-CHEF chorus + review read-out, VOICE toggle (U); ElevenLabs bake to go)_
 - [ ] Feud system + rival chefs (incl. Beefcakes), newspaper clippings
 - [ ] VHS-grain flashbacks, title sequence, review card art
 - [ ] Hidden critic-mode unlock
 
 ## Week 4 — polish, check, ship
 
-- [ ] opengame check --build cycles; resize across the 5 viewports *(CSS pass shipped 20 Nov: 1100/760/480 breakpoints + voice button; verify on preview)*
+- [ ] opengame check --build cycles; resize across the 5 viewports _(CSS pass shipped 20 Nov: 1100/760/480 breakpoints + voice button; verify on preview)_
 - [ ] Performance pass: 45fps @1080p on ordinary laptop, <50MB first frame
 - [ ] Playtest sessions (10/day allowance); fix confirmed findings only
 - [ ] Deploy early, iterate — latest live version at deadline is judged.
@@ -133,7 +133,15 @@ desktop mouse+keyboard, <50MB to first playable (warning), first frame
       (21 Nov — FIRST publish, release `b21576f9` / version 8 / SUB-1885
       live at https://opengame.io/g/9i7mjkmdx4. Jam answers go on
       `opengame publish`, evidence text on the deploy page)
-- [ ] Cross-submit to Chroma Awards (by Jan 7) — interactive narrative *(checklist: [chroma-submit.md](chroma-submit.md); same bytes as the OpenGame build)*
+- [ ] Cross-submit to Chroma Awards (by Jan 7) — interactive narrative _(checklist: [chroma-submit.md](chroma-submit.md); same bytes as the OpenGame build)_
+
+## Shipped 30 Nov — legibility + arcade slice (tests 263/263, build clean)
+
+- [x] Priority-stack camera narrator + impulse + dead zone + `?debug=director` viewfinder
+- [x] Inspectable brigade: BT runtime + stage, shared blackboard + walkout HSM + debug branch
+- [x] Audio as evidence selector (fire > sauce > drowning > walkout > critic > runner)
+- [x] LOD measured (guest-b 70% validates, ~13%); `scripts/lod-characters.mjs` + `docs/perf-lod-note.md`, binaries untouched
+- [x] Arcade slice: 3-min single service from title, review returns to title
 
 ## Standing disciplines
 

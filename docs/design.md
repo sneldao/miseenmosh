@@ -116,8 +116,6 @@ build passes; the real entry route is exercised in a browser; and unfamiliar
 player observation remains a separate human gate. Automated reachability is
 not evidence of fun, readability or emotional attachment.
 
-
-
 ### The signature experience
 
 Proposed example, to prove through play:
@@ -342,25 +340,25 @@ cannot establish that these experiences are fun.
    move mid-rush), one vow a night (STAR/HOUSE/BRIGADE, judged first on
    the card), folklore tests (fork R / glass W / coat H / return D-F /
    flash-ignore). Coaching (N2+): one session a night — PRAISE (+10 morale,
-   clears grudge), DRILL (+3 skill, −8 morale, may grudge),   REST (−1 trauma). Menu deck (N3+): feature one dish (+6 tonight),
+   clears grudge), DRILL (+3 skill, −8 morale, may grudge), REST (−1 trauma). Menu deck (N3+): feature one dish (+6 tonight),
    rest one (off the rail tonight), one set a night. Venue dressing: the room
    moves up with stars (STALL 86 → LE MOSH → MOSH & SON) — wash warms to gold,
    101's cloth goes starched white and the wobble finally gets fixed. Hidden:
    poke the BEEFCAKES wanted poster 3× on the title card to wire CRITIC CAM —
    live telemetry (photos, last flash, fed/gone) but never the table number.
    101 migrates up with the room (14 wobbly corner → 12 window → 10 center
-   stage); T-move and wedge/cloth follow the table. Cam counterplay: on the    Kid's night a wired cam gets NOTICED — flashes come ~2× faster (easier to
-    spot) but every photo tags the pass (−2 ego). GILLIAM goes still (tells
-    1.6× slower, but clocking him pays +5 — tradecraft respected); MADAME V
-    nods once (+4 ego, warmth for curiosity). 101 are MARA & JUNE (twenty
-    years); house-vow-held makes them permanent (regulars forgive twice
-    nightly). Twice-praised cooks earn a once-a-night keepsake (PETRA catches,
-    DIMITRI pre-whisks, ANWAR stays). N5 is BEEFCAKES night: price-war feud —
-    détente (−£70, runners stand down for good) or rivalry (+heat, doubled
-    runners tonight). Reviews report the night as it happened: one headline,
-    one defining incident, one consequence for tomorrow, built from recorded
-    service events — walkouts, rescues, smashes, folklore outcomes — not pools
-    of invented prose.
+   stage); T-move and wedge/cloth follow the table. Cam counterplay: on the Kid's night a wired cam gets NOTICED — flashes come ~2× faster (easier to
+   spot) but every photo tags the pass (−2 ego). GILLIAM goes still (tells
+   1.6× slower, but clocking him pays +5 — tradecraft respected); MADAME V
+   nods once (+4 ego, warmth for curiosity). 101 are MARA & JUNE (twenty
+   years); house-vow-held makes them permanent (regulars forgive twice
+   nightly). Twice-praised cooks earn a once-a-night keepsake (PETRA catches,
+   DIMITRI pre-whisks, ANWAR stays). N5 is BEEFCAKES night: price-war feud —
+   détente (−£70, runners stand down for good) or rivalry (+heat, doubled
+   runners tonight). Reviews report the night as it happened: one headline,
+   one defining incident, one consequence for tomorrow, built from recorded
+   service events — walkouts, rescues, smashes, folklore outcomes — not pools
+   of invented prose.
    Phasing: N1 plate→judge only, N2 sauce + coaching, N3-5 GILLIAM,
    N4 clout, N5 requests+86, N6-8 MADAME V + folklore (R to fix),
    N7 101 harsh + seating (T to move), N8 board+vows, N9 THE KID.
@@ -437,7 +435,7 @@ game here:
 - **Forced Alignment**: karaoke subtitles on screaming fits — comedy and
   accessibility in one.
 - Signature mechanic: the **YES, CHEF** call-response. You scream, the
-  brigade answers. Chorus quality = morale read-out you can *hear*.
+  brigade answers. Chorus quality = morale read-out you can _hear_.
 
 ## Art & asset pipeline (all baked, all in-bundle)
 
@@ -494,15 +492,15 @@ Shipped plans live in [archive/](archive/) (9/10 missions, scope-vs-hint flywhee
 
 ## Reused DNA (ideas only — legal per rules §06)
 
-| Source | Becomes |
-|---|---|
-| clawdy — coach an agent, watch it adapt | brigade training sim |
-| NIGHT SHIFT / detective — spot the impostor | spot the inspector |
-| snapflip — order-book bidding | morning fish market |
-| sportwarren — stats-as-love-letter | brigade sheets, service reports |
-| agnej / pinball — physics chaos | service-floor physics |
-| enigmagift / writersarcade — gen pipelines | asset pipeline patterns |
-| Beef Cakes (unused name) | rival chef character |
+| Source                                      | Becomes                         |
+| ------------------------------------------- | ------------------------------- |
+| clawdy — coach an agent, watch it adapt     | brigade training sim            |
+| NIGHT SHIFT / detective — spot the impostor | spot the inspector              |
+| snapflip — order-book bidding               | morning fish market             |
+| sportwarren — stats-as-love-letter          | brigade sheets, service reports |
+| agnej / pinball — physics chaos             | service-floor physics           |
+| enigmagift / writersarcade — gen pipelines  | asset pipeline patterns         |
+| Beef Cakes (unused name)                    | rival chef character            |
 
 ## Art direction — locked (19 Nov)
 
@@ -669,7 +667,7 @@ game. The art stays; the interface grammar changes. Full plan:
 [first-person-upgrade.md](first-person-upgrade.md).
 
 **Thesis:** you are the chef — first person, hands on the pass, a kitchen
-that flinches when you scream. Same systems, new form. The *Chef-em-up*:
+that flinches when you scream. Same systems, new form. The _Chef-em-up_:
 first-person service drama with a brigade you manage by voice. No
 first-person cooking game has shipped the tyrant-chef fantasy; the
 originality is in the form.
@@ -792,3 +790,34 @@ Adopted rules:
 - **The morning remembers the walk.** `lastWalk` stamps each night's
   stops; the lowest-priority payoff card echoes the furthest (room >
   sinks > sauce) only when no sharper fact claims the cook.
+
+## Legibility thesis (30 Nov) — the camera narrates, the brigade reads as intent
+
+- **Priority-stack camera** (`src/game/cameraDirector.ts`, phantom-camera
+  pattern, R3F edition). Pure selector, no three.js: pass 0 < stance 15 <
+  opening 20 < inspect 25 < brigade 40 < critic 50, 2s hold, +20 cuts
+  through. The rig damps with `1-exp(-k*dt)`, 0.35m dead zone, unified
+  `impulseAmp` (scream 700ms/0.16 + smash 450ms/0.09). Only owns the
+  cinematic camera — FP keeps the eye. Brigade shot is group-framed from
+  live `edgeStations` with span pullback. `?debug=director` is the
+  viewfinder: desired shot + board + per-cook BT branch.
+- **Inspectable brigade** (limboai pattern, TS edition). `brigadeBT.ts` is a
+  tiny Selector/Sequence/Condition/Action runtime; `stageOfCook` mirrors
+  `deriveMood` thresholds (STEADY/STRAINED/AT_RISK/WALKED) so word, glyph,
+  pose and bark never disagree. `blackboard.ts` is the shared board
+  (tickets/sauce/runner/critic) + walkout HSM
+  steady→strained→at-risk→walked with praise/recover pullback +
+  `debugNodeFor` naming the live branch. HUD tooltips surface stage+reason;
+  the sim stays authoritative, the tree names what the numbers mean.
+- **Audio as evidence.** `evidenceBark.ts` runs first each `barkAt`:
+  burning → sauce split (M) → drowning (overloadT>5) → morale<25 → critic
+  tell → runner. Flavor is the fallback, never the news. Text-first with
+  synth fallback when voice is on (no bake without a key).
+- **Models: compressed, not budgeted.** All 17 GLBs already
+  meshopt+webp+quant. Cost is runtime verts (`guest-b` 227k/11.5MB GPU).
+  `scripts/lod-characters.mjs` generates validated LOD1 to gitignored
+  `public/models-opt/` (guest-b 70% validates drift 0.00003, ~13% saving)
+  — swap deliberately, never in place, never join rigs.
+- **Arcade slice (goofyfish rule).** Title Menu → ARCADE SLICE (3 MIN):
+  fresh night-2 single 150s service, no save, review returns to title.
+  The 9-night residency is untouched; the slice is the 3-minute demo.
