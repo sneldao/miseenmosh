@@ -717,6 +717,7 @@ function StanceBar() {
 function ReviewCard() {
   const review = useGame((s) => s.review);
   const career = useGame((s) => s.career);
+  const arcade = useGame((s) => s.arcade);
   const continueNext = useGame((s) => s.continueNext);
   const [copied, setCopied] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
@@ -749,7 +750,9 @@ function ReviewCard() {
     <div className="review-wrap">
       <div className="review service-review">
         <div className="rhead">
-          TONIGHT'S REVIEW — {VENUES[career.venue].name}, NIGHT {career.night}
+          {arcade
+            ? `ARCADE SLICE — ${VENUES[career.venue].name}`
+            : `TONIGHT'S REVIEW — ${VENUES[career.venue].name}, NIGHT ${career.night}`}
         </div>
         <div className="stars">
           {"★".repeat(review.stars)}
@@ -817,7 +820,15 @@ function ReviewCard() {
         <p className="consequence">{review.consequence}</p>
         <div className="rbtns main-action">
           <button className="btn serve" onClick={continueNext}>
-            NEXT MORNING <span className="kbd">↵</span>
+            {arcade ? (
+              <>
+                BACK TO TITLE <span className="kbd">↵</span>
+              </>
+            ) : (
+              <>
+                NEXT MORNING <span className="kbd">↵</span>
+              </>
+            )}
           </button>
         </div>
         <details className="review-details">
