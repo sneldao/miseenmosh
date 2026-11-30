@@ -841,11 +841,6 @@ export function consumeBriefingBookRequest(): boolean {
   briefingBookRequested = false;
   return v;
 }
-/** night 1 doors stay shut until a house rule is chosen (UI gate). */
-export function n1NeedsHouseRule(career: Career): boolean {
-  return career.night === 1 && !career.mutator;
-}
-
 const INTRO_SEEN_KEY = "mem-intro-seen";
 /** a finished N1 intro collapses the briefing to one beat for veterans. Best-effort. */
 export function introSeen(): boolean {
@@ -2638,7 +2633,8 @@ export const useGame = create<GameState>((set, get) => ({
 
   chooseMutator: (m) => {
     const s = get();
-    if (s.phase !== "briefing" || s.career.night !== 1 || s.career.mutator)
+    // the house rule is the night-2 commitment: after one service, never before
+    if (s.phase !== "briefing" || s.career.night !== 2 || s.career.mutator)
       return;
     const career = { ...s.career, mutator: m };
     saveCareer(career, s.cooks);

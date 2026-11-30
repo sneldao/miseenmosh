@@ -9,8 +9,6 @@ import {
   Cook,
   petraOpeningReply,
   consumeBriefingBookRequest,
-  n1NeedsHouseRule,
-  introSeen,
   Stance,
   STANCE_ORDER,
 } from "../game/state";
@@ -1019,78 +1017,15 @@ function Briefing() {
   return <QuickBrief onBook={() => setBookOpen(true)} />;
 }
 
-/** Night 1 staged intro: who we are + family meal, then tonight + house rule.
- *  Two beats, two decisions max, doors gated on the house rule. The full
- *  prep book stays one click away the whole time. */
+/** Night 1 cold open: one scrollable card, one button, no decisions.
+ *  The title, the brigade, the contract and the room read top-to-bottom;
+ *  the house rule and the family meal now wait until a service has been seen. */
 function NightOneBrief() {
   const career = useGame((s) => s.career);
   const cooks = useGame((s) => s.cooks);
-  const meal = useGame((s) => s.meal);
-  const chooseMutator = useGame((s) => s.chooseMutator);
   const startService = useGame((s) => s.startService);
   const canSave = useGame((s) => s.canSave);
-  const mealDone = (career.mealNight ?? -1) >= career.night;
-  // veterans who finished an intro before collapse to one beat — contract +
-  // rule + doors, with the meal kept inline so the buff isn't lost
-  const [veteran] = useState(() => introSeen());
-  const [beat, setBeat] = useState(() => (veteran ? 1 : 0));
-  // the night-one opener plays in three moments — the room, the brigade,
-  // the work — each one landing before the next is offered
-  const nextBeat = () => {
-    sfx("bell");
-    setBeat((b) => Math.min(2, b + 1));
-  };
-  // HOW IT WORKS (PREP) opens the book on arrival instead of skipping anything
   const [bookOpen, setBookOpen] = useState(() => consumeBriefingBookRequest());
-  const [picked, setPicked] = useState<number | null>(null);
-  const locked = n1NeedsHouseRule(career);
-  const FamilyMeal = (
-    <div className="qmeal">
-      <div className="mhead">FAMILY MEAL — eaten standing up</div>
-      <div className="qmeal-row">
-        {[
-          { label: "RAISE A TOAST", i: 0 },
-          { label: "SHARE THE CRISPY BIT", i: 1 },
-          { label: "EAT QUIETLY", i: 2 },
-          ...((career.lastReview?.avgQuality ?? 100) < 58 &&
-          (career.lastReview?.walkoutNames?.length ?? 0) === 0
-            ? [
-                {
-                  label: "EAT THE CRISPY BIT YOURSELF",
-                  i: 3,
-                  chefEatsFirst: true,
-                },
-              ]
-            : []),
-        ].map(
-          ({
-            label,
-            i,
-            chefEatsFirst,
-          }: {
-            label: string;
-            i: number;
-            chefEatsFirst?: boolean;
-          }) => (
-            <button
-              key={i}
-              className={`btn lbtn ${picked === i ? "picked" : ""}${chefEatsFirst ? " chef-eats" : ""}`}
-              disabled={mealDone || picked !== null}
-              onClick={() => {
-                meal(i);
-                setPicked(i);
-              }}
-            >
-              {label}
-            </button>
-          ),
-        )}
-      </div>
-      {mealDone && picked === null && (
-        <div className="ltaken">bowls licked. yesterday stays yesterday.</div>
-      )}
-    </div>
-  );
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       if (e.key !== "Enter") return;
@@ -1101,16 +1036,16 @@ function NightOneBrief() {
       )
         return;
       e.preventDefault();
-      if (beat < 2) nextBeat();
-      else if (!n1NeedsHouseRule(useGame.getState().career)) startService();
+      startService();
     };
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
-  }, [beat, startService]);
+  }, [startService]);
   if (bookOpen) return <PrepBook onBack={() => setBookOpen(false)} />;
+  const contract = nightContract(career.night);
   return (
     <div className="brief-wrap">
-      <div className="brief quick-brief">
+      <div className="brief quick-brief n1-single">
         <div className="bhead">{INTRO.n1Head}</div>
         <div className="bsub">{INTRO.n1Why}</div>
         <div className="title-residency">{INTRO.residencyLine}</div>
@@ -1122,149 +1057,48 @@ function NightOneBrief() {
             ★ <CountUp value={career.stars} />
           </span>
         </div>
-        {beat === 0 && (
-          <>
-            <div className="mhead">DOORS OPEN AT SEVEN. IT IS FIVE PAST.</div>
-            <div className="n1body">
-              Three cooks came back. One rival wants your ticket rail. Somewhere
-              in the room sits tonight's inspector, notebook closed, waiting.
-            </div>
-            <div className="qbtns">
-              <button className="btn serve big" autoFocus onClick={nextBeat}>
-                MEET THE BRIGADE <span className="kbd">↵</span>
-              </button>
-              <button className="btn ghost" onClick={() => setBookOpen(true)}>
-                KITCHEN BOOK
-              </button>
-            </div>
-          </>
-        )}
-        {beat === 1 && (
-          <>
-            <div className="mhead">{INTRO.beat1Head}</div>
-            <div className="cast row qcast">
-              {cooks.map((c) => (
-                <div
-                  key={c.id}
-                  className={`ccard qcook ${c.walkedOut ? "gone" : ""}`}
-                  title={`${c.name} — morale ${Math.round(c.morale)} · skill ${Math.round(c.skill * 100)}`}
-                >
-                  <img src={CAST_IMG[c.name] ?? castCommis} alt={c.name} />
-                  <span className="cname">{c.name}</span>
-                  {CAST_INTRO[c.name] && (
-                    <span className="intro">{CAST_INTRO[c.name]}</span>
-                  )}
-                  <span className="mood">{moodOf(c)}</span>
-                </div>
-              ))}
-            </div>
-            {FamilyMeal}
-            <div className="qbtns">
-              <button className="btn serve big" autoFocus onClick={nextBeat}>
-                TONIGHT →
-              </button>
-              <button className="btn ghost" onClick={() => setBookOpen(true)}>
-                KITCHEN BOOK
-              </button>
-            </div>
-          </>
-        )}
-        {beat === 2 && (
-          <>
-            <div className="mission">{INTRO.beat2Body}</div>
-            <NightContractCard />
-            {(() => {
-              const side = sideOrderFor(career.night);
-              return side ? (
-                <div className="side-order">
-                  <div className="mhead">TONIGHT'S SIDE ORDER</div>
-                  {side.text}
-                  <span className="cost"> · +{side.pay} ego if it lands</span>
-                </div>
-              ) : null;
-            })()}
-            {veteran && FamilyMeal}
-            <div className="qmeal">
-              <div className="mhead">HOUSE RULE — one twist, all residency</div>
-              {career.mutator ? (
-                <div className="ltaken">
-                  rule set:{" "}
-                  {career.mutator === "double_runners"
-                    ? "DOUBLE SHIFT"
-                    : career.mutator === "no_bin"
-                      ? "NO BIN"
-                      : career.mutator === "short_fuse"
-                        ? "SHORT FUSE"
-                        : "NONE"}
-                  . no take-backs.
-                </div>
-              ) : (
-                <div className="qmeal-row">
-                  <button
-                    className="btn lbtn"
-                    onClick={() => chooseMutator("double_runners")}
-                  >
-                    DOUBLE SHIFT
-                    <span className="cost">
-                      BEEFCAKES doubles runners · all 9 nights
-                    </span>
-                  </button>
-                  <button
-                    className="btn lbtn"
-                    onClick={() => chooseMutator("no_bin")}
-                  >
-                    NO BIN
-                    <span className="cost">
-                      86 off · cook everything · all 9 nights
-                    </span>
-                  </button>
-                  <button
-                    className="btn lbtn dim"
-                    onClick={() => chooseMutator("short_fuse")}
-                  >
-                    SHORT FUSE
-                    <span className="cost">
-                      tables walk 20% faster · all 9 nights
-                    </span>
-                  </button>
-                  <button
-                    className="btn lbtn"
-                    onClick={() => chooseMutator("none")}
-                  >
-                    NO HOUSE RULE
-                    <span className="cost">
-                      play it straight · all 9 nights
-                    </span>
-                  </button>
-                </div>
+        <div className="title-question">{contract.dilemma}</div>
+        <div className="mission">{INTRO.beat2Body}</div>
+        <div className="cast row qcast">
+          {cooks.map((c) => (
+            <div
+              key={c.id}
+              className={`ccard qcook ${c.walkedOut ? "gone" : ""}`}
+              title={`${c.name} — morale ${Math.round(c.morale)} · skill ${Math.round(c.skill * 100)}`}
+            >
+              <img src={CAST_IMG[c.name] ?? castCommis} alt={c.name} />
+              <span className="cname">{c.name}</span>
+              {CAST_INTRO[c.name] && (
+                <span className="intro">{CAST_INTRO[c.name]}</span>
               )}
+              <span className="mood">{moodOf(c)}</span>
             </div>
-            {!canSave && (
-              <div className="bwarn">
-                Progress won't persist — this browser blocks storage.
-              </div>
-            )}
-            <div className="qbtns">
-              <button
-                className="btn serve big"
-                autoFocus
-                disabled={locked}
-                title={locked ? "Choose a house rule first" : undefined}
-                onClick={startService}
-              >
-                OPEN THE DOORS
-              </button>
-              <button className="btn ghost" onClick={() => setBookOpen(true)}>
-                KITCHEN BOOK
-              </button>
+          ))}
+        </div>
+        <NightContractCard />
+        {(() => {
+          const side = sideOrderFor(career.night);
+          return side ? (
+            <div className="side-order">
+              <div className="mhead">TONIGHT&apos;S SIDE ORDER</div>
+              {side.text}
+              <span className="cost"> · +{side.pay} ego if it lands</span>
             </div>
-            {locked && (
-              <div className="ltaken">
-                pick a house rule and the doors open.
-              </div>
-            )}
-          </>
+          ) : null;
+        })()}
+        {!canSave && (
+          <div className="bwarn">
+            Progress won&apos;t persist — this browser blocks storage.
+          </div>
         )}
+        <div className="qbtns">
+          <button className="btn serve big" autoFocus onClick={startService}>
+            OPEN THE DOORS <span className="kbd">↵</span>
+          </button>
+          <button className="btn ghost" onClick={() => setBookOpen(true)}>
+            KITCHEN BOOK
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -1510,6 +1344,60 @@ function FeudPanel() {
   );
 }
 
+/** The house rule is a strategic commitment, so it waits until night 2 —
+ *  after the player has actually run one service. One choice, no take-backs. */
+function HouseRuleChoice() {
+  const career = useGame((s) => s.career);
+  const chooseMutator = useGame((s) => s.chooseMutator);
+  return (
+    <div className="market house-rule">
+      <div className="mhead">HOUSE RULE — one twist, all residency</div>
+      {career.mutator ? (
+        <div className="ltaken">
+          rule set:{" "}
+          {career.mutator === "double_runners"
+            ? "DOUBLE SHIFT"
+            : career.mutator === "no_bin"
+              ? "NO BIN"
+              : career.mutator === "short_fuse"
+                ? "SHORT FUSE"
+                : "NONE"}
+          . no take-backs.
+        </div>
+      ) : (
+        <div className="qmeal-row">
+          <button
+            className="btn lbtn"
+            onClick={() => chooseMutator("double_runners")}
+          >
+            DOUBLE SHIFT
+            <span className="cost">
+              BEEFCAKES doubles runners · all 9 nights
+            </span>
+          </button>
+          <button className="btn lbtn" onClick={() => chooseMutator("no_bin")}>
+            NO BIN
+            <span className="cost">
+              86 off · cook everything · all 9 nights
+            </span>
+          </button>
+          <button
+            className="btn lbtn dim"
+            onClick={() => chooseMutator("short_fuse")}
+          >
+            SHORT FUSE
+            <span className="cost">tables walk 20% faster · all 9 nights</span>
+          </button>
+          <button className="btn lbtn" onClick={() => chooseMutator("none")}>
+            NO HOUSE RULE
+            <span className="cost">play it straight · all 9 nights</span>
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function QuickBrief({ onBook }: { onBook: () => void }) {
   const career = useGame((s) => s.career);
   const cooks = useGame((s) => s.cooks);
@@ -1524,6 +1412,9 @@ function QuickBrief({ onBook }: { onBook: () => void }) {
       <div className="brief quick-brief">
         <div className="bhead">
           NIGHT {career.night} — {v.name}
+        </div>
+        <div className="title-question">
+          {nightContract(career.night).dilemma}
         </div>
         <div className="bstats">
           <span>
@@ -1566,49 +1457,53 @@ function QuickBrief({ onBook }: { onBook: () => void }) {
           ) : null;
         })()}
         <FeudPanel />
+        {career.night === 2 && <HouseRuleChoice />}
         <div className="qmeal">
-          <div className="mhead">FAMILY MEAL</div>
-          <div className="qmeal-row">
-            {[
-              { label: "RAISE A TOAST", i: 0 },
-              { label: "SHARE THE CRISPY BIT", i: 1 },
-              { label: "EAT QUIETLY", i: 2 },
-              ...((career.lastReview?.avgQuality ?? 100) < 58 &&
-              (career.lastReview?.walkoutNames?.length ?? 0) === 0
-                ? [
-                    {
-                      label: "EAT THE CRISPY BIT YOURSELF",
-                      i: 3,
-                      chefEatsFirst: true,
-                    },
-                  ]
-                : []),
-            ].map(
-              ({
-                label,
-                i,
-                chefEatsFirst,
-              }: {
-                label: string;
-                i: number;
-                chefEatsFirst?: boolean;
-              }) => (
-                <button
-                  key={i}
-                  className={`btn lbtn ${picked === i ? "picked" : ""}${chefEatsFirst ? " chef-eats" : ""}`}
-                  disabled={mealDone || picked !== null}
-                  onClick={() => {
-                    meal(i);
-                    setPicked(i);
-                  }}
-                >
-                  {label}
-                </button>
-              ),
-            )}
-          </div>
-          {mealDone && picked === null && (
-            <div className="ltaken">Meal shared.</div>
+          <div className="mhead">FAMILY MEAL — after last night</div>
+          {mealDone ? (
+            <div className="ltaken">
+              bowls licked. yesterday stays yesterday.
+            </div>
+          ) : (
+            <div className="qmeal-row">
+              {[
+                { label: "RAISE A TOAST", i: 0 },
+                { label: "SHARE THE CRISPY BIT", i: 1 },
+                { label: "EAT QUIETLY", i: 2 },
+                ...((career.lastReview?.avgQuality ?? 100) < 58 &&
+                (career.lastReview?.walkoutNames?.length ?? 0) === 0
+                  ? [
+                      {
+                        label: "EAT THE CRISPY BIT YOURSELF",
+                        i: 3,
+                        chefEatsFirst: true,
+                      },
+                    ]
+                  : []),
+              ].map(
+                ({
+                  label,
+                  i,
+                  chefEatsFirst,
+                }: {
+                  label: string;
+                  i: number;
+                  chefEatsFirst?: boolean;
+                }) => (
+                  <button
+                    key={i}
+                    className={`btn lbtn ${picked === i ? "picked" : ""}${chefEatsFirst ? " chef-eats" : ""}`}
+                    disabled={picked !== null}
+                    onClick={() => {
+                      meal(i);
+                      setPicked(i);
+                    }}
+                  >
+                    {label}
+                  </button>
+                ),
+              )}
+            </div>
           )}
         </div>
         {!canSave && (
@@ -1650,7 +1545,6 @@ function PrepBook({ onBack }: { onBack: () => void }) {
   const coach = useGame((s) => s.coach);
   const setMenu = useGame((s) => s.setMenu);
   const chooseVow = useGame((s) => s.chooseVow);
-  const chooseMutator = useGame((s) => s.chooseMutator);
   const meal = useGame((s) => s.meal);
   const mealDone = (career.mealNight ?? -1) >= career.night;
   const feed = useGame((s) => s.feed);
@@ -1844,65 +1738,6 @@ function PrepBook({ onBack }: { onBack: () => void }) {
                 </>
               )}
             </div>
-            {career.night === 1 && (
-              <div className="market">
-                <div className="mhead">
-                  HOUSE RULE — one twist, all residency
-                </div>
-                {career.mutator ? (
-                  <div className="ltaken">
-                    rule set:{" "}
-                    {career.mutator === "double_runners"
-                      ? "DOUBLE SHIFT"
-                      : career.mutator === "no_bin"
-                        ? "NO BIN"
-                        : career.mutator === "short_fuse"
-                          ? "SHORT FUSE"
-                          : "NONE"}
-                    . no take-backs.
-                  </div>
-                ) : (
-                  <>
-                    <button
-                      className="btn lbtn"
-                      onClick={() => chooseMutator("double_runners")}
-                    >
-                      DOUBLE SHIFT{" "}
-                      <span className="cost">
-                        BEEFCAKES doubles runners · all 9 nights
-                      </span>
-                    </button>
-                    <button
-                      className="btn lbtn"
-                      onClick={() => chooseMutator("no_bin")}
-                    >
-                      NO BIN{" "}
-                      <span className="cost">
-                        86 off · cook everything · all 9 nights
-                      </span>
-                    </button>
-                    <button
-                      className="btn lbtn dim"
-                      onClick={() => chooseMutator("short_fuse")}
-                    >
-                      SHORT FUSE{" "}
-                      <span className="cost">
-                        tables walk 20% faster · all 9 nights
-                      </span>
-                    </button>
-                    <button
-                      className="btn lbtn"
-                      onClick={() => chooseMutator("none")}
-                    >
-                      NO HOUSE RULE{" "}
-                      <span className="cost">
-                        play it straight · all 9 nights
-                      </span>
-                    </button>
-                  </>
-                )}
-              </div>
-            )}
             {career.night >= 2 && (
               <div className="market">
                 <div className="mhead">COACHING — one session a night</div>

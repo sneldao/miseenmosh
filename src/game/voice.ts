@@ -14,11 +14,13 @@ import {
 
 const VOICE_KEY = "mem-voice";
 
-let enabled = true;
+// silent by default: the screen already says it, and 37 Petra clips over the
+// copy is two channels saying the same thing. The U toggle / title menu opts in.
+let enabled = false;
 try {
-  enabled = localStorage.getItem(VOICE_KEY) !== "off";
+  enabled = localStorage.getItem(VOICE_KEY) === "on";
 } catch {
-  /* private mode — voice just stays on */
+  /* private mode — voice stays off unless the player turns it on */
 }
 
 export function voiceEnabled(): boolean {

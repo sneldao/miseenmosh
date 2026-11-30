@@ -959,11 +959,15 @@ describe("night-1 opening", () => {
     expect(mod.consumeBriefingBookRequest()).toBe(false);
   });
 
-  it("night-1 doors stay shut until a house rule is chosen", async () => {
-    const mod = await import("./state");
-    expect(mod.n1NeedsHouseRule(useGame.getState().career)).toBe(true);
-    useGame.getState().chooseMutator("no_bin");
-    expect(mod.n1NeedsHouseRule(useGame.getState().career)).toBe(false);
+  it("night-1 doors open without a house rule", () => {
+    useGame.setState({ phase: "title" } satisfies Partial<State>);
+    useGame.getState().enterResidency();
+    const s = useGame.getState();
+    expect(s.phase).toBe("briefing");
+    expect(s.career.night).toBe(1);
+    expect(s.career.mutator).toBeUndefined();
+    s.startService();
+    expect(useGame.getState().phase).toBe("service");
   });
 
   it("the opening stages Petra's chyrons from inspect to the inspector line", () => {
