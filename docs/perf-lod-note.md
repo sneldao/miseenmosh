@@ -1,0 +1,22 @@
+# Perf / LOD note (2026-11-30)
+
+All 17 GLBs already carry `EXT_meshopt_compression + EXT_texture_webp +
+KHR_mesh_quantization` (glTF-Transform 4.5.1). Textures are 512px WebP
+(~30KB disk, ~1.4MB GPU each). No recompress win left.
+
+Trial: `guest-b.glb` (3.16MB, 227k verts) simplified at ratio 0.7 then
+re-optimized with meshopt:
+
+```
+gltf-transform simplify guest-b.glb guest-b-70.glb --ratio 0.7 --error 0.01
+gltf-transform optimize guest-b-70.glb guest-b-70-opt.glb \
+  --compress meshopt --texture-compress webp
+validate-compression.mjs guest-b.glb guest-b-70-opt.glb
+# OK: animations=3 channels=312 samples=1560 maxDrift=0.00003
+```
+
+Result: 3.16MB → 2.74MB (~13%), skins + 3 anims intact.
+Conclusion: keep `public/models/` untouched for now. The real win is a
+future LOD1 set for the 7 characters (`characters/` ~14MB) + `instance/join`
+for `second-row`, tablesettings and platestacks — validated copies in
+`public/models-opt/`, never in-place, never joined rigs.

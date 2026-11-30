@@ -11,7 +11,13 @@ import {
   Vector3,
 } from "three";
 import { useGame, type Ticket } from "../game/state";
-import { selectShot, shouldCut, type Shot } from "../game/cameraDirector";
+import {
+  selectShot,
+  shouldCut,
+  DEAD_ZONE,
+  type Shot,
+} from "../game/cameraDirector";
+import { impulseAmp } from "../game/cameraImpulse";
 import FoodModel from "./FoodModel";
 import PlateCorrection from "./PlateCorrection";
 import { INK, LINE_SHIFT, PASS_Z, useReducedMotion } from "./artDirection";
@@ -265,15 +271,10 @@ export default function FirstPerson() {
     const want = s.phase === "service" && s.firstPerson ? 1 : 0;
     blend.current += (want - blend.current) * (1 - Math.exp(-d * 4.5));
     if (blend.current < 0.002) blend.current = 0;
-    if (blend.current > 0.998) blend.current = 1;
-
-    // --- shake reads in both cameras
-    const sinceScream = s.screamAt ? performance.now() - s.screamAt : Infinity;
-    const sinceSmash = s.smashAt ? performance.now() - s.smashAt : Infinity;
+    if (blend.current > 0.998) blend.current = 1; // --- impulse reads in both cameras (one feel: scream rings, smash thuds)
     const shake = reduced
       ? 0
-      : (sinceScream < 700 ? (1 - sinceScream / 700) * 0.16 : 0) +
-        (sinceSmash < 450 ? (1 - sinceSmash / 450) * 0.09 : 0);
+      : impulseAmp(performance.now(), s.screamAt ?? null, s.smashAt ?? null);
 
     // --- menu camera: the old diorama shot
     sc.menuPos.set(0, MENU_Y, MENU_Z + shake * 0.4);
@@ -396,6 +397,12 @@ export default function FirstPerson() {
     // tells don't flicker the frame.
     if (s.phase === "service" && !s.firstPerson && !s.paused) {
       const critic = s.guests.find((g) => g.isCritic);
+      const edgeStations = s.cooks
+        .filter(
+          (c) =>
+            !c.walkedOut && (c.burning || c.morale < 25 || c.overloadT > 5),
+        )
+        .map((c) => c.station);
       const snap = {
         phase: s.phase,
         firstPerson: s.firstPerson,
@@ -405,10 +412,8 @@ export default function FirstPerson() {
         stance: s.stance,
         criticTell: !!critic?.tellKind,
         criticTable: critic?.table ?? null,
-        brigadeEdge: s.cooks.some(
-          (c) =>
-            !c.walkedOut && (c.burning || c.morale < 25 || c.overloadT > 5),
-        ),
+        brigadeEdge: edgeStations.length > 0,
+        edgeStations,
       };
       const want = selectShot(snap);
       const cur = directorShot.current;
@@ -429,14 +434,17 @@ export default function FirstPerson() {
       if (directorW.current > 0.001 && active) {
         sc.dummy.position.set(active.pos[0], active.pos[1], active.pos[2]);
         sc.dummy.lookAt(active.look[0], active.look[1], active.look[2]);
-        sc.menuPos.lerp(
-          sc.dummy.position,
-          directorW.current * (1 - Math.exp(-d * 3)),
-        );
-        sc.qMenu.slerp(
-          sc.dummy.quaternion,
-          directorW.current * (1 - Math.exp(-d * 3)),
-        );
+        // dead zone: the frame breathes — no micro-drift inside 35cm
+        if (sc.menuPos.distanceTo(sc.dummy.position) > DEAD_ZONE) {
+          sc.menuPos.lerp(
+            sc.dummy.position,
+            directorW.current * (1 - Math.exp(-d * 3)),
+          );
+          sc.qMenu.slerp(
+            sc.dummy.quaternion,
+            directorW.current * (1 - Math.exp(-d * 3)),
+          );
+        }
       }
     } else {
       directorShot.current = null;

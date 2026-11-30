@@ -914,6 +914,8 @@ interface GameState {
   glossary: boolean;
   /** whether closing the glossary releases the pause it took */
   glossaryResume: boolean;
+  /** goofyfish slice: one 150s service, no save, review returns to title */
+  arcade: boolean;
   /** the critic's exit: head high (fed, spotted) or coat on (slipped away) */
   criticLeft: boolean;
   criticServeAt: number;
@@ -1015,7 +1017,11 @@ interface GameState {
   saveIssue: string | null;
   start: () => void;
   /** one route in for mouse and keyboard: start/continue, or straight into night 1 */
-  enterResidency: (options?: { fresh?: boolean; prep?: boolean }) => void;
+  enterResidency: (options?: {
+    fresh?: boolean;
+    prep?: boolean;
+    arcade?: boolean;
+  }) => void;
   startService: () => void;
   continueNext: () => void;
   briefAction: (id: "drinks" | "gear" | "press") => void;
@@ -1712,6 +1718,7 @@ export const useGame = create<GameState>((set, get) => ({
   stampText: "",
   stampAt: 0,
   paused: false,
+  arcade: false,
   stance: "pass",
   firstPerson: true,
   aim: null,
@@ -1762,6 +1769,7 @@ export const useGame = create<GameState>((set, get) => ({
       const career = saved.career;
       set({
         phase: career.night > MAX_NIGHTS ? "ending" : "briefing",
+        arcade: false,
         endingCurtain: true,
         career,
         cooks,
@@ -1783,12 +1791,65 @@ export const useGame = create<GameState>((set, get) => ({
     get().resetCareer();
   },
 
-  enterResidency: ({ fresh = false, prep = false } = {}) => {
+  enterResidency: ({ fresh = false, prep = false, arcade = false } = {}) => {
     const before = get();
     if (before.phase !== "title" && before.phase !== "ending") return;
-    // HOW IT WORKS (PREP) opens the kitchen book on arrival — it no longer
-    // skips anything. Transient UI intent only, never saved.
     briefingBookRequested = prep;
+    if (arcade) {
+      unlockAudio();
+      const career = {
+        ...freshCareer(),
+        night: 2,
+        mutator: "none" as const,
+        mealNight: 2,
+      };
+      const cooks = COOK_ROSTER.map((c, i) =>
+        withFreshNight({
+          ...c,
+          id: i,
+          morale: 70,
+          trauma: 0,
+          grudge: null,
+          smoked: false,
+        }),
+      );
+      set({
+        phase: "briefing",
+        arcade: true,
+        career,
+        cooks,
+        feud: null,
+        hasSave: false,
+        canSave: false,
+        saveIssue: null,
+        openingStep: null,
+        openingTurned: false,
+        selectedTicketId: null,
+        breadAt: -999,
+        inspecting: false,
+        inspectionTurn: 0,
+        correction: null,
+        lastDelivery: null,
+        glossary: false,
+        glossaryResume: false,
+        ego: 10,
+        screams: 0,
+        events: [],
+        folkloreOutcome: null,
+        feed: [
+          {
+            id: feedId++,
+            text: "ARCADE SLICE — one service, under three minutes. Feed the inspector.",
+            kind: "info",
+          },
+        ],
+        review: null,
+        nightTake: null,
+        lots: [],
+        menuBuffs: [0, 0, 0],
+      });
+      return;
+    }
     if (fresh) get().resetCareer();
     else get().start();
   },
@@ -1818,6 +1879,7 @@ export const useGame = create<GameState>((set, get) => ({
     );
     set({
       phase: "briefing",
+      arcade: false,
       career,
       cooks,
       feud: null,
@@ -2209,6 +2271,11 @@ export const useGame = create<GameState>((set, get) => ({
   continueNext: () => {
     const s = get();
     if (s.phase !== "review" || !s.review) return;
+    if (s.arcade) {
+      recordLegends(s.review);
+      set({ phase: "title", arcade: false, review: s.review });
+      return;
+    }
     const v = VENUES[s.career.venue];
     const c = s.career;
     recordLegends(s.review);

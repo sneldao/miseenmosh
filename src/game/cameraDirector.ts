@@ -40,6 +40,8 @@ export interface DirectorSnapshot {
   criticTable: number | null;
   /** any cook burning / EDGE / about to walk */
   brigadeEdge: boolean;
+  /** stations (0..2) in trouble — group-framed, not cut to one */
+  edgeStations?: number[];
 }
 
 export const HOLD_SECONDS = 2.0;
@@ -68,13 +70,31 @@ const INSPECT: Shot = {
   fov: 40,
 };
 
-const BRIGADE: Shot = {
-  name: "brigade",
-  priority: 40,
-  pos: [0, 2.4, 2.8],
-  look: [-1.5, 1.2, -3.0],
-  fov: 45,
-};
+const STATION_X = [-3.6, 0, 3.6];
+export const DEAD_ZONE = 0.35;
+
+function brigadeShot(edgeStations?: number[]): Shot {
+  if (!edgeStations || edgeStations.length === 0)
+    return {
+      name: "brigade",
+      priority: 40,
+      pos: [0, 2.4, 2.8],
+      look: [-1.5, 1.2, -3.0],
+      fov: 45,
+    };
+  const xs = edgeStations.map((s) => STATION_X[s] ?? 0);
+  const avg = xs.reduce((a, b) => a + b, 0) / xs.length;
+  const span = Math.max(...xs) - Math.min(...xs);
+  // widen + pull back as the trouble spreads across the line
+  const back = 2.8 + Math.min(1.6, span * 0.25);
+  return {
+    name: "brigade",
+    priority: 40,
+    pos: [avg * 0.5, 2.4, back],
+    look: [avg, 1.2, -3.0],
+    fov: span > 4 ? 50 : 45,
+  };
+}
 
 function criticShot(table: number | null): Shot {
   // tables 10–14 run left to right; mirror tablePan() in state.ts
@@ -119,7 +139,7 @@ export function selectShot(snap: DirectorSnapshot): Shot {
   if (snap.phase !== "service" || snap.paused || snap.firstPerson) return PASS;
   // the director only owns the cinematic camera; FP keeps the eye
   if (snap.criticTell) return criticShot(snap.criticTable);
-  if (snap.brigadeEdge) return BRIGADE;
+  if (snap.brigadeEdge) return brigadeShot(snap.edgeStations);
   if (snap.inspecting) return INSPECT;
   if (snap.openingStep === "judge") return OPENING;
   if (snap.stance !== "pass") return STANCE_POS[snap.stance];

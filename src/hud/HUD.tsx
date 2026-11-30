@@ -2562,6 +2562,17 @@ export default function HUD() {
               >
                 HOW IT WORKS (PREP)
               </button>
+              <button
+                className="btn ghost"
+                disabled={!!saveIssue}
+                title="One 150s service, no save — the 3-minute slice"
+                onClick={() => {
+                  preloadKitchenModels();
+                  enterResidency({ arcade: true });
+                }}
+              >
+                ARCADE SLICE (3 MIN)
+              </button>
               {hasSave && (
                 <button
                   className="btn ghost"
