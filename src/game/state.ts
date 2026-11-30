@@ -64,6 +64,7 @@ import {
   type TellKind,
 } from "./serviceEvents";
 import { deriveMood, spikeStrengths } from "./mood";
+import { evidenceBark } from "./evidenceBark";
 import {
   buildServiceStory,
   nightAccounts,
@@ -3868,56 +3869,74 @@ export const useGame = create<GameState>((set, get) => ({
       );
     }
     if (serviceTime >= barkAt) {
-      const target = liveBrigade.find((c) => rng() < 0.4);
-      const grudged = target?.grudge && rng() < 0.5;
-      let bark: string;
-      let who: string | undefined;
-      if (target && grudged) {
-        bark = pick(rng, GRUDGE_BARKS[target.station]).replace(
-          "{N}",
-          target.name,
-        );
-        who = target.name;
-      } else if (weakest && weakest.morale < 25 && rng() < 0.6) {
-        bark = pick(rng, FATIGUE_BARKS[Math.min(2, weakest.station)]).replace(
-          "{N}",
-          weakest.name,
-        );
-        who = weakest.name;
-      } else if (
-        target &&
-        (target.mood === "ANGRY" || target.mood === "EDGE") &&
-        rng() < 0.7
-      ) {
-        // the room talks in the mood: a furious cook gets barked AT,
-        // a rattled one hears the fatigue pool — no new banks needed
-        bark = pick(
-          rng,
-          target.mood === "ANGRY"
-            ? GRUDGE_BARKS[target.station]
-            : FATIGUE_BARKS[Math.min(2, target.station)],
-        ).replace("{N}", target.name);
-        who = target.name;
-      } else if (flying && rng() < 0.6) {
-        const f = liveBrigade[Math.floor(rng() * liveBrigade.length)];
-        bark = pick(rng, FLYING_BARKS[Math.min(2, f.station)]).replace(
-          "{N}",
-          f.name,
-        );
-        who = f.name;
-      } else if (target) {
-        bark = pick(rng, STATION_BARKS[target.station]).replace(
-          "{N}",
-          target.name,
-        );
-        who = target.name;
+      const evidence = evidenceBark({
+        cooks: cooks.map((c) => ({
+          name: c.name,
+          station: c.station,
+          burning: c.burning,
+          overloadT: c.overloadT,
+          morale: c.morale,
+        })),
+        sauceActive: !!sauce,
+        runnerActive: !!runner && !runner.fled,
+        criticTell: s.guests.some((g) => g.isCritic && g.tellKind),
+      });
+      if (evidence) {
+        feed = pushFeed(feed, evidence.text, "drama", evidence.who);
+        speakBaked(evidence.text);
+        barkAt = serviceTime + 16 + rng() * 14;
       } else {
-        bark = pick(rng, CHEF_BARKS);
-        who = "THE PASS";
+        const target = liveBrigade.find((c) => rng() < 0.4);
+        const grudged = target?.grudge && rng() < 0.5;
+        let bark: string;
+        let who: string | undefined;
+        if (target && grudged) {
+          bark = pick(rng, GRUDGE_BARKS[target.station]).replace(
+            "{N}",
+            target.name,
+          );
+          who = target.name;
+        } else if (weakest && weakest.morale < 25 && rng() < 0.6) {
+          bark = pick(rng, FATIGUE_BARKS[Math.min(2, weakest.station)]).replace(
+            "{N}",
+            weakest.name,
+          );
+          who = weakest.name;
+        } else if (
+          target &&
+          (target.mood === "ANGRY" || target.mood === "EDGE") &&
+          rng() < 0.7
+        ) {
+          // the room talks in the mood: a furious cook gets barked AT,
+          // a rattled one hears the fatigue pool — no new banks needed
+          bark = pick(
+            rng,
+            target.mood === "ANGRY"
+              ? GRUDGE_BARKS[target.station]
+              : FATIGUE_BARKS[Math.min(2, target.station)],
+          ).replace("{N}", target.name);
+          who = target.name;
+        } else if (flying && rng() < 0.6) {
+          const f = liveBrigade[Math.floor(rng() * liveBrigade.length)];
+          bark = pick(rng, FLYING_BARKS[Math.min(2, f.station)]).replace(
+            "{N}",
+            f.name,
+          );
+          who = f.name;
+        } else if (target) {
+          bark = pick(rng, STATION_BARKS[target.station]).replace(
+            "{N}",
+            target.name,
+          );
+          who = target.name;
+        } else {
+          bark = pick(rng, CHEF_BARKS);
+          who = "THE PASS";
+        }
+        feed = pushFeed(feed, bark, "drama", who);
+        speakBaked(bark);
+        barkAt = serviceTime + 16 + rng() * 14;
       }
-      feed = pushFeed(feed, bark, "drama", who);
-      speakBaked(bark);
-      barkAt = serviceTime + 16 + rng() * 14;
     }
 
     // --- the dining room tells on itself: critic escalates, press flashes,
