@@ -89,15 +89,19 @@ function brigadeShot(edgeStations?: number[]): Shot {
       tween: 4.5,
     };
   const xs = edgeStations.map((s) => STATION_X[s] ?? 0);
-  const avg = xs.reduce((a, b) => a + b, 0) / xs.length;
-  const span = Math.max(...xs) - Math.min(...xs);
-  // widen + pull back as the trouble spreads across the line
+  const lo = Math.min(...xs);
+  const hi = Math.max(...xs);
+  const span = hi - lo;
+  // frame bounds, not the average: midpoint anchors, span sets distance +
+  // height + width so both extremes stay in frame as trouble spreads
+  const mid = (lo + hi) / 2;
   const back = 2.8 + Math.min(1.6, span * 0.25);
+  const height = 2.4 + Math.min(0.8, span * 0.1);
   return {
     name: "brigade",
     priority: 40,
-    pos: [avg * 0.5, 2.4, back],
-    look: [avg, 1.2, -3.0],
+    pos: [mid * 0.5, height, back],
+    look: [mid, 1.2, -3.0],
     fov: span > 4 ? 50 : 45,
     tween: 4.5,
   };

@@ -2536,6 +2536,18 @@ export default function HUD() {
           >
             {hasSave ? `CONTINUE — NIGHT ${career.night}` : "TAKE THE PASS"}
           </button>
+          {!hasSave && (
+            <button
+              className="btn ghost"
+              title="One 150s service, no save — the 3-minute slice"
+              onClick={() => {
+                preloadKitchenModels();
+                enterResidency({ arcade: true });
+              }}
+            >
+              ARCADE SLICE (3 MIN)
+            </button>
+          )}
           {matVisible && (
             <div className="mat-drop" role="status">
               {useGame.getState().matDropKind === "empty"

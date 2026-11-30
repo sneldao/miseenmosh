@@ -16,6 +16,12 @@ validate-compression.mjs guest-b.glb guest-b-70-opt.glb
 ```
 
 Result: 3.16MB → 2.74MB (~13%), skins + 3 anims intact.
+
+Batch 30 Nov (ratio 0.7, all validated, maxDrift ≤ 0.00009):
+characters/ 14MB → models-opt/characters/ 12MB (~14%).
+guest-a 1.4→1.3, guest-b 3.0→2.6, guest-c 2.4→1.8, guest-d 2.2→1.8,
+guest-e 2.8→2.5, second-row 1.0→0.84, waiter 1.4→1.2 (MB).
+Swap deliberately, never in place, never join rigs.
 Conclusion: keep `public/models/` untouched for now. The real win is a
 future LOD1 set for the 7 characters (`characters/` ~14MB) + `instance/join`
 for `second-row`, tablesettings and platestacks — validated copies in

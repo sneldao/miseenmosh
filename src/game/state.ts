@@ -65,6 +65,7 @@ import {
 } from "./serviceEvents";
 import { deriveMood, spikeStrengths } from "./mood";
 import { evidenceBark } from "./evidenceBark";
+import { cookDuration } from "./stationTask";
 import {
   buildServiceStory,
   nightAccounts,
@@ -4494,15 +4495,20 @@ export const useGame = create<GameState>((set, get) => ({
     if (walkedOut && s.tickets.some((x) => x.state === "plating" && x.byChef))
       return;
     const adrenaline = s.serviceTime < s.adrenalineTil;
-    let dur = 2.0 + (1 - (cook?.skill ?? 0.5)) * 2.5 + s.rng() * 1.2;
-    if (walkedOut) dur *= chefCoverMultiplier(s.career, s.cooks);
-    if (adrenaline) dur /= 1.7;
     // the current Wellington revision is part of the work — herb takes longer
     const recipe =
       t.dish === "Beef Wellington"
         ? currentWellingtonRecipe(s.career.recipeHistory)
         : null;
-    if (recipe) dur += WELLINGTON_FINISHES[recipe.finish].extraSeconds;
+    const dur = cookDuration({
+      skill: cook?.skill ?? 0.5,
+      rng: s.rng,
+      walkedOut,
+      coverMultiplier: chefCoverMultiplier(s.career, s.cooks),
+      adrenaline,
+      recipeExtra: recipe ? WELLINGTON_FINISHES[recipe.finish].extraSeconds : 0,
+      atRisk: (cook?.morale ?? 50) < 45 || !!cook?.grudge,
+    });
     // expo: the pass calls the fire, with the all-day count the trade counts on
     const allDay = s.tickets.filter(
       (x) => x.dish === t.dish && x.state !== "done",

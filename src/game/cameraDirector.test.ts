@@ -60,6 +60,22 @@ describe("cameraDirector priority stack", () => {
     ).toBe("brigade");
   });
 
+  it("frames bounds, not the average", () => {
+    const wide = selectShot({
+      ...base,
+      brigadeEdge: true,
+      edgeStations: [0, 2],
+    });
+    const single = selectShot({
+      ...base,
+      brigadeEdge: true,
+      edgeStations: [0],
+    });
+    expect(wide.look[0]).toBeCloseTo(0);
+    expect(wide.fov).toBe(50);
+    expect(wide.pos[2]).toBeGreaterThan(single.pos[2]);
+  });
+
   it("tween split: fire cuts fast, critic glides slow", () => {
     const brigade = selectShot({ ...base, brigadeEdge: true });
     const critic = selectShot({ ...base, criticTell: true });
