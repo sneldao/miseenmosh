@@ -1,5 +1,6 @@
 node_modules/
 dist/
+public/models-opt/
 .env
 .env.*
 *.local

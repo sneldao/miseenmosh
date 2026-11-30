@@ -1,13 +1,22 @@
-import { Component, Suspense, lazy, useEffect, useState, type ReactNode } from "react";
+import {
+  Component,
+  Suspense,
+  lazy,
+  useEffect,
+  useState,
+  type ReactNode,
+} from "react";
 import { Canvas } from "@react-three/fiber";
 import KitchenScene from "./scene/KitchenScene";
 import { LOOK } from "./scene/artDirection";
 import HUD from "./hud/HUD";
 import BootOverlay from "./hud/BootOverlay";
 
-const Telemetry = import.meta.env.DEV || import.meta.env.VITE_DIAGNOSTICS === "1"
-  ? lazy(() => import("./scene/Telemetry"))
-  : null;
+const Telemetry =
+  import.meta.env.DEV || import.meta.env.VITE_DIAGNOSTICS === "1"
+    ? lazy(() => import("./scene/Telemetry"))
+    : null;
+const DebugDirector = lazy(() => import("./hud/DebugDirector"));
 
 function dismissBootShell() {
   try {
@@ -17,7 +26,9 @@ function dismissBootShell() {
       el.classList.add("done");
       setTimeout(() => el.remove(), 500);
     }
-  } catch { /* never load-bearing */ }
+  } catch {
+    /* never load-bearing */
+  }
 }
 
 function webglAvailable(): boolean {
@@ -30,10 +41,16 @@ function webglAvailable(): boolean {
 }
 
 /** A failed frame must read as a message with a retry, never a black void. */
-class FrameBoundary extends Component<{ children: ReactNode }, { failed: boolean; message: string }> {
+class FrameBoundary extends Component<
+  { children: ReactNode },
+  { failed: boolean; message: string }
+> {
   state = { failed: false, message: "" };
   static getDerivedStateFromError(err: unknown) {
-    return { failed: true, message: err instanceof Error ? err.message : String(err) };
+    return {
+      failed: true,
+      message: err instanceof Error ? err.message : String(err),
+    };
   }
   componentDidCatch(err: unknown) {
     console.error("[frame]", err);
@@ -46,8 +63,8 @@ class FrameBoundary extends Component<{ children: ReactNode }, { failed: boolean
           <div className="ff-head">THE PASS WENT DARK</div>
           <div className="ff-body">
             The 3D pass failed to start
-            {this.state.message ? ` (${this.state.message.slice(0, 120)})` : ""}.
-            Your residency is safe — the brigade is holding.
+            {this.state.message ? ` (${this.state.message.slice(0, 120)})` : ""}
+            . Your residency is safe — the brigade is holding.
           </div>
           <button className="btn" onClick={() => location.reload()}>
             RELIGHT THE PASS
@@ -64,8 +81,14 @@ function DebugProps() {
     try {
       const q = new URLSearchParams(location.search);
       if (q.get("debug") !== "props") return;
-      setErrors((window as unknown as { __propErrors?: string[] }).__propErrors ?? ["no prop errors recorded"]);
-    } catch { /* ignore */ }
+      setErrors(
+        (window as unknown as { __propErrors?: string[] }).__propErrors ?? [
+          "no prop errors recorded",
+        ],
+      );
+    } catch {
+      /* ignore */
+    }
   }, []);
   if (!errors) return null;
   return (
@@ -110,11 +133,18 @@ export default function App() {
         <Suspense fallback={null}>
           <KitchenScene />
         </Suspense>
-        {Telemetry && <Suspense fallback={null}><Telemetry /></Suspense>}
+        {Telemetry && (
+          <Suspense fallback={null}>
+            <Telemetry />
+          </Suspense>
+        )}
       </Canvas>
       <HUD />
       <BootOverlay />
       <DebugProps />
+      <Suspense fallback={null}>
+        <DebugDirector />
+      </Suspense>
     </FrameBoundary>
   );
 }
