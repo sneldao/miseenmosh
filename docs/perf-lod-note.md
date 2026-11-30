@@ -26,8 +26,11 @@ Swap deliberately, never in place, never join rigs.
 Props batch 30 Nov (`optimize --instance --join --compress meshopt`, all validate):
 tablesetting 392→332KB (~15%), bustub 487→360KB (~26%),
 platestack 56→14KB (~75%). Static only — no skins/anims to break.
-Next: swap these three into `public/models/` with a screenshot sign-off,
-then KTX2 probe for VRAM (disk is done, GPU is not).
+Swapped 30 Nov: tablesetting/bustub/platestack `-opt` copies are now live in
+`public/models/` (487→360, 392→332, 56→14KB). Browser sign-off: arcade
+service renders FP hands/bell/brigade/HUD, no prop errors, no void;
+`?debug=props` shows no skipped props. Next: KTX2 probe for VRAM
+(disk is done, GPU is not).
 Conclusion: keep `public/models/` untouched for now. The real win is a
 future LOD1 set for the 7 characters (`characters/` ~14MB) + `instance/join`
 for `second-row`, tablesettings and platestacks — validated copies in
