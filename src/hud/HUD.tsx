@@ -769,6 +769,11 @@ function ReviewCard() {
           <span>BRIGADE {review.brigadeStars}/1</span>
           {review.penalties > 0 && <span>LOSSES −{review.penalties}</span>}
         </div>
+        <div className="score-math">
+          {review.foodStars} + {review.hospitalityStars} + {review.brigadeStars}
+          {review.penalties > 0 ? ` − ${review.penalties}` : ""} ={" "}
+          {review.stars} ★
+        </div>
         {(() => {
           const nm = nearMissLine(
             {
@@ -858,22 +863,22 @@ function ReviewCard() {
           <div className="rfoot">
             EGO {Math.round(review.ego)} · {tierName(review.ego)}
           </div>
-          <div className="rbtns">
-            <button className="btn" onClick={copy}>
-              {copied ? "COPIED" : "COPY REVIEW"}
-            </button>
-            <button
-              className="btn"
-              onClick={() => speakReview(review.stars, narration)}
-              title="The critic reads it back"
-            >
-              READ IT ALOUD
-            </button>
-          </div>
-          {copyFailed && (
-            <div className="bwarn">Clipboard unavailable — copy failed.</div>
-          )}
         </details>
+        <div className="rbtns">
+          <button className="btn" onClick={copy}>
+            {copied ? "COPIED" : "COPY REVIEW"}
+          </button>
+          <button
+            className="btn"
+            onClick={() => speakReview(review.stars, narration)}
+            title="The critic reads it back"
+          >
+            READ IT ALOUD
+          </button>
+        </div>
+        {copyFailed && (
+          <div className="bwarn">Clipboard unavailable — copy failed.</div>
+        )}
       </div>
     </div>
   );
@@ -1024,6 +1029,12 @@ function OpeningService() {
         <div className="opening-response" role="status">
           <span>PETRA</span>
           {openingReply}
+        </div>
+      )}
+      {openingStep && !paused && (
+        <div className="opening-keys">
+          the lesson runs on buttons — hotkeys take over after your first
+          verdict
         </div>
       )}
       <Stamp />
@@ -2761,29 +2772,47 @@ export default function HUD() {
             (() => {
               // two hands, two problems: the top two live hints stack instead of
               // one evicting the other mid-rush
-              const hints = [
-                runner && !runner.fled && "Runner on the floor — SHOO HIM (H)!",
-                request &&
-                  `Table ${request.table} wants it ${request.mod} — D to refuse.`,
-                sauce && "That sauce is splitting — WHISK it (M)!",
+              const hints: { text: string; urgent?: boolean }[] = [
+                runner &&
+                  !runner.fled && {
+                    text: "Runner on the floor — SHOO HIM (H)!",
+                    urgent: true,
+                  },
+                request && {
+                  text: `Table ${request.table} wants it ${request.mod} — D to refuse.`,
+                  urgent: true,
+                },
+                sauce && {
+                  text: "That sauce is splitting — WHISK it (M)!",
+                  urgent: true,
+                },
                 !atPass &&
-                  live.some((t) => t.state === "ready") &&
-                  "A plate is up — F collects it.",
-                live.some((t) => t.state === "plating") &&
-                  "Plating… F fires it early — wait for the gold.",
-                railAll.length > 0 &&
-                  `Orders on the rail — keys 1–${Math.min(9, railAll.length)} call them in.`,
-                serviceTime - breadAt >= 18 &&
-                  "Bread service (G) — a basket settles the hanging table.",
-                nextTicketIn > 6 &&
-                  "Quiet pass — N waves the next order in early.",
+                  live.some((t) => t.state === "ready") && {
+                    text: "A plate is up — F collects it.",
+                  },
+                live.some((t) => t.state === "plating") && {
+                  text: "Plating… F fires it early — wait for the gold.",
+                },
+                railAll.length > 0 && {
+                  text: `Orders on the rail — keys 1–${Math.min(9, railAll.length)} call them in.`,
+                },
+                serviceTime - breadAt >= 18 && {
+                  text: "Bread service (G) — a basket settles the hanging table.",
+                },
+                nextTicketIn > 6 && {
+                  text: "Quiet pass — N waves the next order in early.",
+                },
                 !criticFlagged &&
-                  serviceTime < 100 &&
-                  "Spot the inspector — click them.",
-              ].filter((h): h is string => !!h);
+                  serviceTime < 100 && {
+                    text: "Spot the inspector — click them.",
+                  },
+              ].filter((h): h is { text: string; urgent?: boolean } => !!h);
               return hints.slice(0, 2).map((h) => (
-                <div key={h} className="hint">
-                  {h}
+                <div
+                  key={h.text}
+                  className={`hint${h.urgent ? " urgent" : ""}`}
+                >
+                  {h.text}
                 </div>
               ));
             })()
@@ -2792,42 +2821,66 @@ export default function HUD() {
           {atPass && <PassPanel plate={atPass} firstPerson={firstPerson} />}
           <div className="house-left">
             <div className="status">
-              NIGHT {career.night} ·{" "}
-              <b>
-                {Math.floor(serviceTime / 60)}:
-                {String(Math.floor(serviceTime % 60)).padStart(2, "0")}
-              </b>
-              {amped && <span className="amped"> FIRED UP</span>}
-              <br />
-              SERVED <b>{served}</b> · BACK <b>{sentBack}</b> · SMASHED{" "}
-              <b>{smashed}</b> · WALKED <b>{misses}</b>
-              <br />
-              EGO <b>{Math.round(ego)}</b> · {tierName(ego)}
-              {streak >= 3 && <span className="amped"> · ×{streak}</span>}
-              {(() => {
-                if (streak < 3) return null;
-                const best = legendsBest;
-                if (best > 0 && streak > best)
-                  return <span className="amped"> · NEW HOUSE BEST</span>;
-                if (best >= 3)
-                  return <span className="ghost-target"> · best ×{best}</span>;
-                return null;
-              })()}
-              {screams === 0 ? (
-                <span className="silent"> · SILENT</span>
-              ) : (
-                <>
-                  {" "}
-                  · <b>{screams}</b> SCREAMS
-                </>
-              )}
+              <span className="stat">
+                <span className="slabel">NIGHT</span>
+                <span className="sval">{career.night}</span>
+              </span>
+              <span className="stat">
+                <span className="slabel">SERVED</span>
+                <span className="sval">{served}</span>
+              </span>
+              <span className="stat">
+                <span className="slabel">SMASHED</span>
+                <span className="sval">{smashed}</span>
+              </span>
+              <span className="stat">
+                <span className="slabel">EGO</span>
+                <span className="sval">{Math.round(ego)}</span>
+              </span>
+              <span className="stat">
+                <span className="slabel">CLOCK</span>
+                <span className="sval">
+                  {Math.floor(serviceTime / 60)}:
+                  {String(Math.floor(serviceTime % 60)).padStart(2, "0")}
+                </span>
+              </span>
+              <span className="stat">
+                <span className="slabel">BACK</span>
+                <span className="sval">{sentBack}</span>
+              </span>
+              <span className="stat">
+                <span className="slabel">WALKED</span>
+                <span className="sval">{misses}</span>
+              </span>
+              <span className="stat">
+                <span className="slabel">SCREAMS</span>
+                <span className="sval">
+                  {screams === 0 ? "SILENT" : screams}
+                </span>
+              </span>
+              <span className="status-extra">
+                <span>{tierName(ego)}</span>
+                {amped && <span className="amped">FIRED UP</span>}
+                {streak >= 3 && <span className="amped">×{streak}</span>}
+                {(() => {
+                  if (streak < 3) return null;
+                  const best = legendsBest;
+                  if (best > 0 && streak > best)
+                    return <span className="amped">NEW HOUSE BEST</span>;
+                  if (best >= 3)
+                    return (
+                      <span className="ghost-target">best ×{best}</span>
+                    );
+                  return null;
+                })()}
+              </span>
             </div>
             {served > 0 && (
               <div
                 className="qmeter"
                 title="Tonight's food average — 72 earns the second food star, 85 the third"
               >
-                <span className="qmeter-label">TONIGHT</span>
+                <span className="qmeter-label">FOOD</span>
                 <div className="qmeter-track">
                   <div
                     className={`qmeter-fill ${avg >= 72 ? "good" : avg >= 58 ? "mid" : "low"}`}
@@ -2838,6 +2891,13 @@ export default function HUD() {
                   <div className="qmeter-mark m85" />
                 </div>
                 <span className="qmeter-num">{Math.round(avg)}</span>
+                <span className="qmeter-next">
+                  {avg >= 85
+                    ? "3rd ★"
+                    : `${Math.ceil((avg >= 72 ? 85 : 72) - avg)} to ${
+                        avg >= 72 ? "3rd" : "2nd"
+                      } ★`}
+                </span>
               </div>
             )}
             <Brigade />

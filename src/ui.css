@@ -355,7 +355,7 @@ button.ticket {
   display: flex;
   flex-direction: column;
   gap: 0.45rem;
-  width: 16rem;
+  width: 17.5rem;
   z-index: 20;
   box-sizing: border-box;
   /* the panel sits on a live 3D scene; the scrim is what lets the type be
@@ -453,8 +453,8 @@ button.ticket {
   grid-auto-flow: column;
   grid-template-rows: repeat(4, auto);
   grid-template-columns: 1fr 1fr;
-  gap: 0.1rem 0.85rem;
-  font-size: 0.78rem;
+  gap: 0.18rem 0.85rem;
+  font-size: 0.86rem;
   line-height: 1.3;
   opacity: 1;
   font-variant-numeric: tabular-nums;
@@ -467,10 +467,10 @@ button.ticket {
   min-width: 0;
 }
 .status .slabel {
-  font-size: 0.6rem;
+  font-size: 0.68rem;
   letter-spacing: 0.12em;
   font-weight: 600;
-  opacity: 0.62;
+  opacity: 0.8;
   white-space: nowrap;
 }
 .status .sval {
@@ -507,6 +507,15 @@ button.ticket {
 }
 .qmeter-label {
   opacity: 0.75;
+}
+/* the live gap to the next food star: the review card says this after the
+   fact, the pass should say it while the plate is still in your hand */
+.qmeter-next {
+  margin-left: auto;
+  font-size: 0.66rem;
+  letter-spacing: 0.06em;
+  opacity: 0.72;
+  white-space: nowrap;
 }
 .qmeter-track {
   position: relative;
@@ -581,28 +590,29 @@ button.ticket {
   padding: 0 0.35em;
 }
 .house-left .brigade {
-  gap: 0.25rem;
-  font-size: 0.64rem;
+  gap: 0.3rem;
+  font-size: 0.74rem;
 }
 .house-left .brigade .cook .cname {
-  width: 3.8rem;
+  width: 4.2rem;
 }
 .house-left .brigade .mbar {
-  width: 4.2rem;
+  width: 4.4rem;
+  height: 7px;
 }
 .house-left .ticker {
   gap: 0.15rem;
-  font-size: 0.78rem;
+  font-size: 0.82rem;
   line-height: 1.35;
   max-width: none;
 }
 .house-left .ticker .line {
   display: -webkit-box;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
   max-width: 100%;
-  line-clamp: 2;
+  line-clamp: 3;
 }
 
 /* ---- brigade ---- */
@@ -878,6 +888,17 @@ button.ticket {
   letter-spacing: 0.06em;
   color: #5a3510;
   margin: 0.2rem 0 0.6rem;
+}
+/* the arithmetic behind the stars, spelled out: "2 + 0 + 0 − 2 = 0" is a
+   sentence a player can argue with; four axes and a total is not */
+.review .score-math {
+  text-align: center;
+  font-size: 0.7rem;
+  letter-spacing: 0.1em;
+  color: #6d4a24;
+  opacity: 0.9;
+  margin: -0.45rem 0 0.7rem;
+  font-variant-numeric: tabular-nums;
 }
 .review .score-breakdown {
   display: flex;
@@ -1384,6 +1405,15 @@ button.ticket {
   opacity: 0.8;
   max-width: 20rem;
   line-height: 1.5;
+}
+
+/* a live problem (fire, a runner, a splitting sauce) outranks a teaching
+   line: same channel, louder type, so it reads in the corner of the eye */
+.hint.urgent {
+  font-size: 1.05rem;
+  font-weight: 600;
+  opacity: 1;
+  color: #ffd9a0;
 }
 
 /* the house-left scrim carries its own contrast; only the free-floating hint
@@ -2663,6 +2693,19 @@ button.ccard {
 }
 .opening-actions {
   bottom: 2.2rem;
+}
+/* the lesson disables the hotkeys on purpose; say so once instead of letting
+   a player press S at a dead pass and conclude the game is broken */
+.opening-keys {
+  position: absolute;
+  left: 50%;
+  bottom: 1.3rem;
+  transform: translateX(-50%);
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  opacity: 0.7;
+  white-space: nowrap;
+  pointer-events: none;
 }
 /* Keep these after the legacy media queries: held-plate controls and corner
    utilities share the compact sizing, while the opening keeps its own scale. */

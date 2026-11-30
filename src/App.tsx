@@ -7,6 +7,7 @@ import {
   type ReactNode,
 } from "react";
 import { Canvas } from "@react-three/fiber";
+import { AdaptiveDpr, PerformanceMonitor } from "@react-three/drei";
 import KitchenScene from "./scene/KitchenScene";
 import { LOOK } from "./scene/artDirection";
 import HUD from "./hud/HUD";
@@ -130,6 +131,10 @@ export default function App() {
         camera={{ position: [0, 3.6, 7.3], fov: 40, near: 0.1, far: 60 }}
         gl={{ antialias: true, powerPreference: "high-performance" }}
       >
+        {/* a machine that cannot hold 60 drops resolution instead of slowing
+            the service clock: the night is 150 seconds on every machine */}
+        <PerformanceMonitor />
+        <AdaptiveDpr />
         <Suspense fallback={null}>
           <KitchenScene />
         </Suspense>

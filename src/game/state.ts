@@ -290,6 +290,46 @@ export const VENUES = [
 ];
 
 const SERVICE_LEN = 150;
+
+/** a tenth of a second is below what these meters can say but well above frame
+ *  noise: writing clock-driven numbers pre-quantised keeps the HUD from
+ *  re-rendering on every animation frame while the logic runs on the real
+ *  clock, and gives identity-stable commits a tolerance to compare with */
+const snap1 = (x: number) => Math.round(x * 10) / 10;
+
+/** deep compare with a tenth-second numeric tolerance: a tick that only
+ *  advanced the clocks writes nothing new, so nothing re-renders */
+function unchanged(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (typeof a === "number" && typeof b === "number")
+    return Math.abs(a - b) < 0.05;
+  if (Array.isArray(a) && Array.isArray(b)) {
+    if (a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++)
+      if (!unchanged(a[i], b[i])) return false;
+    return true;
+  }
+  if (
+    a !== null &&
+    b !== null &&
+    typeof a === "object" &&
+    typeof b === "object"
+  ) {
+    const ka = Object.keys(a as object);
+    const kb = Object.keys(b as object);
+    if (ka.length !== kb.length) return false;
+    for (const k of ka)
+      if (
+        !unchanged(
+          (a as Record<string, unknown>)[k],
+          (b as Record<string, unknown>)[k],
+        )
+      )
+        return false;
+    return true;
+  }
+  return false;
+}
 /** bread round cooldown — long enough that patience is a decision, not a tap */
 const BREAD_COOLDOWN = 18;
 const DESSERT_AT = 100; // escalation beat + inspector flag deadline
@@ -3080,12 +3120,12 @@ export const useGame = create<GameState>((set, get) => ({
           })
         : undefined;
       set({
-        serviceTime: serviceTime2,
+        serviceTime: snap1(serviceTime2),
         tickets: s.tickets.map((x) =>
           x.id === t.id
             ? {
                 ...x,
-                age: x.age + elapsed,
+                age: snap1(x.age + elapsed),
                 state: ready ? "pass" : "plating",
                 quality:
                   ready && second
@@ -3120,7 +3160,7 @@ export const useGame = create<GameState>((set, get) => ({
     let inspecting = s.inspecting;
     for (const t of s.tickets) {
       if (t.state === "done") continue;
-      const age = t.age + dt;
+      const age = snap1(t.age + dt);
       // expiry first: a plate cannot outrun its table by finishing on the tick it dies
       const harsh101 = s.career.night >= 7;
       const t101ttl = oneOhOneTable(s.career);
@@ -3777,10 +3817,11 @@ export const useGame = create<GameState>((set, get) => ({
       // drowning stations ignite — 3+ live tickets for 8s and the grease goes up.
       // at 5s the fat starts smoking: one warning hiss, then no more excuses.
       // at the sinks you're an extra pair of hands on the wash — overload accrues half as fast
-      let overloadT =
+      let overloadT = snap1(
         load >= 3
           ? c.overloadT + dt * (s.stance === "sinks" ? 0.5 : 1)
-          : Math.max(0, c.overloadT - 2 * dt);
+          : Math.max(0, c.overloadT - 2 * dt),
+      );
       let smoked = c.smoked;
       if (!c.burning && !smoked && overloadT > 5) {
         smoked = true;
@@ -3827,9 +3868,11 @@ export const useGame = create<GameState>((set, get) => ({
           : (0.22 + load * 0.15) *
             (1 + c.trauma * 0.35) *
             (s.career.night === 1 ? 0.7 : 1);
-      const morale = Math.min(
-        100,
-        Math.max(0, c.morale - dt * drain * (burning ? 2 : 1)),
+      const morale = snap1(
+        Math.min(
+          100,
+          Math.max(0, c.morale - dt * drain * (burning ? 2 : 1)),
+        ),
       );
       // the body is the gauge: one derived mood feeds HUD, glyph, pose and barks
       const working = tickets.some(
@@ -4023,7 +4066,7 @@ export const useGame = create<GameState>((set, get) => ({
     let kidNoticed = s.kidNoticed;
     let madameNodded = s.madameNodded;
     const guests = s.guests.map((g) => {
-      const tickClock = g.tellClock - dt;
+      const tickClock = snap1(g.tellClock - dt);
       if (tickClock <= 0) {
         const tells = g.tells + 1;
         const pan = tablePan(g.table);
@@ -4423,12 +4466,14 @@ export const useGame = create<GameState>((set, get) => ({
     }
 
     set({
-      tickets,
-      cooks,
-      guests,
-      feed,
-      nextTicketIn,
-      serviceTime,
+      // identity-preserving commits: a tick that only advanced the clocks
+      // leaves these references alone, so nothing downstream re-renders
+      tickets: unchanged(s.tickets, tickets) ? s.tickets : tickets,
+      cooks: unchanged(s.cooks, cooks) ? s.cooks : cooks,
+      guests: unchanged(s.guests, guests) ? s.guests : guests,
+      feed: unchanged(s.feed, feed) ? s.feed : feed,
+      nextTicketIn: snap1(nextTicketIn),
+      serviceTime: snap1(serviceTime),
       sideFlags: fireIgnited ? { ...s.sideFlags, fire: true } : s.sideFlags,
       ego,
       complaints,

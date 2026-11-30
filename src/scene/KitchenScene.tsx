@@ -772,7 +772,15 @@ export default function KitchenScene() {
     return (index: number) => fns[index];
   }, []);
   useFrame((_, dt) => {
-    tick(Math.min(dt, 0.1));
+    // fixed sub-steps: one clamped call per frame turns a 30fps machine into a
+    // slower game (a 0.1s cap at 10fps stretches a 150s service to 250s), so
+    // advance the real elapsed time in the simulation's own step size
+    let remaining = Math.min(dt, 0.4);
+    while (remaining > 0) {
+      const step = Math.min(0.1, remaining);
+      tick(step);
+      remaining -= step;
+    }
   });
   return (
     <>
@@ -786,12 +794,12 @@ export default function KitchenScene() {
         color={LOOK.key}
         castShadow
         shadow-mapSize={[LOOK.shadowSize, LOOK.shadowSize]}
-        shadow-camera-left={-12}
-        shadow-camera-right={12}
-        shadow-camera-top={10}
-        shadow-camera-bottom={-10}
+        shadow-camera-left={-LOOK.shadowExtent}
+        shadow-camera-right={LOOK.shadowExtent}
+        shadow-camera-top={LOOK.shadowExtent * 0.85}
+        shadow-camera-bottom={-LOOK.shadowExtent * 0.85}
         shadow-camera-near={0.1}
-        shadow-camera-far={30}
+        shadow-camera-far={24}
         shadow-normalBias={0.025}
       />
       {/* cool fill so shaded sides stay petrol, not black */}

@@ -538,6 +538,15 @@ export default function Telemetry() {
     const contextLost = () => finish("context-lost");
     gl.render = measuredRender;
     window.__miseReadOnly = api;
+    // reproducible runs: `?bench=1` runs the windows itself and prints the
+    // verdict to the console, so a benchmark never depends on someone being
+    // able to open a devtools REPL
+    if (import.meta.env.DEV && new URLSearchParams(location.search).get("bench")) {
+      const delay = Number(new URLSearchParams(location.search).get("bench")) || 3;
+      const t = setTimeout(() => {
+        api.bench?.(3, 120).then((r) => console.log("[bench]", JSON.stringify(r)));
+      }, delay * 1000);
+    }
     document.addEventListener("visibilitychange", visibility);
     gl.domElement.addEventListener("webglcontextlost", contextLost);
     return () => {
