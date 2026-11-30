@@ -25,6 +25,8 @@ export interface Shot {
   /** world-space look target */
   look: [number, number, number];
   fov: number;
+  /** damping rate: fast cuts for fire, slow glides for story */
+  tween: number;
 }
 
 export interface DirectorSnapshot {
@@ -52,6 +54,7 @@ const PASS: Shot = {
   pos: [0, 3.6, 7.3],
   look: [0, 1.35, -1.4],
   fov: 40,
+  tween: 2.2,
 };
 
 const OPENING: Shot = {
@@ -60,6 +63,7 @@ const OPENING: Shot = {
   pos: [-3.15, 2.1, -1.8],
   look: [-3.42, 1.5, -3.64],
   fov: 50,
+  tween: 2.0,
 };
 
 const INSPECT: Shot = {
@@ -68,6 +72,7 @@ const INSPECT: Shot = {
   pos: [0.55, 2.05, 4.55],
   look: [0, 1.28, 2.2],
   fov: 40,
+  tween: 5.0,
 };
 
 const STATION_X = [-3.6, 0, 3.6];
@@ -81,6 +86,7 @@ function brigadeShot(edgeStations?: number[]): Shot {
       pos: [0, 2.4, 2.8],
       look: [-1.5, 1.2, -3.0],
       fov: 45,
+      tween: 4.5,
     };
   const xs = edgeStations.map((s) => STATION_X[s] ?? 0);
   const avg = xs.reduce((a, b) => a + b, 0) / xs.length;
@@ -93,6 +99,7 @@ function brigadeShot(edgeStations?: number[]): Shot {
     pos: [avg * 0.5, 2.4, back],
     look: [avg, 1.2, -3.0],
     fov: span > 4 ? 50 : 45,
+    tween: 4.5,
   };
 }
 
@@ -106,6 +113,7 @@ function criticShot(table: number | null): Shot {
     pos: [x * 0.4, 2.6, 4.5],
     look: [x, 1.2, -6.5],
     fov: 38,
+    tween: 1.6,
   };
 }
 
@@ -117,6 +125,7 @@ const STANCE_POS: Record<DirectorSnapshot["stance"], Shot> = {
     pos: [-2.4, 2.2, 2.6],
     look: [-3.6, 1.1, 0.1],
     fov: 42,
+    tween: 3.2,
   },
   sinks: {
     name: "stance",
@@ -124,6 +133,7 @@ const STANCE_POS: Record<DirectorSnapshot["stance"], Shot> = {
     pos: [-3.6, 2.2, -0.6],
     look: [-6.0, 1.0, -4.0],
     fov: 42,
+    tween: 3.2,
   },
   room: {
     name: "stance",
@@ -131,6 +141,7 @@ const STANCE_POS: Record<DirectorSnapshot["stance"], Shot> = {
     pos: [1.2, 1.9, -3.2],
     look: [0.6, 1.2, -6.8],
     fov: 42,
+    tween: 3.2,
   },
 };
 

@@ -60,6 +60,15 @@ describe("cameraDirector priority stack", () => {
     ).toBe("brigade");
   });
 
+  it("tween split: fire cuts fast, critic glides slow", () => {
+    const brigade = selectShot({ ...base, brigadeEdge: true });
+    const critic = selectShot({ ...base, criticTell: true });
+    const inspect = selectShot({ ...base, inspecting: true });
+    expect(brigade.tween).toBeGreaterThan(critic.tween);
+    expect(inspect.tween).toBeGreaterThan(critic.tween);
+    expect(critic.tween).toBeCloseTo(1.6);
+  });
+
   it("holds small steps to stop flicker, but big beats cut", () => {
     const pass = selectShot(base);
     const brigade = selectShot({ ...base, brigadeEdge: true });

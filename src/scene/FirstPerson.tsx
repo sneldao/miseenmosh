@@ -427,8 +427,9 @@ export default function FirstPerson() {
         active && (active.name === "critic" || active.name === "brigade")
           ? 1
           : 0;
+      const dk = active?.tween ?? 2.2;
       directorW.current +=
-        (wWant - directorW.current) * (1 - Math.exp(-d * 2.2));
+        (wWant - directorW.current) * (1 - Math.exp(-d * dk));
       if (Math.abs(directorW.current) < 0.002)
         directorW.current = wWant === 1 ? directorW.current : 0;
       if (directorW.current > 0.001 && active) {
@@ -436,14 +437,9 @@ export default function FirstPerson() {
         sc.dummy.lookAt(active.look[0], active.look[1], active.look[2]);
         // dead zone: the frame breathes — no micro-drift inside 35cm
         if (sc.menuPos.distanceTo(sc.dummy.position) > DEAD_ZONE) {
-          sc.menuPos.lerp(
-            sc.dummy.position,
-            directorW.current * (1 - Math.exp(-d * 3)),
-          );
-          sc.qMenu.slerp(
-            sc.dummy.quaternion,
-            directorW.current * (1 - Math.exp(-d * 3)),
-          );
+          const dblend = directorW.current * (1 - Math.exp(-d * dk));
+          sc.menuPos.lerp(sc.dummy.position, dblend);
+          sc.qMenu.slerp(sc.dummy.quaternion, dblend);
         }
       }
     } else {
