@@ -32,6 +32,7 @@ import KitchenEquipment from "./equipment/KitchenEquipment";
 import StaticMerge from "./StaticMerge";
 import { COPPER, INK, LINE_SHIFT, LOOK, MUSTARD, PASS_Z, PETROL, STATION_X, VERMILION, signTexture, useReducedMotion } from "./artDirection";
 import { type DishCondition, correctionNeeded, dishProfile } from "../game/culinary";
+import { advanceSimulation } from "../game/timing";
 
 const STEEL_DARK = "#4a4d52";
 const IVORY = "#f2ead6";
@@ -771,16 +772,9 @@ export default function KitchenScene() {
     );
     return (index: number) => fns[index];
   }, []);
+  const simAccum = useRef(0);
   useFrame((_, dt) => {
-    // fixed sub-steps: one clamped call per frame turns a 30fps machine into a
-    // slower game (a 0.1s cap at 10fps stretches a 150s service to 250s), so
-    // advance the real elapsed time in the simulation's own step size
-    let remaining = Math.min(dt, 0.4);
-    while (remaining > 0) {
-      const step = Math.min(0.1, remaining);
-      tick(step);
-      remaining -= step;
-    }
+    simAccum.current = advanceSimulation(simAccum.current, dt, tick);
   });
   return (
     <>

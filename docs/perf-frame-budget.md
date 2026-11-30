@@ -6,7 +6,7 @@ GPU or submission pass lands a shade over 16.7 ms, so every other frame waits.
 
 ## What was counted, not guessed
 
-`?stats=1` in a dev build prints the live scene graph. First reading, on the
+`?stats=1` in a diagnostics build prints the live scene graph. First reading, on the
 service scene at the title/early-service camera:
 
 ```
@@ -35,10 +35,10 @@ Three suspects this ruled out:
 
 | change | what it buys |
 | --- | --- |
-| shadow map 2048 → 1024, camera fitted to the room (24×20 m → 17×14.5 m) | 4× less shadow fill, fewer casters inside the frustum, slightly sharper shadow at the tighter extent |
-| fixed 0.1 s tick sub-steps instead of one clamped rAF delta | correctness first: a 10 fps machine no longer stretches a 150 s service to 250 s |
-| `PerformanceMonitor` + `AdaptiveDpr`, DPR floor 0.85 | fill is the wall, not draw calls: 4.4 M pixels at DPR 1.5 under six lights. Trading softness for a frame is the right trade on a weak GPU |
-| identity-preserving tick commits, clocks pre-quantised to 0.1 s | a quiet frame no longer re-renders the rails, brigade and ticker 60× a second to draw the same pixels |
+| shadow map 2048 → 1024, camera fitted to the room (24×20 m → 17×14.5 m) | 4× less shadow fill and fewer casters inside the frustum; texel density drops from about 85 px/m to 60 px/m, so this is a visible quality tradeoff to inspect, not a free win |
+| fixed 0.1 s simulation steps driven by an accumulator | correctness first: 30Hz and 60Hz machines advance the same service time; long frames are capped rather than spiralling |
+| `PerformanceMonitor` wired directly to `setDpr`, DPR floor 0.85 | fill is the wall, not draw calls: 4.4 M pixels at DPR 1.5 under six lights. `AdaptiveDpr` alone does not read the monitor in this drei version, so the adaptation is explicit rather than decorative |
+| identity-preserving tick commits, with authoritative values left continuous | the simulation commits at 10Hz instead of every display frame, without rounding morale, overload, ticket age or the service clock back into itself |
 | gaze quaternions hoisted to module scratch | 6 fewer allocations per cook per frame |
 
 ## What was NOT reproducible here
@@ -50,17 +50,28 @@ the shape of the problem: submission CPU median 5 ms with **p95 13.5 ms**, a
 p95 that crosses the 16.7 ms budget exactly as the reported 16.7/33.4 ms
 alternation implies.
 
-To confirm on hardware that renders honestly:
+To confirm on hardware that renders honestly, measure the production artifact,
+not only dev mode:
 
 ```
-npm run dev
-# then open http://localhost:5173/?bench=1     (3 windows × 120 frames)
-# or http://localhost:5173/?stats=1            (scene graph counts)
+VITE_DIAGNOSTICS=1 npm run build
+npm run preview
+# then open http://localhost:4173/?bench=1     (3 windows × 120 frames)
+# or http://localhost:4173/?stats=1            (scene graph counts)
 ```
 
-`bench` prints one `[bench]` line with per-window intervals, submission CPU,
-draw calls and an `unstable` flag. Treat any run where `unstable: true` as a
-rumour.
+For capture validation, pin resolution instead of letting adaptation resize the
+canvas mid-shot:
+
+```
+http://localhost:4173/?capture=1&bench=1
+```
+
+`capture` accepts an optional DPR value (`?capture=1.25`); bare `capture` means
+1.0, clamped between 0.85 and the art-direction maximum. Ordinary gameplay
+omits `capture` and uses the adaptive resolution path. `bench` prints one
+`[bench]` line with per-window intervals, submission CPU, draw calls and an
+`unstable` flag. Treat any run where `unstable: true` as a rumour.
 
 ## The next real win, if the budget is still tight
 

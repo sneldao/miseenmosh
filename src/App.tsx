@@ -2,12 +2,16 @@ import {
   Component,
   Suspense,
   lazy,
+  useCallback,
   useEffect,
   useState,
   type ReactNode,
 } from "react";
-import { Canvas } from "@react-three/fiber";
-import { AdaptiveDpr, PerformanceMonitor } from "@react-three/drei";
+import { Canvas, useThree } from "@react-three/fiber";
+import {
+  PerformanceMonitor,
+  type PerformanceMonitorApi,
+} from "@react-three/drei";
 import KitchenScene from "./scene/KitchenScene";
 import { LOOK } from "./scene/artDirection";
 import HUD from "./hud/HUD";
@@ -76,6 +80,42 @@ class FrameBoundary extends Component<
   }
 }
 
+
+const ADAPTIVE_DPR_FLOOR = 0.85;
+const adaptiveBounds = (): [number, number] => [50, 57];
+
+function AdaptiveResolution() {
+  const setDpr = useThree((state) => state.setDpr);
+  const initialDpr = useThree((state) => state.viewport.initialDpr);
+  const onChange = useCallback(
+    (api: PerformanceMonitorApi) => {
+      const minFactor = Math.min(1, ADAPTIVE_DPR_FLOOR / initialDpr);
+      api.factor = Math.max(minFactor, Math.min(1, api.factor));
+      setDpr(initialDpr * api.factor);
+    },
+    [initialDpr, setDpr],
+  );
+  return (
+    <PerformanceMonitor
+      factor={1}
+      bounds={adaptiveBounds}
+      onChange={onChange}
+    />
+  );
+}
+
+function captureDpr(): number | null {
+  try {
+    const q = new URLSearchParams(location.search);
+    if (!q.has("capture")) return null;
+    const requested = Number(q.get("capture"));
+    const dpr = requested > 0 ? requested : 1;
+    return Math.min(LOOK.maxDpr, Math.max(ADAPTIVE_DPR_FLOOR, dpr));
+  } catch {
+    return null;
+  }
+}
+
 function DebugProps() {
   const [errors, setErrors] = useState<string[] | null>(null);
   useEffect(() => {
@@ -101,6 +141,7 @@ function DebugProps() {
 
 export default function App() {
   const [gl] = useState(webglAvailable);
+  const [fixedCaptureDpr] = useState(captureDpr);
   useEffect(() => {
     dismissBootShell();
   }, []);
@@ -125,20 +166,13 @@ export default function App() {
 
   return (
     <FrameBoundary>
-      {/* the DPR floor goes below 1 on purpose: on a weak GPU a soft 0.85
-          beats a stutter, and AdaptiveDpr climbs back when it can */}
       <Canvas
         shadows
-        dpr={[0.85, LOOK.maxDpr]}
+        dpr={fixedCaptureDpr ?? ([ADAPTIVE_DPR_FLOOR, LOOK.maxDpr] as [number, number])}
         camera={{ position: [0, 3.6, 7.3], fov: 40, near: 0.1, far: 60 }}
         gl={{ antialias: true, powerPreference: "high-performance" }}
       >
-        {/* a machine that cannot hold 60 drops resolution instead of slowing
-            the service clock: the night is 150 seconds on every machine.
-            The canvas is 4.4M pixels at DPR 1.5 under six lights, so fill is
-            where the frame budget actually goes. */}
-        <PerformanceMonitor />
-        <AdaptiveDpr pixelated={false} />
+        {!fixedCaptureDpr && <AdaptiveResolution />}
         <Suspense fallback={null}>
           <KitchenScene />
         </Suspense>

@@ -106,10 +106,23 @@ describe("tick commit identity", () => {
     expect(after.find((t: Ticket) => t.id === 1)?.state).toBe("ready");
   });
 
-  it("quantised writes keep clocks on a tenth-second grid", () => {
+  it("small frame deltas accumulate instead of rounding back to zero", () => {
     toService({ tickets: [platingTicket({ plateAt: 45 })] });
-    useGame.getState().tick(0.016);
-    const t = useGame.getState().serviceTime;
-    expect(Math.round(t * 10) / 10).toBe(t);
+    const before = useGame.getState().serviceTime;
+    for (let i = 0; i < 60; i++) useGame.getState().tick(1 / 60);
+    const after = useGame.getState().serviceTime;
+    expect(after - before).toBeCloseTo(1, 5);
+  });
+
+  it("overload integrates small per-step time instead of snapping to zero", () => {
+    toService({
+      nextTicketIn: 999,
+      tickets: [1, 2, 3].map((id) =>
+        platingTicket({ id, table: 10 + id, plateAt: 45, age: 0 }),
+      ),
+    });
+    useGame.getState().tick(0.1);
+    const cook = useGame.getState().cooks.find((c) => c.station === 0)!;
+    expect(cook.overloadT).toBeCloseTo(0.1, 5);
   });
 });
