@@ -541,6 +541,14 @@ export default function Telemetry() {
     // reproducible runs: `?bench=1` runs the windows itself and prints the
     // verdict to the console, so a benchmark never depends on someone being
     // able to open a devtools REPL
+    // `?stats=1` prints the live scene graph so draw-call work starts from a
+    // count rather than a guess
+    if (import.meta.env.DEV && new URLSearchParams(location.search).get("stats")) {
+      const delay = Number(new URLSearchParams(location.search).get("stats")) || 6;
+      const t = setTimeout(() => {
+        console.log("[sceneStats]", JSON.stringify(api.sceneStats?.() ?? null));
+      }, delay * 1000);
+    }
     if (import.meta.env.DEV && new URLSearchParams(location.search).get("bench")) {
       const delay = Number(new URLSearchParams(location.search).get("bench")) || 3;
       const t = setTimeout(() => {
