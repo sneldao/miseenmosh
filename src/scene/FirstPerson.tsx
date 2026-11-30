@@ -11,6 +11,7 @@ import {
   Vector3,
 } from "three";
 import { useGame, type Ticket } from "../game/state";
+import { selectShot, shouldCut, type Shot } from "../game/cameraDirector";
 import FoodModel from "./FoodModel";
 import PlateCorrection from "./PlateCorrection";
 import { INK, LINE_SHIFT, PASS_Z, useReducedMotion } from "./artDirection";
@@ -51,8 +52,10 @@ type Interact =
 
 /** A docket can only be started when its own station slot is free —
  *  a held pass plate doesn't block a fresh call. */
-const canPullTicket = (g: { tickets: Pick<Ticket, "id" | "station" | "state">[] }, id: number) =>
-  canStartOrder(g.tickets, id);
+const canPullTicket = (
+  g: { tickets: Pick<Ticket, "id" | "station" | "state">[] },
+  id: number,
+) => canStartOrder(g.tickets, id);
 
 const SKIN = "#c99772";
 const SLEEVE = "#2a2320";
@@ -75,6 +78,9 @@ export default function FirstPerson() {
   // turns its attention where the player's is
   const inspectFocus = useRef(0);
   const lift = useRef(0);
+  const directorShot = useRef<Shot | null>(null);
+  const directorHeldFor = useRef(0);
+  const directorW = useRef(0);
   const locked = useRef(false);
   const aimTick = useRef(0);
   const keys = useRef({ left: false, right: false, fwd: false, back: false });
@@ -122,7 +128,11 @@ export default function FirstPerson() {
       // in the room the head turns all the way — check on the pass you left
       const yawMax = g.stance === "room" ? ROOM_YAW_MAX : YAW_MAX;
       yaw.current = clamp(yaw.current - e.movementX * 0.0022, -yawMax, yawMax);
-      pitch.current = clamp(pitch.current - e.movementY * 0.002, PITCH_MIN, PITCH_MAX);
+      pitch.current = clamp(
+        pitch.current - e.movementY * 0.002,
+        PITCH_MIN,
+        PITCH_MAX,
+      );
     };
 
     const fireAtCentre = () => {
@@ -139,10 +149,14 @@ export default function FirstPerson() {
               // ready plate, else aim and fire whatever it's cooking
               if (g.cooks[it.index]?.burning) g.smotherFire(it.index);
               else {
-                const ready = g.tickets.find((t) => t.station === it.index && t.state === "ready");
+                const ready = g.tickets.find(
+                  (t) => t.station === it.index && t.state === "ready",
+                );
                 if (ready) g.collectPlate(ready.id);
                 else {
-                  const cooking = g.tickets.find((t) => t.station === it.index && t.state === "plating");
+                  const cooking = g.tickets.find(
+                    (t) => t.station === it.index && t.state === "plating",
+                  );
                   if (cooking) {
                     g.selectTicket(cooking.id);
                     g.firePlate(cooking.id);
@@ -173,7 +187,8 @@ export default function FirstPerson() {
       if (g.phase !== "service" || g.paused || !g.firstPerson) return;
       if (document.pointerLockElement !== canvas) {
         try {
-          const lock = canvas.requestPointerLock?.() as unknown as Promise<void> | undefined;
+          const lock = canvas.requestPointerLock?.() as unknown as
+            Promise<void> | undefined;
           lock?.catch?.(() => {
             const g = useGame.getState();
             if (g.firstPerson) g.toggleFirstPerson();
@@ -222,7 +237,7 @@ export default function FirstPerson() {
       canvas.removeEventListener("contextmenu", onContext);
       window.removeEventListener("keydown", kd);
       window.removeEventListener("keyup", ku);
-    window.removeEventListener("blur", onBlur);
+      window.removeEventListener("blur", onBlur);
       document.body.classList.remove("pointer-locked");
     };
   }, [camera, gl, scene]);
@@ -238,12 +253,12 @@ export default function FirstPerson() {
     strafe.current = clamp(
       strafe.current + ((k.right ? 1 : 0) - (k.left ? 1 : 0)) * d * 1.25,
       -1.5,
-      1.5
+      1.5,
     );
     lean.current = clamp(
       lean.current + ((k.back ? 1 : 0) - (k.fwd ? 1 : 0)) * d * 0.6,
       -0.35,
-      0.55
+      0.55,
     );
 
     // --- blend: dolly in on service, back out on the review card
@@ -275,12 +290,19 @@ export default function FirstPerson() {
       s.phase === "service" &&
       !s.firstPerson &&
       s.openingStep === "judge" &&
-      s.tickets.some((t) => t.station === 0 && (t.state === "plating" || t.state === "ready")) &&
+      s.tickets.some(
+        (t) =>
+          t.station === 0 && (t.state === "plating" || t.state === "ready"),
+      ) &&
       !!scene.getObjectByName("PetraWorkspace");
     if (!s.paused)
       introFocus.current = reduced
-        ? focusWanted ? 1 : 0
-        : introFocus.current + ((focusWanted ? 1 : 0) - introFocus.current) * (1 - Math.exp(-d * 3.5));
+        ? focusWanted
+          ? 1
+          : 0
+        : introFocus.current +
+          ((focusWanted ? 1 : 0) - introFocus.current) *
+            (1 - Math.exp(-d * 3.5));
     sc.dummy.position.copy(sc.focusPos);
     // ...and it has to aim at where she stands now, not where she was built
     sc.dummy.lookAt(-3.42, 1.5, -3.64 + LINE_SHIFT);
@@ -289,10 +311,15 @@ export default function FirstPerson() {
     sc.qMenu.slerp(sc.qFocus, introFocus.current);
 
     // --- inspect lean: eyes on the held plate — a quiet push, not a cut
-    const inspectWanted = s.phase === "service" && !s.firstPerson && s.inspecting && !s.paused;
+    const inspectWanted =
+      s.phase === "service" && !s.firstPerson && s.inspecting && !s.paused;
     inspectFocus.current = reduced
-      ? inspectWanted ? 1 : 0
-      : inspectFocus.current + ((inspectWanted ? 1 : 0) - inspectFocus.current) * (1 - Math.exp(-d * 4));
+      ? inspectWanted
+        ? 1
+        : 0
+      : inspectFocus.current +
+        ((inspectWanted ? 1 : 0) - inspectFocus.current) *
+          (1 - Math.exp(-d * 4));
     if (inspectFocus.current > 0.001) {
       sc.dummy.position.copy(sc.inspectPos);
       sc.dummy.lookAt(0, 1.28, PASS_Z);
@@ -308,11 +335,12 @@ export default function FirstPerson() {
     const bobAmt = 0.006 + Math.min(0.012, live * 0.0014);
     const bob = reduced
       ? 0
-      : Math.sin(t * bobSpeed) * bobAmt + Math.sin(t * bobSpeed * 2.13) * bobAmt * 0.4;
+      : Math.sin(t * bobSpeed) * bobAmt +
+        Math.sin(t * bobSpeed * 2.13) * bobAmt * 0.4;
     sc.fpPos.set(
       strafe.current + Math.sin(t * 55) * shake * 0.5,
       EYE + bob + Math.cos(t * 47) * shake * 0.35,
-      STAND_Z + lean.current + shake * 0.2
+      STAND_Z + lean.current + shake * 0.2,
     );
     const roll = Math.sin(t * 61) * shake * 0.5;
     sc.euler.set(pitch.current, yaw.current, roll);
@@ -322,15 +350,32 @@ export default function FirstPerson() {
     // measured against the built geometry: station 0 at x -3.6, the pot-wash
     // bay at (-6.0, -4.3), the guests at z -6..-8 past the line.
     const STANCE_VIEW = {
-      sauce: { p: [-2.4, 2.2, 2.6] as const, l: [-3.6, 1.1, 0.1] as const, s: [-3.0, -1.5] as const },
-      sinks: { p: [-3.6, 2.2, -0.6] as const, l: [-6.0, 1.0, -4.0] as const, s: [-4.6, -4.4] as const },
-      room: { p: [1.2, 1.9, -3.2] as const, l: [0.6, 1.2, -6.8] as const, s: [1.6, -5.6] as const },
-      pass: { p: [0, MENU_Y, MENU_Z] as const, l: [0, 1.35, -1.4] as const, s: [0, 0] as const },
+      sauce: {
+        p: [-2.4, 2.2, 2.6] as const,
+        l: [-3.6, 1.1, 0.1] as const,
+        s: [-3.0, -1.5] as const,
+      },
+      sinks: {
+        p: [-3.6, 2.2, -0.6] as const,
+        l: [-6.0, 1.0, -4.0] as const,
+        s: [-4.6, -4.4] as const,
+      },
+      room: {
+        p: [1.2, 1.9, -3.2] as const,
+        l: [0.6, 1.2, -6.8] as const,
+        s: [1.6, -5.6] as const,
+      },
+      pass: {
+        p: [0, MENU_Y, MENU_Z] as const,
+        l: [0, 1.35, -1.4] as const,
+        s: [0, 0] as const,
+      },
     };
     const stanceOn = s.phase === "service" && s.stance !== "pass" ? 1 : 0;
     stanceW.current = reduced
       ? stanceOn
-      : stanceW.current + (stanceOn - stanceW.current) * (1 - Math.exp(-d * 3.2));
+      : stanceW.current +
+        (stanceOn - stanceW.current) * (1 - Math.exp(-d * 3.2));
     if (Math.abs(stanceW.current) < 0.002) stanceW.current = 0;
     const sw = stanceW.current;
     const sv = STANCE_VIEW[s.stance];
@@ -344,20 +389,85 @@ export default function FirstPerson() {
     sc.menuPos.lerp(sc.stancePos, sw);
     sc.qMenu.slerp(sc.qStance, sw);
 
+    // --- director: priority-stack narrator for the cinematic camera.
+    // Only owns the diorama (!firstPerson). FP keeps the eye; stance,
+    // opening and inspect keep their measured framing — the director only
+    // cuts to the critic tell and the burning/EDGE line, with a hold so
+    // tells don't flicker the frame.
+    if (s.phase === "service" && !s.firstPerson && !s.paused) {
+      const critic = s.guests.find((g) => g.isCritic);
+      const snap = {
+        phase: s.phase,
+        firstPerson: s.firstPerson,
+        paused: s.paused,
+        openingStep: s.openingStep,
+        inspecting: s.inspecting,
+        stance: s.stance,
+        criticTell: !!critic?.tellKind,
+        criticTable: critic?.table ?? null,
+        brigadeEdge: s.cooks.some(
+          (c) =>
+            !c.walkedOut && (c.burning || c.morale < 25 || c.overloadT > 5),
+        ),
+      };
+      const want = selectShot(snap);
+      const cur = directorShot.current;
+      directorHeldFor.current += d;
+      if (!cur || shouldCut(cur, want, directorHeldFor.current)) {
+        directorShot.current = want;
+        directorHeldFor.current = 0;
+      }
+      const active = directorShot.current;
+      const wWant =
+        active && (active.name === "critic" || active.name === "brigade")
+          ? 1
+          : 0;
+      directorW.current +=
+        (wWant - directorW.current) * (1 - Math.exp(-d * 2.2));
+      if (Math.abs(directorW.current) < 0.002)
+        directorW.current = wWant === 1 ? directorW.current : 0;
+      if (directorW.current > 0.001 && active) {
+        sc.dummy.position.set(active.pos[0], active.pos[1], active.pos[2]);
+        sc.dummy.lookAt(active.look[0], active.look[1], active.look[2]);
+        sc.menuPos.lerp(
+          sc.dummy.position,
+          directorW.current * (1 - Math.exp(-d * 3)),
+        );
+        sc.qMenu.slerp(
+          sc.dummy.quaternion,
+          directorW.current * (1 - Math.exp(-d * 3)),
+        );
+      }
+    } else {
+      directorShot.current = null;
+      directorW.current = 0;
+      directorHeldFor.current = 0;
+    }
+
     // --- inspection framing: over the shoulder, down at the held plate
-    inspBlend.current += ((s.inspecting ? 1 : 0) - inspBlend.current) * (1 - Math.exp(-d * 6));
+    inspBlend.current +=
+      ((s.inspecting ? 1 : 0) - inspBlend.current) * (1 - Math.exp(-d * 6));
     const ib = inspBlend.current;
     sc.dummy.position.copy(sc.inspPos);
     sc.dummy.lookAt(0, 1.25, 2.2);
     sc.qInsp.copy(sc.dummy.quaternion);
 
     // --- commit
-    sc.camPos.copy(sc.menuPos).lerp(sc.fpPos, blend.current).lerp(sc.inspPos, ib);
+    sc.camPos
+      .copy(sc.menuPos)
+      .lerp(sc.fpPos, blend.current)
+      .lerp(sc.inspPos, ib);
     camera.position.copy(sc.camPos);
-    camera.quaternion.copy(sc.qMenu).slerp(sc.qFp, blend.current).slerp(sc.qInsp, ib);
+    camera.quaternion
+      .copy(sc.qMenu)
+      .slerp(sc.qFp, blend.current)
+      .slerp(sc.qInsp, ib);
 
     const pc = camera as PerspectiveCamera;
-    const fovMenu = FOV_MENU + (50 - FOV_MENU) * introFocus.current - 9 * inspectFocus.current;
+    const fovMenu =
+      FOV_MENU +
+      (50 - FOV_MENU) * introFocus.current -
+      9 * inspectFocus.current;
     const fov =
       (fovMenu + (FOV_FP - fovMenu) * blend.current) * (1 - ib) + 40 * ib;
     if (Math.abs(pc.fov - fov) > 0.01) {
@@ -366,7 +476,8 @@ export default function FirstPerson() {
     }
 
     // --- hands ride the camera, always slightly below the eyeline
-    lift.current += ((s.inspecting ? 1 : 0) - lift.current) * (1 - Math.exp(-d * 9));
+    lift.current +=
+      ((s.inspecting ? 1 : 0) - lift.current) * (1 - Math.exp(-d * 9));
     const lv = lift.current;
     const h = hands.current;
     if (h) {
@@ -382,7 +493,8 @@ export default function FirstPerson() {
     // --- the plate in hand: hold RMB to raise it and turn it to your eye
     const pg = plate.current;
     if (pg) {
-      const has = s.phase === "service" && s.tickets.some((x) => x.state === "pass");
+      const has =
+        s.phase === "service" && s.tickets.some((x) => x.state === "pass");
       pg.visible = has;
       // frame-time ease: the lift moves at the same speed at any fps, and a
       // paused frame (d=0) stops the plate dead instead of creeping
@@ -392,7 +504,8 @@ export default function FirstPerson() {
       pg.position.y += (ty - pg.position.y) * poseEase;
       pg.position.z += (tz - pg.position.z) * poseEase;
       pg.rotation.x += (0.12 + lv * 0.72 - pg.rotation.x) * poseEase;
-      pg.rotation.y += ((s.inspecting ? s.inspectionTurn : 0) - pg.rotation.y) * poseEase;
+      pg.rotation.y +=
+        ((s.inspecting ? s.inspectionTurn : 0) - pg.rotation.y) * poseEase;
       const sc2 = pg.scale.x + (1 + lv * 0.18 - pg.scale.x) * poseEase;
       pg.scale.setScalar(sc2);
       // palms ride up with the rim as the plate lifts — a small fixed offset,
@@ -400,7 +513,7 @@ export default function FirstPerson() {
       supportHands.current?.position.set(
         0,
         Math.max(0, pg.position.y - 0.04) * (0.065 / 0.11),
-        Math.max(0, pg.position.z + 0.3) * 0.5
+        Math.max(0, pg.position.z + 0.3) * 0.5,
       );
     }
 
@@ -408,7 +521,15 @@ export default function FirstPerson() {
     aimTick.current += d;
     if (aimTick.current >= 0.08) {
       aimTick.current = 0;
-      let kind: "fire" | "guest" | "ticket" | "station" | "ready" | "held" | "cooking" | null = null;
+      let kind:
+        | "fire"
+        | "guest"
+        | "ticket"
+        | "station"
+        | "ready"
+        | "held"
+        | "cooking"
+        | null = null;
       if (s.phase === "service" && s.firstPerson && !s.paused) {
         camera.updateMatrixWorld();
         sc.ray.setFromCamera(sc.centre, camera);
@@ -422,16 +543,26 @@ export default function FirstPerson() {
               if (it.kind === "station") {
                 kind = s.cooks[it.index]?.burning
                   ? "fire"
-                  : s.tickets.some((x) => x.station === it.index && x.state === "ready")
+                  : s.tickets.some(
+                        (x) => x.station === it.index && x.state === "ready",
+                      )
                     ? "ready"
-                    : s.tickets.some((x) => x.station === it.index && x.state === "plating")
+                    : s.tickets.some(
+                          (x) =>
+                            x.station === it.index && x.state === "plating",
+                        )
                       ? "cooking"
                       : "station";
               } else if (it.kind === "guest") {
                 if (!s.criticFlagged) kind = "guest";
               } else if (it.kind === "plate") {
                 const pt = s.tickets.find((x) => x.id === it.id);
-                kind = pt?.state === "ready" ? "ready" : pt?.state === "pass" ? "held" : null;
+                kind =
+                  pt?.state === "ready"
+                    ? "ready"
+                    : pt?.state === "pass"
+                      ? "held"
+                      : null;
               } else if (it.kind === "ticket") {
                 // a docket is only actionable while its own station slot is free
                 kind = canPullTicket(s, it.id) ? "ticket" : "station";
@@ -460,7 +591,12 @@ export default function FirstPerson() {
       </group>
 
       {/* the pass plate, held level until you raise it */}
-      <group ref={plate} position={[0, 0.04, -0.3]} rotation={[0.12, 0, 0]} visible={false}>
+      <group
+        ref={plate}
+        position={[0, 0.04, -0.3]}
+        rotation={[0.12, 0, 0]}
+        visible={false}
+      >
         <mesh castShadow>
           <cylinderGeometry args={[0.148, 0.13, 0.016, 26]} />
           <meshStandardMaterial color="#f2ead6" roughness={0.5} />
@@ -483,8 +619,16 @@ export default function FirstPerson() {
               useGame.getState().setInspecting(!useGame.getState().inspecting);
             }}
           >
-            <FoodModel dish={pass.dish} quality={pass.quality} sauce={pass.sauce} condition={pass.condition} scale={0.27} />
-            {correcting && <PlateCorrection foodScale={0.27} toolScale={0.55} />}
+            <FoodModel
+              dish={pass.dish}
+              quality={pass.quality}
+              sauce={pass.sauce}
+              condition={pass.condition}
+              scale={0.27}
+            />
+            {correcting && (
+              <PlateCorrection foodScale={0.27} toolScale={0.55} />
+            )}
           </group>
         )}
       </group>
@@ -526,13 +670,21 @@ function Hand({ side }: { side: -1 | 1 }) {
           <meshStandardMaterial color={SKIN} roughness={0.8} />
         </mesh>
         {/* finger pad folded over the rim — one curved mass, no blocks */}
-        <mesh position={[side * -0.01, 0.008, -0.06]} rotation={[0.9, 0, 0]} scale={[1.05, 0.5, 0.9]}>
+        <mesh
+          position={[side * -0.01, 0.008, -0.06]}
+          rotation={[0.9, 0, 0]}
+          scale={[1.05, 0.5, 0.9]}
+        >
           <sphereGeometry args={[0.042, 10, 8]} />
           <meshStandardMaterial color={SKIN} roughness={0.8} />
         </mesh>
       </group>
       {/* separate thumb, wrapped */}
-      <mesh position={[side * -0.05, 0.125, -0.02]} rotation={[0.4, side * 0.5, side * 1.05]} scale={[1, 1, 1.15]}>
+      <mesh
+        position={[side * -0.05, 0.125, -0.02]}
+        rotation={[0.4, side * 0.5, side * 1.05]}
+        scale={[1, 1, 1.15]}
+      >
         <capsuleGeometry args={[0.016, 0.05, 4, 8]} />
         <meshStandardMaterial color={SKIN} roughness={0.8} />
       </mesh>

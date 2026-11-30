@@ -12,7 +12,8 @@ import {
   Stance,
   STANCE_ORDER,
 } from "../game/state";
-import { deriveMood } from "../game/mood";
+import { deriveMood, spikeStrengths } from "../game/mood";
+import { stageOfCook } from "../game/brigadeBT";
 import { morningCards } from "../game/beats";
 import {
   dishProfile,
@@ -69,6 +70,24 @@ const moodOf = (c: Cook) =>
   c.walkedOut
     ? "walked out"
     : (c.mood ?? deriveMood({ ...c, working: false })).toLowerCase();
+/** Inspectable-agent tooltip: names the BT stage + reason without changing the visible word. */
+const stageTip = (c: Cook) => {
+  try {
+    const r = stageOfCook({
+      morale: c.morale,
+      overloadT: c.overloadT,
+      grudge: c.grudge,
+      burning: c.burning,
+      trauma: c.trauma,
+      walkedOut: c.walkedOut,
+      working: false,
+      spikes: spikeStrengths(c.spikes, useGame.getState().serviceTime),
+    });
+    return `${r.stage} — ${r.reason}`;
+  } catch {
+    return moodOf(c);
+  }
+};
 
 /** A stat that earns its number: counts up once on mount, then holds.
  *  Reduced motion reads the number straight away. */
@@ -1071,7 +1090,9 @@ function NightOneBrief() {
               {CAST_INTRO[c.name] && (
                 <span className="intro">{CAST_INTRO[c.name]}</span>
               )}
-              <span className="mood">{moodOf(c)}</span>
+              <span className="mood" title={stageTip(c)}>
+                {moodOf(c)}
+              </span>
             </div>
           ))}
         </div>

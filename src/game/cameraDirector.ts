@@ -1,0 +1,136 @@
+/** Priority-stack camera narrator (phantom-camera pattern, R3F edition).
+ *
+ * Pure selector — no three.js, no React, fully testable. The thin R3F rig in
+ * `FirstPerson.tsx` damps toward the selected pose with frame-rate
+ * independent `1 - exp(-k*dt)` blending and holds a shot for a minimum time
+ * so tells don't flicker the frame.
+ *
+ * Priorities (higher wins):
+ *  0 default pass diorama
+ * 15 player stance (walks the line — never stolen, player-initiated)
+ * 20 opening focus (night-1 judge teaching beat)
+ * 25 inspection (held plate under judgment)
+ * 40 brigade edge (burning / EDGE morale — frame the line)
+ * 50 critic tell (notebook / inspect / phone — cut to the room)
+ */
+
+export type ShotName =
+  "pass" | "stance" | "opening" | "inspect" | "brigade" | "critic";
+
+export interface Shot {
+  name: ShotName;
+  priority: number;
+  /** world-space camera position */
+  pos: [number, number, number];
+  /** world-space look target */
+  look: [number, number, number];
+  fov: number;
+}
+
+export interface DirectorSnapshot {
+  phase: string;
+  firstPerson: boolean;
+  paused: boolean;
+  openingStep: string | null;
+  inspecting: boolean;
+  stance: "sinks" | "sauce" | "pass" | "room";
+  /** set when the inspector is actively giving a tell */
+  criticTell: boolean;
+  /** critic table 10..14 when known, for framing */
+  criticTable: number | null;
+  /** any cook burning / EDGE / about to walk */
+  brigadeEdge: boolean;
+}
+
+export const HOLD_SECONDS = 2.0;
+
+const PASS: Shot = {
+  name: "pass",
+  priority: 0,
+  pos: [0, 3.6, 7.3],
+  look: [0, 1.35, -1.4],
+  fov: 40,
+};
+
+const OPENING: Shot = {
+  name: "opening",
+  priority: 20,
+  pos: [-3.15, 2.1, -1.8],
+  look: [-3.42, 1.5, -3.64],
+  fov: 50,
+};
+
+const INSPECT: Shot = {
+  name: "inspect",
+  priority: 25,
+  pos: [0.55, 2.05, 4.55],
+  look: [0, 1.28, 2.2],
+  fov: 40,
+};
+
+const BRIGADE: Shot = {
+  name: "brigade",
+  priority: 40,
+  pos: [0, 2.4, 2.8],
+  look: [-1.5, 1.2, -3.0],
+  fov: 45,
+};
+
+function criticShot(table: number | null): Shot {
+  // tables 10–14 run left to right; mirror tablePan() in state.ts
+  const x =
+    table == null ? 0 : Math.max(-1, Math.min(1, ((table - 12) / 2) * 0.7)) * 4;
+  return {
+    name: "critic",
+    priority: 50,
+    pos: [x * 0.4, 2.6, 4.5],
+    look: [x, 1.2, -6.5],
+    fov: 38,
+  };
+}
+
+const STANCE_POS: Record<DirectorSnapshot["stance"], Shot> = {
+  pass: PASS,
+  sauce: {
+    name: "stance",
+    priority: 15,
+    pos: [-2.4, 2.2, 2.6],
+    look: [-3.6, 1.1, 0.1],
+    fov: 42,
+  },
+  sinks: {
+    name: "stance",
+    priority: 15,
+    pos: [-3.6, 2.2, -0.6],
+    look: [-6.0, 1.0, -4.0],
+    fov: 42,
+  },
+  room: {
+    name: "stance",
+    priority: 15,
+    pos: [1.2, 1.9, -3.2],
+    look: [0.6, 1.2, -6.8],
+    fov: 42,
+  },
+};
+
+/** Pure priority select — no hold, no damping. The rig adds both. */
+export function selectShot(snap: DirectorSnapshot): Shot {
+  if (snap.phase !== "service" || snap.paused || snap.firstPerson) return PASS;
+  // the director only owns the cinematic camera; FP keeps the eye
+  if (snap.criticTell) return criticShot(snap.criticTable);
+  if (snap.brigadeEdge) return BRIGADE;
+  if (snap.inspecting) return INSPECT;
+  if (snap.openingStep === "judge") return OPENING;
+  if (snap.stance !== "pass") return STANCE_POS[snap.stance];
+  return PASS;
+}
+
+/** Hold logic: keep the current shot for HOLD_SECONDS unless a shot
+ *  at least 20 priority higher arrives (critic always cuts). */
+export function shouldCut(current: Shot, next: Shot, heldFor: number): boolean {
+  if (next.name === current.name) return false;
+  if (next.priority >= current.priority + 20) return true;
+  if (heldFor < HOLD_SECONDS) return false;
+  return next.priority > current.priority || next.priority < current.priority;
+}
