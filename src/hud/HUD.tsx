@@ -47,6 +47,7 @@ import castCommis from "../../assets/recraft/cast-gilliam/commis-512.webp";
 import marketSign from "../../assets/recraft/paper-cookery/market-sign-512.webp";
 import { CRITIC_CARDS } from "../game/criticCards";
 import { CRITICS } from "../game/critics";
+import receiptPaper from "../../assets/fal/artifacts/receipt-slice.webp";
 
 const CAST_IMG: Record<string, string> = {
   PETRA: castPetra,
@@ -750,7 +751,7 @@ function ReviewCard() {
   };
   return (
     <div className="review-wrap">
-      <div className="review service-review">
+      <div className="review service-review receipt">
         <div className="rhead">
           {arcade
             ? `ARCADE SLICE — ${VENUES[career.venue].name}`
@@ -760,22 +761,40 @@ function ReviewCard() {
           {"★".repeat(review.stars)}
           <span className="dim">{"☆".repeat(5 - review.stars)}</span>
         </div>
-        <div className="score-breakdown">
-          <span>
-            FOOD {Math.round(review.avgQuality)} · {review.foodStars}/3
-          </span>
-          <span>
-            SERVICE {Math.round(review.avgHospitality)} ·{" "}
-            {review.hospitalityStars}/1
-          </span>
-          <span>BRIGADE {review.brigadeStars}/1</span>
-          {review.penalties > 0 && <span>LOSSES −{review.penalties}</span>}
-        </div>
-        <div className="score-math">
-          {review.foodStars} + {review.hospitalityStars} + {review.brigadeStars}
-          {review.penalties > 0 ? ` − ${review.penalties}` : ""} ={" "}
-          {review.stars} ★
-        </div>
+        {(() => {
+          // till-roll lines: label, dotted leader, number — the same shape a
+          // receipt uses, so the arithmetic reads as arithmetic
+          const lines: [string, string][] = [
+            ["FOOD", `${Math.round(review.avgQuality)} · ${review.foodStars}/3`],
+            [
+              "SERVICE",
+              `${Math.round(review.avgHospitality)} · ${review.hospitalityStars}/1`,
+            ],
+            ["BRIGADE", `${review.brigadeStars}/1`],
+          ];
+          if (review.penalties > 0) lines.push(["LOSSES", `−${review.penalties}`]);
+          return (
+            <div className="score-lines">
+              {lines.map(([k, v]) => (
+                <div className="rline" key={k}>
+                  <span>{k}</span>
+                  <span className="leader" />
+                  <span>{v}</span>
+                </div>
+              ))}
+              <div className="rline total">
+                <span>STARS</span>
+                <span className="leader" />
+                <span>
+                  {review.foodStars}+{review.hospitalityStars}+
+                  {review.brigadeStars}
+                  {review.penalties > 0 ? `−${review.penalties}` : ""} ={" "}
+                  {review.stars} ★
+                </span>
+              </div>
+            </div>
+          );
+        })()}
         {(() => {
           const nm = nearMissLine(
             {

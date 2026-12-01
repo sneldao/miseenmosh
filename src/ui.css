@@ -889,16 +889,60 @@ button.ticket {
   color: #5a3510;
   margin: 0.2rem 0 0.6rem;
 }
-/* the arithmetic behind the stars, spelled out: "2 + 0 + 0 − 2 = 0" is a
-   sentence a player can argue with; four axes and a total is not */
-.review .score-math {
-  text-align: center;
-  font-size: 0.7rem;
-  letter-spacing: 0.1em;
-  color: #6d4a24;
-  opacity: 0.9;
-  margin: -0.45rem 0 0.7rem;
-  font-variant-numeric: tabular-nums;
+/* ---- the receipt: the review as a physical till slip ----
+   The generated paper slice is the card's surface; everything on it stays
+   real text so COPY REVIEW keeps working. Ink on paper inverts the palette
+   the dark HUD uses — the review is the one quiet, printed moment. */
+.review.receipt {
+  background:
+    linear-gradient(rgba(36, 20, 8, 0.06), rgba(36, 20, 8, 0.02)),
+    url("../assets/fal/artifacts/receipt-slice.webp") center / 100% 100% no-repeat,
+    #f2e8d0;
+  font-family: "ticket", "Courier New", monospace;
+  transform: rotate(-0.6deg);
+  padding: 1.6rem 1.9rem 2.2rem;
+  max-width: 26rem;
+  letter-spacing: 0.02em;
+}
+.review.receipt .rhead {
+  font-size: 0.72rem;
+  letter-spacing: 0.22em;
+  border-bottom: 1px dashed rgba(36, 20, 8, 0.45);
+  padding-bottom: 0.55rem;
+  margin-bottom: 0.7rem;
+}
+.review.receipt .stars {
+  font-size: 1.5rem;
+  letter-spacing: 0.28em;
+  margin-bottom: 0.6rem;
+}
+.score-lines {
+  text-align: left;
+  margin: 0.2rem 0 0.9rem;
+  font-size: 0.78rem;
+}
+.rline {
+  display: flex;
+  align-items: baseline;
+  gap: 0.45rem;
+  line-height: 1.9;
+}
+.rline .leader {
+  flex: 1;
+  border-bottom: 2px dotted rgba(36, 20, 8, 0.38);
+  transform: translateY(-0.22em);
+  min-width: 1.2rem;
+}
+.rline.total {
+  border-top: 1px dashed rgba(36, 20, 8, 0.45);
+  margin-top: 0.3rem;
+  padding-top: 0.45rem;
+  font-weight: 700;
+  font-size: 0.86rem;
+}
+.rline.total .leader {
+  border-bottom-style: dashed;
+  border-bottom-width: 1px;
 }
 /* the inspector's face: the payoff for reading the tells all service. It
    earns a place on the card, not a line inside the details fold. */
@@ -951,19 +995,6 @@ button.ticket {
   line-height: 1.35;
   color: #6d4a24;
   font-style: italic;
-}
-.review .score-breakdown {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.35rem 0.8rem;
-  margin: 0.45rem 0 0.8rem;
-  font-size: 0.68rem;
-  letter-spacing: 0.06em;
-  color: #6d4a24;
-}
-.review .score-breakdown span {
-  white-space: nowrap;
 }
 /* the near-miss: "you were basically there", said where the next-night
    decision happens — the strongest restart trigger in the business */
