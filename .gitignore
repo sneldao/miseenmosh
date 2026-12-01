@@ -15,3 +15,8 @@ assets/rodin/
 .perch/
 assets/dishes/raw/
 .opengame/
+
+# fal bake sources: the webp derivatives are what ship, the PNGs are re-encode inputs
+assets/fal/artifacts/*.png
+
+assets/fal/artifacts/*-v2.png

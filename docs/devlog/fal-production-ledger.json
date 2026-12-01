@@ -1,39 +1,122 @@
 {
-  "scope": "fal production — dish reference images and 3D meshes",
-  "approval": "Owner approved fal cash work with pilot-first discipline (29 Nov), suggested cap $30.",
-  "providers": {
-    "fal": {
-      "account": "key in ~/.config/fal/key",
-      "cost_basis": "cash, metered per call"
-    }
+ "scope": "fal production \u2014 dish reference images and 3D meshes",
+ "approval": "Owner approved fal cash work with pilot-first discipline (29 Nov), suggested cap $30.",
+ "providers": {
+  "fal": {
+   "account": "key in ~/.config/fal/key",
+   "cost_basis": "cash, metered per call"
+  }
+ },
+ "spend_usd": 0.54,
+ "jobs": [
+  {
+   "id": "dish-wellington-refimage-01",
+   "provider": "fal",
+   "model": "fal-ai/nano-banana",
+   "prompt": "A single portion of beef wellington, golden-brown puff pastry wrapped around beef with a visible medium-rare pink centre at one cut face, isolated on a plain white background, studio product photography, soft even lighting, three-quarter view, no plate, no garnish, no sauce, no shadow underneath",
+   "status": "generated_requires_visual_review",
+   "output": "assets/dishes/wellington-ref.png",
+   "image_url": "https://v3b.fal.media/files/b/0ab45a4a/twv5AfLa7fE8ugj3eoZ93_izbqtfWv.png",
+   "bytes": 1049061,
+   "sha256": "86c7cc45749146abc36646c79fedc70f112e6b4393a19bcce78fe1e7d47dfd8e",
+   "est_cost_usd": 0.04,
+   "generated_at": "2026-11-29T01:59:24.296Z"
   },
-  "spend_usd": 0.34,
-  "jobs": [
-    {
-      "id": "dish-wellington-refimage-01",
-      "provider": "fal",
-      "model": "fal-ai/nano-banana",
-      "prompt": "A single portion of beef wellington, golden-brown puff pastry wrapped around beef with a visible medium-rare pink centre at one cut face, isolated on a plain white background, studio product photography, soft even lighting, three-quarter view, no plate, no garnish, no sauce, no shadow underneath",
-      "status": "generated_requires_visual_review",
-      "output": "assets/dishes/wellington-ref.png",
-      "image_url": "https://v3b.fal.media/files/b/0ab45a4a/twv5AfLa7fE8ugj3eoZ93_izbqtfWv.png",
-      "bytes": 1049061,
-      "sha256": "86c7cc45749146abc36646c79fedc70f112e6b4393a19bcce78fe1e7d47dfd8e",
-      "est_cost_usd": 0.04,
-      "generated_at": "2026-11-29T01:59:24.296Z"
-    },
-    {
-      "id": "dish-wellington-mesh-01",
-      "provider": "fal",
-      "model": "fal-ai/trellis-2",
-      "input_image": "https://v3b.fal.media/files/b/0ab45a4a/twv5AfLa7fE8ugj3eoZ93_izbqtfWv.png",
-      "status": "generated_requires_mesh_review",
-      "output": "assets/dishes/wellington.glb",
-      "bytes": 17402716,
-      "sha256": "eb3bf38b0c50859a6e008ac3447e63a6d104f3d396dbe9d5147cc42c0aaacd98",
-      "est_cost_usd": 0.3,
-      "response_keys": ["model_glb"],
-      "generated_at": "2026-11-29T02:02:07.865Z"
-    }
-  ]
+  {
+   "id": "dish-wellington-mesh-01",
+   "provider": "fal",
+   "model": "fal-ai/trellis-2",
+   "input_image": "https://v3b.fal.media/files/b/0ab45a4a/twv5AfLa7fE8ugj3eoZ93_izbqtfWv.png",
+   "status": "generated_requires_mesh_review",
+   "output": "assets/dishes/wellington.glb",
+   "bytes": 17402716,
+   "sha256": "eb3bf38b0c50859a6e008ac3447e63a6d104f3d396dbe9d5147cc42c0aaacd98",
+   "est_cost_usd": 0.3,
+   "response_keys": [
+    "model_glb"
+   ],
+   "generated_at": "2026-11-29T02:02:07.865Z"
+  },
+  {
+   "id": "artifact-critic-madamev-01",
+   "provider": "fal",
+   "model": "fal-ai/nano-banana",
+   "prompt": "A portrait cast card of MADAME V, a restaurant critic in her sixties, sharp silver bob, severe black collar, a pencil held like a scalpel over a small open notebook, reading glasses on a chain, one faintly amused eyebrow, lit warm amber from the pass side and cold teal from the room. Head and shoulders, facing the viewer, plain background. linocut and risograph print, two-ink separation in warm amber and cold teal, heavy paper grain, flat inked blocks, visible misregistration, no gradients, no photography, no text, no lettering, no watermark",
+   "status": "generated_requires_visual_review",
+   "note": "the guide inspector \u2014 criticPersona 'madameV'; the face the tell system is for",
+   "request_id": "01a2315a-2831-7420-803e-2544d7b68d17",
+   "submitted_at": "2026-12-01T11:25:21.867Z",
+   "output": "assets/fal/artifacts/critic-madamev.webp",
+   "image_url": "https://v3b.fal.media/files/b/0ab4ab10/mshrVUXNfDRMD3PeYCymq_wvcPZTZY.png",
+   "bytes": 2002911,
+   "width": 864,
+   "height": 1184,
+   "sha256": "26702f55f5063ae85d9d75d27f8f18b714a6cb382414e9452abee64c338974fd",
+   "est_cost_usd": 0.04,
+   "generated_at": "2026-12-01T11:25:31.331Z",
+   "derivative_note": "webp derivative ships; the PNG source is gitignored"
+  },
+  {
+   "id": "artifact-critic-kid-01",
+   "provider": "fal",
+   "model": "fal-ai/nano-banana",
+   "prompt": "A portrait cast card of THE KID, a young food critic in their early twenties, shaved head, oversized vintage jacket, phone raised at the edge of frame taking a photograph, ring light glinting in one lens, chewing gum, insolent half-smile, warm amber from the pass and cold teal from the room. Head and shoulders, facing the viewer, plain background. linocut and risograph print, two-ink separation in warm amber and cold teal, heavy paper grain, flat inked blocks, visible misregistration, no gradients, no photography, no text, no lettering, no watermark",
+   "status": "generated_requires_visual_review",
+   "note": "the social inspector \u2014 criticPersona 'kid'; the camera tell",
+   "request_id": "01a2315a-4d57-7cb2-b991-fd85eab06e66",
+   "submitted_at": "2026-12-01T11:25:31.376Z",
+   "output": "assets/fal/artifacts/critic-kid.webp",
+   "image_url": "https://v3b.fal.media/files/b/0ab4ab11/e2E5EKkzlChX8OJCYwLjY_qgdqmrln.png",
+   "bytes": 1797516,
+   "width": 864,
+   "height": 1184,
+   "sha256": "4db0ed2ba0032d5fa96c5e182a0cec4e6c07512a4b8327286f1665905227a6c0",
+   "est_cost_usd": 0.04,
+   "generated_at": "2026-12-01T11:25:41.047Z",
+   "derivative_note": "webp derivative ships; the PNG source is gitignored"
+  },
+  {
+   "id": "artifact-receipt-paper-01",
+   "provider": "fal",
+   "model": "fal-ai/nano-banana",
+   "prompt": "A single blank till receipt on torn thermal paper, slight curl, faint crease down the middle, completely empty of print, straight on, centred, on a plain dark backdrop, warm amber light from one side. linocut and risograph print, two-ink separation in warm amber and cold teal, heavy paper grain, flat inked blocks, visible misregistration, no gradients, no photography, no text, no lettering, no watermark",
+   "status": "generated_requires_visual_review",
+   "note": "paper for the review card \u2014 numbers are drawn as live text, never baked in",
+   "request_id": "01a2315a-734d-7ca1-b8a3-24cabad7745f",
+   "submitted_at": "2026-12-01T11:25:41.100Z",
+   "output": "assets/fal/artifacts/receipt-paper.webp",
+   "image_url": "https://v3b.fal.media/files/b/0ab4ab12/OAUoG49kEXZfMiJMXXVJO_yhU5vfMP.png",
+   "bytes": 1691888,
+   "width": 832,
+   "height": 1248,
+   "sha256": "3d28a7d2abb9987725dddfd0cf13e77024b0b9afe9a9e7933a64d4f49a53d95e",
+   "est_cost_usd": 0.04,
+   "generated_at": "2026-12-01T11:25:53.645Z",
+   "derivative_note": "webp derivative ships; the PNG source is gitignored"
+  },
+  {
+   "id": "artifact-critic-madamev-v2",
+   "provider": "fal",
+   "model": "fal-ai/nano-banana/edit",
+   "method": "image_to_image, owned cast card as character+style anchor",
+   "note": "image-to-image from the owned GILLIAM critic card \u2014 anchor: engraved ink-hatch face, flat blocks, paper grain, misregistration; persona MADAME V",
+   "status": "generated_requires_visual_review",
+   "output": "assets/fal/artifacts/critic-madamev-v2.png",
+   "bytes": 1470837,
+   "est_cost_usd": 0.04,
+   "generated_at": "2026-12-01"
+  },
+  {
+   "id": "artifact-critic-kid-v2",
+   "provider": "fal",
+   "model": "fal-ai/nano-banana/edit",
+   "method": "image_to_image, owned cast card as character+style anchor",
+   "note": "image-to-image from the owned BEEFCAKES card \u2014 same anchor set; persona THE KID, younger and hungrier",
+   "status": "generated_requires_visual_review",
+   "output": "assets/fal/artifacts/critic-kid-v2.png",
+   "bytes": 1918318,
+   "est_cost_usd": 0.04,
+   "generated_at": "2026-12-01"
+  }
+ ]
 }

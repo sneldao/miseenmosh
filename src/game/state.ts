@@ -290,6 +290,38 @@ export const VENUES = [
 ];
 
 const SERVICE_LEN = 150;
+
+/** deep compare used to preserve array identity when a fixed-step tick leaves
+ *  an entity collection materially untouched */
+function unchanged(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (Array.isArray(a) && Array.isArray(b)) {
+    if (a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++)
+      if (!unchanged(a[i], b[i])) return false;
+    return true;
+  }
+  if (
+    a !== null &&
+    b !== null &&
+    typeof a === "object" &&
+    typeof b === "object"
+  ) {
+    const ka = Object.keys(a as object);
+    const kb = Object.keys(b as object);
+    if (ka.length !== kb.length) return false;
+    for (const k of ka)
+      if (
+        !unchanged(
+          (a as Record<string, unknown>)[k],
+          (b as Record<string, unknown>)[k],
+        )
+      )
+        return false;
+    return true;
+  }
+  return false;
+}
 /** bread round cooldown — long enough that patience is a decision, not a tap */
 const BREAD_COOLDOWN = 18;
 const DESSERT_AT = 100; // escalation beat + inspector flag deadline
@@ -4423,10 +4455,12 @@ export const useGame = create<GameState>((set, get) => ({
     }
 
     set({
-      tickets,
-      cooks,
-      guests,
-      feed,
+      // identity-preserving commits: a tick that only advanced the clocks
+      // leaves these references alone, so nothing downstream re-renders
+      tickets: unchanged(s.tickets, tickets) ? s.tickets : tickets,
+      cooks: unchanged(s.cooks, cooks) ? s.cooks : cooks,
+      guests: unchanged(s.guests, guests) ? s.guests : guests,
+      feed: unchanged(s.feed, feed) ? s.feed : feed,
       nextTicketIn,
       serviceTime,
       sideFlags: fireIgnited ? { ...s.sideFlags, fire: true } : s.sideFlags,

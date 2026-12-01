@@ -579,11 +579,34 @@ function GuestGLB({
   );
 }
 
+/** One signature prop per tier, mounted where the eye lands on the far wall:
+ *  the charger says street trade, the sconce says a bistro trying, the cloche
+ *  under nothing says flagship. A promotion reads as an object arriving,
+ *  not a light changing. */
+const VENUE_PROP = [
+  { url: "venue/venue-stall-charger.glb", size: 0.9, position: [-5.4, 0.02, -8.9], rotation: 0.4 },
+  { url: "venue/venue-sconce.glb", size: 0.5, position: [-5.4, 2.35, -9.35], rotation: 0 },
+  { url: "venue/venue-flagship-cloche.glb", size: 0.55, position: [-5.4, 0.78, -8.9], rotation: -0.3 },
+] as const;
+
+function VenueSignatureProp({ venue }: { venue: number }) {
+  const prop = VENUE_PROP[Math.min(2, venue)];
+  return (
+    <RodinProp
+      url={modelUrl(prop.url)}
+      size={prop.size}
+      position={[...prop.position]}
+      rotation={prop.rotation}
+    />
+  );
+}
+
 export default function DiningRoom() {
   const venue = useGame((s) => s.career.venue);
   const d = VENUE_DRESS[Math.min(2, venue)];
   return (
     <group position={[0, 0.26, 0]}>
+      <VenueSignatureProp venue={venue} />
       {/* dining room floor: the stars repaint it — stall concrete to flagship boards */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, -8.4]} receiveShadow>
         <planeGeometry args={[16, 9]} />

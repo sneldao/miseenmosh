@@ -36,7 +36,11 @@ export const LOOK = {
   keyIntensity: 3.2,
   fill: "#a9d5d0",
   fillIntensity: 0.7,
-  shadowSize: 2048,
+  // 1024 with a shadow camera fitted to the room, not the world: the pass
+  // was rasterising a 24x20m box at 2048, four times the fill for shadows
+  // nobody could see the extra pixels of
+  shadowSize: 1024,
+  shadowExtent: 8.5,
   maxDpr: 1.5,
 } as const;
 export const COOK_SHAPES = [

@@ -40,8 +40,8 @@ async function freshGame() {
   const mod = await import("./state");
   return mod.useGame;
 }
-type Game = Awaited<ReturnType<typeof freshGame>>;
-type State = ReturnType<Game["getState"]>;
+export type Game = Awaited<ReturnType<typeof freshGame>>;
+export type State = ReturnType<Game["getState"]>;
 
 const base: MoodInputs = {
   morale: 90,

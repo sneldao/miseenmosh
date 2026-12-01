@@ -43,7 +43,7 @@ interface Diagnostics {
   snapshot: () => unknown;
   profile: () => Record<string, unknown>;
   capture: (frames?: number) => Promise<Capture>;
-  /** DEV BUILDS ONLY — several capture windows with a gap between them, and
+  /** DIAGNOSTICS BUILDS ONLY — several capture windows with a gap between them, and
    *  every metric reported as a spread rather than a point.
    *
    *  This exists because of a mistake worth engineering against: a single
@@ -66,11 +66,11 @@ interface Diagnostics {
     longTasks: number;
     state: { phase: string; firstPerson: boolean; paused: boolean; serviceTime: number } | null;
   }>;
-  /** DEV BUILDS ONLY — steps the store so a person or an agent can stage an
+  /** DIAGNOSTICS BUILDS ONLY — steps the store so a person or an agent can stage an
    *  exact state for a screenshot (first person, a ticket mid-plate, a mood)
    *  instead of fishing for it through clicks. Absent from production builds. */
   act?: (patch: Record<string, unknown>) => string[];
-  /** DEV BUILDS ONLY — counts the live scene graph so draw-call work starts
+  /** DIAGNOSTICS BUILDS ONLY — counts the live scene graph so draw-call work starts
    *  from evidence rather than a guess. Read-only; absent from production. */
   sceneStats?: () => {
     totals: Record<string, number>;
@@ -79,7 +79,7 @@ interface Diagnostics {
     shadowCasters: Array<{ type: string; count: number }>;
     clusters: Array<{ at: [number, number]; count: number; types: string[] }>;
   };
-  /** DEV BUILDS ONLY — projects world points through the live camera and
+  /** DIAGNOSTICS BUILDS ONLY — projects world points through the live camera and
    *  returns CSS-pixel coordinates. This is how "it feels far away" becomes a
    *  number that can be argued with: where a cook's head sits, how many pixels
    *  of floor are bare, what a hand moves by at 7 m. Absent from production
@@ -88,20 +88,20 @@ interface Diagnostics {
     at: [number, number, number];
     x: number; y: number; depth: number; covered: boolean;
   }>;
-  /** DEV BUILDS ONLY — the live camera's world position and orientation. */
+  /** DIAGNOSTICS BUILDS ONLY — the live camera's world position and orientation. */
   eye?: () => { x: number; y: number; z: number; look: [number, number, number] } | null;
-  /** DEV BUILDS ONLY — raycasts the live scene at a CSS pixel and reports what
+  /** DIAGNOSTICS BUILDS ONLY — raycasts the live scene at a CSS pixel and reports what
    *  is actually drawn there, nearest first. This is the answer to "is that
    *  figure hidden by the counter or standing in the open?", which no projection
    *  can settle on its own. */
   pick?: (x: number, y: number) => Array<{
     at: string; distance: number; hitAt: [number, number, number]; world: [number, number, number];
   }>;
-  /** DEV BUILDS ONLY — every object in the scene whose world matrix holds a
+  /** DIAGNOSTICS BUILDS ONLY — every object in the scene whose world matrix holds a
    *  NaN. Such an object either vanishes or draws garbage, and a NaN breaks
    *  every raycast through it, so it poisons any measurement taken nearby. */
   bad?: () => Array<{ at: string; count: number }>;
-  /** DEV BUILDS ONLY — the first broken node on each NaN branch, with its local
+  /** DIAGNOSTICS BUILDS ONLY — the first broken node on each NaN branch, with its local
    *  transform, so the writer is identifiable rather than its victims. */
   badRoots?: () => Array<Record<string, unknown>>;
 }
@@ -221,9 +221,9 @@ export default function Telemetry() {
     const api: Diagnostics = Object.freeze({
       snapshot,
       profile,
-      // dev-only store hook (compiled out of production): the honest way to
+      // diagnostics-only store hook (absent from ordinary production): the honest way to
       // photograph a state rather than hunting for it with synthetic clicks
-      ...(import.meta.env?.DEV
+      ...(import.meta.env?.DEV || import.meta.env?.VITE_DIAGNOSTICS === "1"
         ? {
             act: (patch: Record<string, unknown>) => {
               const current = useGame.getState() as unknown as Record<string, unknown>;
@@ -379,7 +379,7 @@ export default function Telemetry() {
               });
               return [...found.entries()].map(([at, count]) => ({ at, count }));
             },
-            /** DEV BUILDS ONLY — the first node on each broken branch, with its
+            /** DIAGNOSTICS BUILDS ONLY — the first node on each broken branch, with its
              *  own local transform, so a NaN is traced to the writer, not the
              *  six meshes it spreads to. */
             badRoots: () => {
@@ -538,10 +538,27 @@ export default function Telemetry() {
     const contextLost = () => finish("context-lost");
     gl.render = measuredRender;
     window.__miseReadOnly = api;
+    // diagnostics builds can benchmark the same artifact they ship: the game
+    // only loads this module when dev mode or VITE_DIAGNOSTICS explicitly asks
+    const params = new URLSearchParams(location.search);
+    const timers: Array<ReturnType<typeof setTimeout>> = [];
+    if (params.get("stats")) {
+      const delay = Number(params.get("stats")) || 6;
+      timers.push(setTimeout(() => {
+        console.log("[sceneStats]", JSON.stringify(api.sceneStats?.() ?? null));
+      }, delay * 1000));
+    }
+    if (params.get("bench")) {
+      const delay = Number(params.get("bench")) || 3;
+      timers.push(setTimeout(() => {
+        api.bench?.(3, 120).then((r) => console.log("[bench]", JSON.stringify(r)));
+      }, delay * 1000));
+    }
     document.addEventListener("visibilitychange", visibility);
     gl.domElement.addEventListener("webglcontextlost", contextLost);
     return () => {
       finish("unmounted");
+      for (const timer of timers) clearTimeout(timer);
       if (gl.render === measuredRender) gl.render = originalRender;
       if (window.__miseReadOnly === api) delete window.__miseReadOnly;
       document.removeEventListener("visibilitychange", visibility);

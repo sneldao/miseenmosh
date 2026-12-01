@@ -32,6 +32,7 @@ import KitchenEquipment from "./equipment/KitchenEquipment";
 import StaticMerge from "./StaticMerge";
 import { COPPER, INK, LINE_SHIFT, LOOK, MUSTARD, PASS_Z, PETROL, STATION_X, VERMILION, signTexture, useReducedMotion } from "./artDirection";
 import { type DishCondition, correctionNeeded, dishProfile } from "../game/culinary";
+import { advanceSimulation } from "../game/timing";
 
 const STEEL_DARK = "#4a4d52";
 const IVORY = "#f2ead6";
@@ -771,8 +772,9 @@ export default function KitchenScene() {
     );
     return (index: number) => fns[index];
   }, []);
+  const simAccum = useRef(0);
   useFrame((_, dt) => {
-    tick(Math.min(dt, 0.1));
+    simAccum.current = advanceSimulation(simAccum.current, dt, tick);
   });
   return (
     <>
@@ -786,12 +788,12 @@ export default function KitchenScene() {
         color={LOOK.key}
         castShadow
         shadow-mapSize={[LOOK.shadowSize, LOOK.shadowSize]}
-        shadow-camera-left={-12}
-        shadow-camera-right={12}
-        shadow-camera-top={10}
-        shadow-camera-bottom={-10}
+        shadow-camera-left={-LOOK.shadowExtent}
+        shadow-camera-right={LOOK.shadowExtent}
+        shadow-camera-top={LOOK.shadowExtent * 0.85}
+        shadow-camera-bottom={-LOOK.shadowExtent * 0.85}
         shadow-camera-near={0.1}
-        shadow-camera-far={30}
+        shadow-camera-far={24}
         shadow-normalBias={0.025}
       />
       {/* cool fill so shaded sides stay petrol, not black */}
