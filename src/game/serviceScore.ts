@@ -33,6 +33,14 @@ export function scoreService(f: ServiceScoreFacts): ServiceScore {
   };
 }
 
+export function formatReceiptStars({ foodStars, hospitalityStars, brigadeStars, penalties, stars }: ServiceScore): string {
+  const earned = foodStars + hospitalityStars + brigadeStars;
+  const sum = `${foodStars}+${hospitalityStars}+${brigadeStars}${penalties ? `−${penalties}` : ""}`;
+  return penalties > earned
+    ? `${sum} = −${penalties - earned}; minimum ${stars} ★`
+    : `${sum} = ${stars} ★`;
+}
+
 export function runningAverage(total: number, count: number): number {
   return count > 0 ? total / count : 0;
 }

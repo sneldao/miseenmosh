@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nearMissLine, residencyWon, resolveSideOrder, scoreService } from "./serviceScore";
+import { formatReceiptStars, nearMissLine, residencyWon, resolveSideOrder, scoreService } from "./serviceScore";
 
 const solid = {
   served: 12,
@@ -36,6 +36,14 @@ describe("service scoring", () => {
     expect(scoreService({ ...solid, misses: 4, walkouts: 3 })).toMatchObject({
       stars: 2, brigadeStars: 0, penalties: 2,
     });
+  });
+
+  it("explains the zero-star minimum only when losses exceed earned stars", () => {
+    const empty = { ...solid, served: 0, avgQuality: 0, avgHospitality: 0 };
+    expect(formatReceiptStars(scoreService({ ...empty, misses: 2 }))).toBe("0+0+0−2 = −2; minimum 0 ★");
+    expect(formatReceiptStars(scoreService({ ...solid, avgQuality: 60, avgHospitality: 0, misses: 1 }))).toBe("1+0+0−1 = 0 ★");
+    expect(formatReceiptStars(scoreService({ ...solid, misses: 2 }))).toBe("3+1+0−2 = 2 ★");
+    expect(formatReceiptStars(scoreService(solid))).toBe("3+1+1 = 5 ★");
   });
 
   it("does not award a brigade star for a short or complaint-ridden service", () => {
