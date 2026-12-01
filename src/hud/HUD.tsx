@@ -27,7 +27,7 @@ import {
 import { readyOg, ogHandleNow, onOgHandle } from "../game/og";
 import { petraCoachingNote, reviewNarration } from "../game/serviceReview";
 import { nightContract, lowestMoraleCook } from "../game/nightArc";
-import { sideOrderFor, nearMissLine } from "../game/serviceScore";
+import { sideOrderFor, nearMissLine, formatReceiptStars } from "../game/serviceScore";
 import { buildEnding } from "../game/ending";
 import { speakReview, voiceEnabled, setVoiceEnabled } from "../game/voice";
 import { sfx } from "../game/sound";
@@ -785,12 +785,7 @@ function ReviewCard() {
               <div className="rline total">
                 <span>STARS</span>
                 <span className="leader" />
-                <span>
-                  {review.foodStars}+{review.hospitalityStars}+
-                  {review.brigadeStars}
-                  {review.penalties > 0 ? `−${review.penalties}` : ""} ={" "}
-                  {review.stars} ★
-                </span>
+                <span>{formatReceiptStars(review)}</span>
               </div>
             </div>
           );
