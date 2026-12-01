@@ -900,6 +900,58 @@ button.ticket {
   margin: -0.45rem 0 0.7rem;
   font-variant-numeric: tabular-nums;
 }
+/* the inspector's face: the payoff for reading the tells all service. It
+   earns a place on the card, not a line inside the details fold. */
+.inspector-reveal {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin: 0.2rem 0 0.9rem;
+  padding: 0.5rem 0.6rem;
+  text-align: left;
+  border: 1px solid rgba(90, 53, 16, 0.25);
+  border-radius: 3px;
+  background: rgba(122, 74, 26, 0.06);
+}
+.inspector-reveal.spotted {
+  border-color: rgba(122, 74, 26, 0.55);
+  background: rgba(122, 74, 26, 0.12);
+}
+.inspector-face {
+  width: 3.1rem;
+  height: 4.1rem;
+  object-fit: cover;
+  border-radius: 2px;
+  filter: grayscale(1) contrast(1.05);
+  opacity: 0.55;
+  flex: none;
+}
+.inspector-reveal.spotted .inspector-face {
+  filter: none;
+  opacity: 1;
+}
+.inspector-word {
+  min-width: 0;
+}
+.ir-label {
+  font-size: 0.6rem;
+  letter-spacing: 0.16em;
+  color: #7a4a1a;
+  opacity: 0.85;
+}
+.ir-name {
+  font-size: 1rem;
+  letter-spacing: 0.1em;
+  font-weight: 700;
+  color: #5a3510;
+  margin: 0.1rem 0 0.15rem;
+}
+.ir-note {
+  font-size: 0.72rem;
+  line-height: 1.35;
+  color: #6d4a24;
+  font-style: italic;
+}
 .review .score-breakdown {
   display: flex;
   flex-wrap: wrap;

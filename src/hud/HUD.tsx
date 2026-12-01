@@ -45,6 +45,8 @@ import castCritic from "../../assets/recraft/cast-gilliam/critic-512.webp";
 import castFishmonger from "../../assets/recraft/cast-gilliam/fishmonger-512.webp";
 import castCommis from "../../assets/recraft/cast-gilliam/commis-512.webp";
 import marketSign from "../../assets/recraft/paper-cookery/market-sign-512.webp";
+import { CRITIC_CARDS } from "../game/criticCards";
+import { CRITICS } from "../game/critics";
 
 const CAST_IMG: Record<string, string> = {
   PETRA: castPetra,
@@ -823,6 +825,35 @@ function ReviewCard() {
         )}
         <div className="rlabel">WHAT FOLLOWS</div>
         <p className="consequence">{review.consequence}</p>
+        {(() => {
+          // the inspector payoff: the whole tell system resolves here, so it
+          // stands on the card instead of hiding inside "Service details"
+          const persona = career.criticPersona;
+          if (!persona) return null;
+          const spotted = review.spotted;
+          return (
+            <div className={`inspector-reveal${spotted ? " spotted" : ""}`}>
+              <img
+                className="inspector-face"
+                src={CRITIC_CARDS[persona]}
+                alt={spotted ? CRITICS[persona].name : "unidentified guest"}
+              />
+              <div className="inspector-word">
+                <div className="ir-label">
+                  {spotted ? "YOU CLOCKED THEM" : "THEY LEFT UNSEEN"}
+                </div>
+                <div className="ir-name">
+                  {spotted ? CRITICS[persona].name : "UNIDENTIFIED"}
+                </div>
+                <div className="ir-note">
+                  {spotted
+                    ? `Wanted ${CRITICS[persona].preference.toLowerCase()}.`
+                    : `They wanted ${CRITICS[persona].preference.toLowerCase()} — watch the tells next service.`}
+                </div>
+              </div>
+            </div>
+          );
+        })()}
         <div className="rbtns main-action">
           <button className="btn serve" onClick={continueNext}>
             {arcade ? (
