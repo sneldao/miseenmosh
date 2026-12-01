@@ -7,7 +7,7 @@
    "cost_basis": "cash, metered per call"
   }
  },
- "spend_usd": 0.46,
+ "spend_usd": 0.54,
  "jobs": [
   {
    "id": "dish-wellington-refimage-01",
@@ -93,6 +93,30 @@
    "est_cost_usd": 0.04,
    "generated_at": "2026-12-01T11:25:53.645Z",
    "derivative_note": "webp derivative ships; the PNG source is gitignored"
+  },
+  {
+   "id": "artifact-critic-madamev-v2",
+   "provider": "fal",
+   "model": "fal-ai/nano-banana/edit",
+   "method": "image_to_image, owned cast card as character+style anchor",
+   "note": "image-to-image from the owned GILLIAM critic card \u2014 anchor: engraved ink-hatch face, flat blocks, paper grain, misregistration; persona MADAME V",
+   "status": "generated_requires_visual_review",
+   "output": "assets/fal/artifacts/critic-madamev-v2.png",
+   "bytes": 1470837,
+   "est_cost_usd": 0.04,
+   "generated_at": "2026-12-01"
+  },
+  {
+   "id": "artifact-critic-kid-v2",
+   "provider": "fal",
+   "model": "fal-ai/nano-banana/edit",
+   "method": "image_to_image, owned cast card as character+style anchor",
+   "note": "image-to-image from the owned BEEFCAKES card \u2014 same anchor set; persona THE KID, younger and hungrier",
+   "status": "generated_requires_visual_review",
+   "output": "assets/fal/artifacts/critic-kid-v2.png",
+   "bytes": 1918318,
+   "est_cost_usd": 0.04,
+   "generated_at": "2026-12-01"
   }
  ]
 }
