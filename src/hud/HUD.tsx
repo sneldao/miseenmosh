@@ -508,6 +508,52 @@ function rich(text: string) {
     return <span key={i}>{part}</span>;
   });
 }
+/** One flash per interrupt, at the screen edge, in the interrupt's own
+ *  colour: the eye catches a change peripherally before any line is read.
+ *  Sound per interrupt already exists (hiss, gasp, flash, sting) — this is
+ *  the visual half of the same channel contract. */
+const EDGE_COLORS: Record<string, string> = {
+  sauce: "#5aa0dc",
+  request: "#dcaa50",
+  runner: "#d25032",
+  folklore: "#c0392b",
+  fire: "#ff5a28",
+};
+function EdgePulse() {
+  const sauce = useGame((s) => s.sauce);
+  const request = useGame((s) => s.request);
+  const runner = useGame((s) => s.runner);
+  const folklore = useGame((s) => s.folklore);
+  const fire = useGame((s) => !!s.sideFlags && s.sideFlags.fire);
+  const [color, setColor] = useState<string | null>(null);
+  const last = useRef<string[]>([]);
+  useEffect(() => {
+    const cur = [
+      String(!!sauce),
+      `r:${request?.ticketId ?? "-"}`,
+      `r:${runner?.at ?? "-"}`,
+      String(!!folklore),
+      String(!!fire),
+    ];
+    const kinds = ["sauce", "request", "runner", "folklore", "fire"];
+    const hit = cur.findIndex(
+      (v, i) => v !== last.current[i] && !/^(false|r:-)$/.test(v),
+    );
+    last.current = cur;
+    if (hit < 0) return;
+    setColor(EDGE_COLORS[kinds[hit]]);
+    const t = setTimeout(() => setColor(null), 260);
+    return () => clearTimeout(t);
+  }, [sauce, request, runner, folklore, fire]);
+  if (!color) return null;
+  return (
+    <div
+      className="edge-pulse"
+      style={{ boxShadow: `inset 0 0 90px ${color}66, inset 0 0 24px ${color}99` }}
+    />
+  );
+}
+
 function Ticker() {
   const feed = useGame((s) => s.feed);
   return (
@@ -752,6 +798,25 @@ function ReviewCard() {
   return (
     <div className="review-wrap">
       <div className="review service-review receipt">
+        {(() => {
+          // stamp-first: the verdict lands as a stamp and fades, the way a
+          // till slip gets marked — the eye gets the verdict before the words
+          const tier =
+            review.stars >= 4 ? "ok" : review.stars >= 1 ? "warn" : "violent";
+          const word =
+            review.stars >= 4
+              ? "ACCLAIMED"
+              : review.stars >= 3
+                ? "NOTICED"
+                : review.stars >= 1
+                  ? "SEEN"
+                  : "REJECTED";
+          return (
+            <div className={`stamp ${tier}`} aria-hidden>
+              {word}
+            </div>
+          );
+        })()}
         <div className="rhead">
           {arcade
             ? `ARCADE SLICE — ${VENUES[career.venue].name}`
@@ -1745,7 +1810,11 @@ function PrepBook({ onBack }: { onBack: () => void }) {
             {cards.map((c) => (
               <div key={c.cookId} className="confess-card">
                 <img src={CAST_IMG[c.speaker] ?? castCommis} alt={c.speaker} />
-                <span className="cline">&ldquo;{c.line}&rdquo;</span>
+                {/* the bubble clamps to two lines; the full line is one hover
+                    away — the portrait carries who, the bubble carries what */}
+                <span className="cline" title={c.line}>
+                  &ldquo;{c.line}&rdquo;
+                </span>
                 <span className="cwho">— {c.speaker}</span>
               </div>
             ))}
@@ -1908,8 +1977,9 @@ function PrepBook({ onBack }: { onBack: () => void }) {
                 <div className="mhead">
                   MORNING MARKET — what the sea surrendered
                 </div>
+                <div className="lots-row">
                 {lots.map((l, i) => (
-                  <div key={i} className={`lot ${l.bought ? "gone" : ""}`}>
+                  <div key={i} className={`lot ${l.bought ? "gone" : ""}`} title={l.note ? `${l.note} — ${l.voice}` : l.desc}>
                     <span className="lname">{l.name}</span>
                     <span className="ldesc">
                       {l.desc}
@@ -1949,6 +2019,7 @@ function PrepBook({ onBack }: { onBack: () => void }) {
                     )}
                   </div>
                 ))}
+                </div>
               </div>
             )}
             {career.night >= 3 && (
@@ -2747,6 +2818,7 @@ export default function HUD() {
         </p>
       )}
       {phase === "briefing" && <Briefing />}
+      {phase === "service" && <EdgePulse />}
       {phase === "service" && openingStep && (
         <>
           {railCards}
@@ -2857,7 +2929,7 @@ export default function HUD() {
                   key={h.text}
                   className={`hint${h.urgent ? " urgent" : ""}`}
                 >
-                  {h.text}
+                  {rich(h.text)}
                 </div>
               ));
             })()

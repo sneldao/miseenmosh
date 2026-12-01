@@ -703,7 +703,23 @@ button.ticket {
   color: #ffd9a0;
   font-style: italic;
 }
-.ticker .verb {
+/* one 260ms flash at the screen edge when an interrupt fires — the
+   peripheral channel that lets the eye catch a change before reading */
+.edge-pulse {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  pointer-events: none;
+  animation: edgeFlash 260ms ease-out forwards;
+}
+@keyframes edgeFlash {
+  0% { opacity: 0; }
+  30% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+.ticker .verb,
+.hint .verb {
   color: #ffd479;
   font-weight: 700;
   font-style: normal;
@@ -894,6 +910,7 @@ button.ticket {
    real text so COPY REVIEW keeps working. Ink on paper inverts the palette
    the dark HUD uses — the review is the one quiet, printed moment. */
 .review.receipt {
+  position: relative;
   background:
     linear-gradient(rgba(36, 20, 8, 0.06), rgba(36, 20, 8, 0.02)),
     url("../assets/fal/artifacts/receipt-slice.webp") center / 100% 100% no-repeat,
@@ -915,6 +932,13 @@ button.ticket {
   font-size: 1.5rem;
   letter-spacing: 0.28em;
   margin-bottom: 0.6rem;
+}
+/* the verdict stamp: lands first, fades, leaves the slip clean */
+.review.receipt .stamp {
+  top: 30%;
+  font-size: 2.2rem;
+  border-width: 4px;
+  padding: 0.15rem 1rem;
 }
 .score-lines {
   text-align: left;
@@ -2031,27 +2055,49 @@ button.ticket {
     animation: none;
   }
 }
+/* lots as a card strip: one lot per card, the provenance note demoted to
+   a hover — the scan is names and prices, the reading is optional */
+.lots-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  align-items: stretch;
+}
 .lot {
   display: flex;
-  align-items: center;
-  gap: 0.7rem;
-  padding: 0.35rem 0;
-  border-top: 1px dotted rgba(90, 60, 20, 0.28);
-}
-.lot:first-of-type {
-  border-top: 0;
+  flex-direction: column;
+  gap: 0.3rem;
+  flex: 1 1 11rem;
+  min-width: 10rem;
+  max-width: 15rem;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid rgba(90, 60, 20, 0.3);
+  border-radius: 4px;
+  background: rgba(244, 234, 210, 0.55);
 }
 .lname {
-  min-width: 9.5rem;
   font-weight: 700;
   font-size: 0.82rem;
   color: #33240f;
 }
 .ldesc {
   flex: 1;
-  font-size: 0.75rem;
+  font-size: 0.72rem;
   color: #6a552e;
   font-style: italic;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.lot:hover .ldesc {
+  -webkit-line-clamp: unset;
+}
+.lot .lnote {
+  display: none;
+}
+.lot:hover .lnote {
+  display: inline;
 }
 .lot.gone .lname,
 .lot.gone .ldesc {
@@ -2062,6 +2108,49 @@ button.ticket {
   font-size: 0.82rem;
   color: #4d7030;
   letter-spacing: 0.06em;
+}
+
+/* — morning confessionals: speech bubbles over the portraits, clamped to
+   two lines with the full line one hover away — */
+.confess-card .cline {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  background: #f4ead2;
+  color: #33240f;
+  border-radius: 8px;
+  padding: 0.3rem 0.55rem;
+  position: relative;
+  text-align: left;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+  transition: -webkit-line-clamp 0s, max-height 0.15s ease;
+}
+.confess-card:hover .cline {
+  -webkit-line-clamp: unset;
+}
+.confess-card .cline::before {
+  /* the bubble tail pointing at the portrait */
+  content: "";
+  position: absolute;
+  left: -6px;
+  top: 0.8rem;
+  width: 10px;
+  height: 10px;
+  background: inherit;
+  transform: rotate(45deg);
+  border-left: 1px solid rgba(51, 36, 15, 0.15);
+  border-bottom: 1px solid rgba(51, 36, 15, 0.15);
+}
+.confess-card:hover .cline::before {
+  display: none;
+}
+.confess-card img {
+  border-radius: 50%;
+  width: 2.6rem;
+  height: 2.6rem;
+  object-fit: cover;
+  flex: none;
 }
 
 /* — morning confessionals: margin notes in the kitchen book — */
