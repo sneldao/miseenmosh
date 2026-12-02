@@ -6,6 +6,9 @@ LIVE at: https://opengame.io/g/9i7mjkmdx4
 (Release `b21576f9`, version 8 — first publish 21 Nov. The game page is
 the stable link now: no `preview=` id to go stale.)
 
+Gate: `#ad` + event link + register in the entry —
+[build-in-public.md](build-in-public.md).
+
 ## X version
 
 MISE EN MOSH is live on OpenGame. You stand at the pass now: judge
@@ -14,7 +17,7 @@ brigade, get a receipt-shaped review.
 
 https://opengame.io/g/9i7mjkmdx4
 
-Night 1 tip: the SCREAM button is not a strategy. #ZAxisAwards
+Night 1 tip: the SCREAM button is not a strategy. #ZAxisAwards #ad
 
 ## Notes
 

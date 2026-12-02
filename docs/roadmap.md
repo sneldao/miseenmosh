@@ -156,6 +156,30 @@ desktop mouse+keyboard, <50MB to first playable (warning), first frame
 - [ ] Judder: measure on hardware that can run the scene (this box cannot)
 - [ ] Rail `serviceTime` re-render + per-spawn docket rasterisation (see perf note)
 
+## Contest track — Z-Axis, closes 24 Jan
+
+Terms researched 2 Dec: [research/z-axis.md](research/z-axis.md). The
+build-in-public pool is paid **in the order videos are reviewed**, so a post
+in December is worth more than a better one in January. Process and ledger:
+[devlog/build-in-public.md](devlog/build-in-public.md).
+
+- [x] Write up the character/motion pipeline — 5 generated characters and 5
+      text-to-motion clips were shipping undocumented (meshy-pipeline.md §Batch 2)
+- [ ] Submit the Gaming entry in December with what exists (live game,
+      props, characters, [meshy-pipeline.md](meshy-pipeline.md)) — editable
+      until close
+- [ ] Demo video on YouTube/Vimeo/Bilibili + cover image + tool declaration
+- [ ] Trend check (oriane.xyz / `monid` TikTok feed) before writing hooks
+- [ ] **Video 01 for TikTok** — see [z-axis-video-01.md](z-axis-video-01.md);
+      blocked on a 60 fps capture box (this machine cannot hold the frame rate)
+- [ ] Gate, post, register slots 01–06 (`#ad` + link + registration); none is
+      registered yet
+- [ ] Fix the waiter lane and measure judder before any gameplay footage is
+      filmed — craft is 30% of the score
+- [ ] Making-of slots 07–08 (the sentence → body → apron-rip provenance)
+- [ ] Keep every registered post public and unedited until 31 Jan
+- [ ] Verify PayPal + tax details in February (14-day reply window or forfeit)
+
 ## Standing disciplines
 
 - Commit often — clean dev history is the eligibility evidence.

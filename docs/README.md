@@ -17,6 +17,8 @@ Everything else supports one of those two.
 | [first-person-upgrade.md](first-person-upgrade.md)     | Form plan, Phases 1–4. Phases 1–2 shipped; 3–4 pending.                                                    |
 | [deploy.md](deploy.md)                                 | Deploy runbook: repo root, `dist/`, five slots a day.                                                      |
 | [meshy-pipeline.md](meshy-pipeline.md)                 | Prop pipeline prompt → GLB → pass (Z-Axis evidence).                                                       |
+| [devlog/build-in-public.md](devlog/build-in-public.md) | Posting process: six-point gate, ten-slot ledger, retention to 31 Jan, capture rules.                      |
+| [z-axis-video-01.md](z-axis-video-01.md)               | Slot 01: the catastrophe cut, shot list, caption, acceptance before posting.                               |
 
 ## Reference (read before building in that area)
 
@@ -32,7 +34,7 @@ Everything else supports one of those two.
 - [platform-winners.md](research/platform-winners.md) — what the platform's hits do differently; 7 ranked moves.
 - [platform-sdk.md](research/platform-sdk.md) — SDK facts + what we wired (boards, achievements, events, frame rules).
 - [sponsors.md](research/sponsors.md) — ElevenLabs / fal / Meshy constraints.
-- [z-axis.md](research/z-axis.md) — awards candidacy.
+- [z-axis.md](research/z-axis.md) — verified award terms, the reward ladder, the first-come pool and the revised plan.
 - [zeitgeist.md](research/zeitgeist.md) — why chef, why now (Nov 18 snapshot).
 
 ## History (read for context, never for spec)
@@ -40,7 +42,8 @@ Everything else supports one of those two.
 - [archive/build-history.md](archive/build-history.md) — nightly build notes, Nov 18.
 - [archive/missions-9-10-plan.md](archive/missions-9-10-plan.md) — SHIPPED 20 Nov.
 - [archive/scope-flywheel-plan.md](archive/scope-flywheel-plan.md) — SHIPPED 20 Nov.
-- `devlog/` — build-in-public posts with media.
+- `devlog/` — build-in-public posts with media, plus the posting process
+  ([build-in-public.md](devlog/build-in-public.md)).
 
 ## Rule
 

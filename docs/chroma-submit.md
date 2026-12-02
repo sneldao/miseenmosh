@@ -30,6 +30,20 @@ two entry forms.
 - [ ] Screenshot: ticket-storm pass (3-second legibility test) + review card.
 - [ ] Note the share artifact: deterministic daily seed, COPY REVIEW clipboard.
 
+## Reuse map (2 Dec — one asset, several surfaces)
+
+- Shipped `dist/` → Games entry (this doc's checklist). Free, same bytes.
+- Making-of video(s) → Behind-The-Scenes division (1–10 min) + doubles as
+  proof-of-use for the Meshy / ElevenLabs creative-tool awards.
+- Chimera Dimitri take (`film/zaxis-video-01/chimera-test/`, 8 s, 22.5K
+  credits) → cold open for a Z-Axis reach slot; if it passes watch-through,
+  the same take can open the BTS cut. One take, two surfaces — no re-render.
+- Rule within Chroma: each *project* enters only one category; different cuts
+  count as different projects. Z-Axis (Meshy) and Chroma (ElevenLabs) are
+  separate contests with no exclusivity conflict.
+- Note: entry grants ElevenLabs/sponsors broad marketing rights (per S2
+  coverage) — acceptable for us, record here as read.
+
 ## Rule
 
 Chroma never drives the build. If a Chroma requirement conflicts with the

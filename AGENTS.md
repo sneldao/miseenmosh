@@ -28,3 +28,10 @@ and "Reading load — verbosity budget" in [design.md](docs/design.md).
 - Establish, then test: first sauce gets a 7s whisk window, first runner warns
   10s out; the standard timings apply after.
 - Loud is earned — ceremonies and caps, not volume.
+
+## Contest posts are entered, not just posted
+
+A build-in-public post earns nothing until it is tagged, disclosed (`#ad`),
+linked and **registered in the entry**. Ten slots per entrant, pool paid in
+review order, posts public until 31 Jan. Gates and ledger:
+[docs/devlog/build-in-public.md](docs/devlog/build-in-public.md).

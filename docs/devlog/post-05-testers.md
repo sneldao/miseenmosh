@@ -5,6 +5,9 @@ Alt: docs/devlog/media/morning-market.png (N2+ fish-market beat)
 
 LIVE at: https://opengame.io/g/9i7mjkmdx4
 
+Gate: `#ad` + event link + register in the entry —
+[build-in-public.md](build-in-public.md).
+
 ## X version
 
 MISE EN MOSH is looking for service-victims — I mean testers.
@@ -13,7 +16,7 @@ Run Night 1 (5 min): https://opengame.io/g/9i7mjkmdx4
 
 Tell me: did you find the inspector? Did the screaming help or hurt?
 Did the receipt review land? One reply = one line cook saved from
-the dinner rush. #ZAxisAwards
+the dinner rush. #ZAxisAwards #ad
 
 ## Notes
 

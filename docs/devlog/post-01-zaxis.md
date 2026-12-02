@@ -4,13 +4,16 @@ Attach: docs/devlog/media/service-props.png (plate stack + cloche in service)
 or docs/devlog/media/morning-market.png (fishmonger + market).
 Repo: github.com/sneldao/miseenmosh
 
+Gate: `#ad` + event link + register in the entry —
+[build-in-public.md](build-in-public.md). Change metrics before posting.
+
 ## X version (single post, ~270 chars)
 
 Building MISE EN MOSH — a chef-management game where you judge plates,
 spot a hidden critic, and scream at your brigade until morale fails.
 
 Tonight: 5 @MeshyAI props hit the pass. A protein shaker for the rival
-who keeps stealing my tickets. 🐟🥘 #ZAxisAwards #buildinpublic
+who keeps stealing my tickets. 🐟🥘 #ZAxisAwards #buildinpublic #ad
 
 ## Thread version
 
@@ -24,7 +27,7 @@ scream. It drains morale. The cooks remember.
 
 3/ Full pipeline (prompt → GLB → live prop in ~10 min):
 github.com/sneldao/miseenmosh/blob/main/docs/meshy-pipeline.md
-#buildinpublic #gamedev #threejs
+#buildinpublic #gamedev #threejs #ad
 
 ## Notes
 

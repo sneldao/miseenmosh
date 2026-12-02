@@ -1,0 +1,113 @@
+# Build-in-public — how a post becomes an entry
+
+The Z-Axis Awards pay for videos about the entry, but only for videos that are
+**tagged, disclosed, registered and left standing until 31 Jan 2027**. A draft
+that gets posted straight to X earns nothing. This is the gate every post
+passes, plus the ledger that proves it. Contest terms:
+[research/z-axis.md](../research/z-axis.md).
+
+## Platform
+
+**TikTok first** (owner's call, 2 Dec): cooking-game content is trending there
+and the failure-clip format suits it. Instagram and YouTube stay eligible for
+the same master. Read the rules on the funnel before celebration — the game is
+desktop-keyboard only, so a TikTok viewer cannot play from the link; the clip
+has to be worth watching on its own.
+
+Two tools, neither of which posts for us: `monid` has TikTok **read**
+endpoints (trending feed, a video's metadata, an account's posts) for trend
+checks and later view counts, and `oriane.xyz` searches social video by
+what is on screen and in the caption — use it before writing a hook, not
+instead of writing one. **Uploading is manual.**
+
+## The budget: ten slots
+
+Ten videos per entrant, $50,000 cap. Only the **highest tier reached is paid**
+— an approved post is $40, 2k views is $60, 10k is $75 — so a slot spent on
+thin content is worth about as much as a slot unspent, and a slot is
+**permanently gone**. Six drafts exist (`post-01`…`post-06`); four slots are
+unallocated.
+
+## The gate
+
+A post is **not posted** until all six are true:
+
+- [ ] **It features the entry.** The game on screen — not a prop turntable, not
+      a Meshy UI tour with the game absent.
+- [ ] **Platform is eligible:** Instagram, TikTok, YouTube, X or Facebook, from
+      an account we own. (The entry's own demo video is a different thing:
+      YouTube, Vimeo or Bilibili.)
+- [ ] **Copy carries three things:** `#ZAxisAwards`, the entry/event link from
+      the submission page, and `#ad` (or the platform's paid-partnership
+      label where it has one). Without the disclosure the post is ineligible,
+      not merely underpaid.
+- [ ] **It is registered** — pasted into the entry's Build in Public step on
+      the submission page, then the URL recorded in the ledger below. This is
+      the step that turns a post into an entry; it is also the step most
+      likely to be forgotten.
+- [ ] **Recording is portable:** the clip is in `docs/devlog/media/` and the
+      copy is in the post file, so the clip can go out on another eligible
+      platform without re-shooting. Whether a cross-post counts as a second
+      video is not stated in the rules — assume it costs a slot until the
+      submission page says otherwise.
+- [ ] **Nothing known-broken is on camera.** Waiter lane and judder are open
+      (see [roadmap](../roadmap.md), 2 Dec); footage shot before they are
+      fixed advertises the defect.
+- [ ] **The hook was checked against what is actually working** — one search in
+      `oriane.xyz` or one pass of `monid`'s TikTok trending feed. Copying a
+      working opening is cheap; inventing one is not.
+
+## Retention
+
+- Every registered post stays **public and unedited until 31 Jan 2027**.
+  Deleting it or materially editing it forfeits the reward and can require
+  repayment.
+- Views are counted **on 31 Jan**, so a post registered in mid-December keeps
+  accruing with no further work. Late posts pay less for the same content.
+- No paid boosting of our own. Promotion by Meshy or a Partner is allowed and
+  we authorise it; anything bought through a platform's promo tools voids
+  those views.
+
+## Capture
+
+Film from the **deployed build**, not this development machine — the scene
+cannot hold its frame rate here, so anything shot locally is unrepresentative
+and the judder is unmeasurable. `?debug=props` and other debug affordances stay
+out of frame.
+
+## Ledger
+
+| # | Draft | The visible thing | Platform | Posted | Registered | Approved | Views 31 Jan | Paid |
+|---|---|---|---|---|---|---|---|---|
+| 01 | [post-01-zaxis](post-01-zaxis.md) | 5 Meshy props hit the pass | — | — | — | — | — | — |
+| 02 | [post-02-chaos](post-02-chaos.md) | scream → walkout → pans | — | — | — | — | — | — |
+| 03 | [post-03-cast](post-03-cast.md) | cast reveal | — | — | — | — | — | — |
+| 04 | [post-04-deploy](post-04-deploy.md) | live link | — | — | — | — | — | — |
+| 05 | [post-05-testers](post-05-testers.md) | testers wanted | — | — | — | — | — | — |
+| 06 | [post-06-firstland](post-06-firstland.md) | black screen → first paint | — | — | — | — | — | — |
+| 07 | — | unallocated | — | — | — | — | — | — |
+| 08 | — | unallocated | — | — | — | — | — | — |
+| 09 | — | unallocated (prop batch, [meshy-pipeline](../meshy-pipeline.md)) | — | — | — | — | — | — |
+| 10 | — | unallocated | — | — | — | — | — | — |
+
+## Copy template
+
+```
+<one visible thing, in the game, in the first second>
+<one honest number: credits, KB, polycount, tickets per service>
+Play it: <live link>
+Made with @MeshyAI. #ZAxisAwards #ad
+```
+
+The disclosure goes on the post, not in a reply, and the link must be the one
+the submission page specifies.
+
+## Calendar
+
+| When | What |
+|---|---|
+| December | Submit the entry; gate and register posts 01–06 as they go out |
+| 24 Jan 2027 | Entries close — last chance to register a video |
+| 31 Jan 2027 | Views counted; posts must still be public and unedited |
+| 18–26 Feb | Winner notification window; answer within 14 days or forfeit |
+| From Feb | PayPal payout after verification (PayPal in our own name, W-8BEN if outside the US) |
