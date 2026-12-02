@@ -802,6 +802,10 @@ function finishPlating(
           Math.min(
             100,
             38 +
+              // better pans lift every plate, not just the disasters: a floor
+              // below the collapse bucket is money for nothing (gear is a
+              // real shop item, so it has to move real plates)
+              ctx.gear * 4 +
               (cook?.skill ?? 0.5) * 30 +
               ((cook?.morale ?? 50) - 50) * 0.35 -
               chefPenalty -
@@ -997,6 +1001,13 @@ interface GameState {
   /** serviceTime of the last bread round — the commis walks a basket to
       the most impatient table; +patience on that table, ~18s cooldown */
   breadAt: number;
+  /** per-table "looked after" bonus earned by service verbs tonight:
+      bread +5, champagne +8 (capped +10) — the plate that lands after
+      the gesture reads as service, so the service star has a real path */
+  lookedAfter: Record<number, number>;
+  /** drowning window: a miss buys slack from the printer, so a bad
+      stretch slows the room instead of spiralling */
+  drownTil: number;
   /** held-plate inspection: close camera, turn the plate */
   inspecting: boolean;
   /** plate turn angle while inspecting — drives held and world models */
@@ -1038,7 +1049,9 @@ interface GameState {
   tellMul: number;
   nightTake: {
     covers: number;
+    food: number;
     wages: number;
+    rent: number;
     breakage: number;
     net: number;
   } | null;
@@ -1123,7 +1136,7 @@ interface GameState {
   stepStance: (dir: 1 | -1) => void;
   toggleFirstPerson: () => void;
   setAim: (aim: GameState["aim"]) => void;
-  smotherFire: (station: number) => void;
+  smotherFire: (station?: number) => void;
 }
 
 function pushFeed(
@@ -1729,6 +1742,8 @@ export const useGame = create<GameState>((set, get) => ({
   gotAway: null,
   selectedTicketId: null,
   breadAt: -999,
+  lookedAfter: {},
+  drownTil: -999,
   inspecting: false,
   inspectionTurn: 0,
   correction: null,
@@ -1798,7 +1813,18 @@ export const useGame = create<GameState>((set, get) => ({
       return;
     }
     if (saved) {
-      const cooks = saved.cooks.map(withMemory);
+      const restored = saved.cooks.map(withMemory);
+      const cooks = restored.length > 0 ? restored : COOK_ROSTER.map((c, i) =>
+        withFreshNight({
+          ...c,
+          id: i,
+          morale: 70,
+          trauma: 0,
+          grudge: null,
+          smoked: false,
+        }),
+      );
+      if (restored.length === 0) saveCareer(saved.career, cooks);
       const career = saved.career;
       set({
         phase: career.night > MAX_NIGHTS ? "ending" : "briefing",
@@ -1814,6 +1840,8 @@ export const useGame = create<GameState>((set, get) => ({
         saveIssue: null,
         selectedTicketId: null,
         breadAt: -999,
+        lookedAfter: {},
+        drownTil: -999,
         inspecting: false,
         correction: null,
         lastDelivery: null,
@@ -1964,6 +1992,22 @@ export const useGame = create<GameState>((set, get) => ({
       speakLine(INTRO.serviceChyrons[0].text);
     }
     const v = VENUES[career.venue];
+    // a career that lost its cooks to an older save gets its brigade back —
+    // the kitchen heals rather than punishing the player for our schema drift
+    const roster =
+      s.cooks.length > 0
+        ? s.cooks
+        : COOK_ROSTER.map((c, i) =>
+            withFreshNight({
+              ...c,
+              id: i,
+              morale: 70,
+              trauma: 0,
+              grudge: null,
+              smoked: false,
+            }),
+          );
+    if (s.cooks.length === 0) saveCareer(career, roster);
     const side = sideOrderFor(career.night);
     const rng = mulberry32(daySeed() + career.night * 104729);
     const criticId = Math.floor(rng() * 5);
@@ -2073,7 +2117,7 @@ export const useGame = create<GameState>((set, get) => ({
       spawnMul: v.spawnMul,
       tellMul: v.tellMul,
       // cooks persist across nights — they rest a little, they don't forget
-      cooks: s.cooks.map((c) =>
+      cooks: roster.map((c) =>
         withFreshNight({ ...c, morale: Math.min(85, c.morale + 20) }),
       ),
       tickets: opening,
@@ -2237,6 +2281,8 @@ export const useGame = create<GameState>((set, get) => ({
       openingTurned: false,
       selectedTicketId: null,
       breadAt: -999,
+      lookedAfter: {},
+      drownTil: -999,
       inspecting: false,
       inspectionTurn: 0,
       correction: null,
@@ -2327,7 +2373,7 @@ export const useGame = create<GameState>((set, get) => ({
       cash: c.cash,
       debtTake,
     });
-    const { covers, wages, breakage, net } = acc;
+    const { covers, food, wages, rent, breakage, net } = acc;
     // vow rewards: house regulars permanent, brigade trauma −1; a star vow is an accolade, not a free star
     const vowEgo =
       c.vow === "star" && s.review.vowLine?.includes("HELD") ? 15 : 0;
@@ -2387,7 +2433,7 @@ export const useGame = create<GameState>((set, get) => ({
         k.trauma + (k.walkedOut ? 1 : 0) - (brigadeHeld ? 1 : 0),
       ),
     }));
-    const nightTake = { covers, wages, breakage, net };
+    const nightTake = { covers, food, wages, rent, breakage, net };
     saveCareer(career, cooks);
     const done = career.night > MAX_NIGHTS || career.cash < -60;
     if (done) {
@@ -3149,6 +3195,7 @@ export const useGame = create<GameState>((set, get) => ({
     let gotAway = s.gotAway;
     let correction = s.correction;
     let selectedTicketId = s.selectedTicketId;
+    let drownTil = s.drownTil;
     let inspecting = s.inspecting;
     for (const t of s.tickets) {
       if (t.state === "done") continue;
@@ -3186,6 +3233,8 @@ export const useGame = create<GameState>((set, get) => ({
         sfx("gasp", { pan: tablePan(t.table) });
         misses += 1;
         streak = 0;
+        // a walkout buys slack from the printer — recovery over spiral
+        drownTil = serviceTime + 22;
         // the one that got away: a plate that died seconds from the pass is
         // the sting the player remembers — name the gap, let the review carry it
         const secondsFromPass = t.plateAt - serviceTime;
@@ -3685,7 +3734,19 @@ export const useGame = create<GameState>((set, get) => ({
       // night 1 teaches: the printer runs slower and never reaches full speed
       const pace =
         s.career.night === 1 ? 10.5 - serviceTime / 30 : 7.5 - serviceTime / 25;
-      nextTicketIn = Math.max(floor, pace) * s.spawnMul * (0.8 + rng() * 0.5);
+      // the room reads the pass: after a walkout the printer gives you room to
+      // recover, and when you're flying it leans in. Never in the finale —
+      // the last forty seconds are authored and stay honest.
+      const finale = serviceTime > SERVICE_LEN - 40;
+      const throttle = finale
+        ? 1
+        : serviceTime < drownTil
+          ? 1.4
+          : streak >= 6
+            ? 0.9
+            : 1;
+      nextTicketIn =
+        Math.max(floor, pace) * s.spawnMul * (0.8 + rng() * 0.5) * throttle;
     }
 
     // --- pacing floor: a no-empty guard, not a busyness generator. Only
@@ -3803,9 +3864,15 @@ export const useGame = create<GameState>((set, get) => ({
     let fireIgnited = false;
     const cooks = s.cooks.map((c) => {
       if (c.walkedOut) return c;
-      const load = tickets.filter(
-        (t) => t.station === c.station && t.state !== "done",
-      ).length;
+      // a docket still waiting on the rail is pressure, not drowning: the
+      // station is only on the hook once the plate is actually on it. Counting
+      // rail tickets here made night 2 kill a brigade that night 1 had taught
+      // to queue — the same play, a different verdict, no rule the player saw.
+      let load = 0;
+      for (const t of tickets) {
+        if (t.station !== c.station || t.state === "done") continue;
+        load += t.state === "plating" || t.state === "ready" || t.state === "pass" ? 1 : 0.5;
+      }
       // drowning stations ignite — 3+ live tickets for 8s and the grease goes up.
       // at 5s the fat starts smoking: one warning hiss, then no more excuses.
       // at the sinks you're an extra pair of hands on the wash — overload accrues half as fast
@@ -4140,7 +4207,10 @@ export const useGame = create<GameState>((set, get) => ({
     });
 
     // --- night ends ---
-    const allOut = cooks.every((c) => c.walkedOut);
+    // an empty brigade is not a night that ended — it is a save that lost its
+    // people. Never confuse the two: `every` on [] is true, which would end
+    // every resumed night at the review card with nothing served.
+    const allOut = s.cooks.length > 0 && cooks.every((c) => c.walkedOut);
     if (serviceTime >= SERVICE_LEN || allOut) {
       const persona = s.career.criticPersona ?? "madameV";
       const avgQuality = served > 0 ? qualitySum / served : 0;
@@ -4502,6 +4572,7 @@ export const useGame = create<GameState>((set, get) => ({
       inspecting,
       inspectionTurn,
       stance,
+      drownTil,
     });
   },
 
@@ -4623,8 +4694,17 @@ export const useGame = create<GameState>((set, get) => ({
     // nobody is standing there to hand it off — the chef's own jobs only
     if (!t.byChef && s.cooks[t.station]?.walkedOut) return;
     // the ready slot must be free — firing into a full station would lose a plate
-    if (s.tickets.some((x) => x.station === t.station && x.state === "ready"))
+    if (s.tickets.some((x) => x.station === t.station && x.state === "ready")) {
+      set({
+        feed: pushFeed(
+          s.feed,
+          `The ${t.dish} is plated and waiting — collect it before you fire another.`,
+          "info",
+          "THE PASS",
+        ),
+      });
       return;
+    }
     // the last 30% of the cook is the sear: fire inside it for the kiss
     // of the pan, fire earlier to free the slot at a cost
     const frac =
@@ -5038,7 +5118,18 @@ export const useGame = create<GameState>((set, get) => ({
 
   eightySix: () => {
     const s = get();
-    if (s.phase !== "service" || s.paused || s.career.night < 5) return;
+    if (s.phase !== "service" || s.paused) return;
+    if (s.career.night < 5) {
+      set({
+        feed: pushFeed(
+          s.feed,
+          "The bin opens on night 5. Until then: cook it, or send it back.",
+          "info",
+          "THE PASS",
+        ),
+      });
+      return;
+    }
     if (s.career.mutator === "no_bin") {
       set({
         feed: pushFeed(
@@ -5050,7 +5141,12 @@ export const useGame = create<GameState>((set, get) => ({
       return;
     }
     const rail = s.tickets.filter((t) => t.state === "rail");
-    if (rail.length === 0) return;
+    if (rail.length === 0) {
+      set({
+        feed: pushFeed(s.feed, "Nothing on the rail to kill.", "info", "THE PASS"),
+      });
+      return;
+    }
     // the oldest docket names the dish. The dish dies.
     const dish = rail[0].dish;
     const station = rail[0].station;
@@ -5215,7 +5311,17 @@ export const useGame = create<GameState>((set, get) => ({
         best = n;
         target = table;
       }
-    if (target < 0) return;
+    if (target < 0) {
+      set({
+        feed: pushFeed(
+          s.feed,
+          "The champagne waits for a table with dockets on the rail.",
+          "info",
+          "THE PASS",
+        ),
+      });
+      return;
+    }
     // carried out there yourself it lands harder — from your hands, not the pass
     const atRoom = s.stance === "room";
     const guests = s.guests.map((g) => ({
@@ -5229,8 +5335,10 @@ export const useGame = create<GameState>((set, get) => ({
     sfx("applause", { pan: tablePan(target) });
     set({
       comped: true,
-      hospitalitySum: s.hospitalitySum + 10,
-      hospitalityCount: s.hospitalityCount + 1,
+      lookedAfter: {
+        ...s.lookedAfter,
+        [target]: Math.min(10, (s.lookedAfter[target] ?? 0) + 8),
+      },
       guests,
       career: { ...s.career, cash: s.career.cash - 20 },
       feed: pushFeed(
@@ -5270,6 +5378,10 @@ export const useGame = create<GameState>((set, get) => ({
     sfx("clatter", { pan: tablePan(target.table), vol: 0.45 });
     set({
       breadAt: s.serviceTime,
+      lookedAfter: {
+        ...s.lookedAfter,
+        [target.table]: Math.min(10, (s.lookedAfter[target.table] ?? 0) + 5),
+      },
       guests: s.guests.map((g) =>
         g.id === target!.id ? { ...g, tellClock: g.tellClock + 14 } : g,
       ),
@@ -5547,6 +5659,17 @@ export const useGame = create<GameState>((set, get) => ({
       }
       if (plate.sear === "golden") sideFlags.golden = true;
       let hospitality = 65;
+      // the gesture lands before the plate does: bread and champagne on a
+      // table make the food that follows read as service, not just cooking
+      const looked = s.lookedAfter[plate.table] ?? 0;
+      if (looked > 0) {
+        hospitality += looked;
+        feed = pushFeed(
+          feed,
+          `Table ${plate.table} was looked after before the plate — it shows (+${looked} service).`,
+          "good",
+        );
+      }
       let req = s.request;
       let ms: { at: number; text: string } | null = null;
       // coursing changes hospitality, never the condition of the food on the plate
@@ -5601,7 +5724,7 @@ export const useGame = create<GameState>((set, get) => ({
         );
       }
       qualitySum += foodQuality;
-      hospitalitySum += hospitality;
+      hospitalitySum += Math.min(100, hospitality);
       hospitalityCount += 1;
       if (!options?.batch) sfx("slam");
       // the hero flourish lands on the core verb: a clean plate leaving the
@@ -6279,6 +6402,17 @@ export const useGame = create<GameState>((set, get) => ({
   smotherFire: (station) => {
     const s = get();
     if (s.phase !== "service" || s.paused) return;
+    // from the keyboard there is no cursor: smother whatever is alight
+    const burning = s.cooks.filter((c) => c.burning);
+    if (station == null) {
+      if (burning.length === 0) {
+        set({
+          feed: pushFeed(s.feed, "Nothing is on fire. Breathe.", "info", "THE PASS"),
+        });
+        return;
+      }
+      station = burning[0].station;
+    }
     const cook = s.cooks.find((c) => c.station === station && c.burning);
     if (!cook) return;
     sfx("slam", { pan: STATION_PAN[station] ?? 0 });
