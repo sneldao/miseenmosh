@@ -1,4 +1,4 @@
-# MISE EN MOSH — Design Doc (living spec, updated 24 Nov 2026)
+# MISE EN MOSH — Design Doc (living spec, updated 2 Dec 2026)
 
 ## Fantasy
 
@@ -821,3 +821,53 @@ Adopted rules:
 - **Arcade slice (goofyfish rule).** Title Menu → ARCADE SLICE (3 MIN):
   fresh night-2 single 150s service, no save, review returns to title.
   The 9-night residency is untouched; the slice is the 3-minute demo.
+
+## Playtest response (2 Dec) — the wall is a slope, and it is visible
+
+Feedback in one breath: *"initially there's nothing to be done, then it ramps up
+crazily fast to overwhelming and juddering, it's not clear what makes a good vs
+a bad service, and does the service ever end?"* Each answer is a cause, not a
+copy tweak.
+
+- **The ramp was a step.** The printer's pace floor snapped to 1.2 s the moment
+  the room filled and stayed there. It now eases in: `floorGap = 1.2 + (1-warm)
+  × 5.8` with `warm = clamp((serviceTime − 5) / 25)`, over the printed pace
+  (N1 `10.5 − t/30`, N≥2 `7.5 − t/25`) × `spawnMul` × `0.8..1.3 rng`. The
+  opening 30 s is slow because the arithmetic says so, not because a flag is on.
+- **The ceiling is a ladder, not nine.** `liveCapFor(night)` =
+  `[4,5,6,7,8,9,9,9,9]` (`MAX_LIVE_DOCKETS`), exported and shared with the scene.
+  At a 55 s docket fuse and ~4 inputs a ticket, a full nine is an action every
+  1.5 s sustained — the exact pressure playtesters called overwhelming. Night 9
+  is the crescendo and gets the full room; night 3 has not taught requests or
+  the 86 yet. The dessert stampede and `expedite` both respect the hold, and
+  waving a docket in at the hold no longer costs the brigade +2 pressure for a
+  ticket the printer refuses. **Balance numbers are the designer's call** — they
+  are in one array for exactly that reason.
+- **A full rail was silent.** The printer had no state of its own, so "full" and
+  "quiet night" looked identical. `PassPrinter.tsx` now shows it: the roller
+  freezes mid-turn, the sheet hangs half-fed and jitters (still under
+  reduced-motion), the lamp pulses amber. Once a night the pass says it in words
+  (`stallAnnounced`, reset at service start) — a machine the player can watch
+  beats a counter they have to read.
+- **Every keyed docket is drawn.** The rail cut to six cards while digits 1–9
+  key `rail[n−1]`, so from night 6 a player could call three orders they were
+  never shown. Nine slots now, 0.34 m pitch, centred on a fixed grid; the torn
+  stub uses the same origin.
+- **The clock is a promise.** `CLOSES IN` counts down instead of up, with a
+  `LAST ORDERS` beat at `SERVICE_LEN − 30`. Service still only ends at
+  `SERVICE_LEN` or when the brigade has walked out — a bad night is not cut
+  short. Nine authored night contracts each have a payoff, the 55 s fuse already
+  empties a collapsing room faster than the printer fills it, and the review is
+  the verdict the night was played for.
+- **"What makes a good service" was never said.** A night-1 hint (lowest
+  priority, < 90 s) states good vs bad service and the 1–9 / F / S / ? keys.
+- **Waiters walked through tables.** Two deep tables sat in the only aisle:
+  guest-b `−7.85 → −7.05`, guest-d `−7.90 → −7.15`, hidden capsule with them.
+  The lane at `z = −8.4` is fixed (a forward lane would put the waiter inside
+  the pass counter), so the tables moved; clearances are now 0.96 m and 1.05 m
+  against the waiter's shoulders. **Arithmetic only — nobody has watched it.**
+- **Judder is not claimed as fixed.** Lower simultaneous dockets and a capped
+  dessert burst are structural, not measured. Two known CPU costs are still
+  open: `RailDockets` re-renders on every `serviceTime` commit to expire one
+  torn stub, and the docket paper is rasterised per ticket at spawn
+  (240×330 canvas, main thread) exactly when the room is busiest.

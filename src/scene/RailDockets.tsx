@@ -9,7 +9,7 @@ import {
   MeshBasicMaterial,
   SRGBColorSpace,
 } from "three";
-import { useGame, type Ticket } from "../game/state";
+import { MAX_LIVE_DOCKETS, useGame, type Ticket } from "../game/state";
 import { PASS_Z } from "./artDirection";
 
 /**
@@ -25,7 +25,10 @@ const STATION_NAME = ["GRILL", "SAUTÉ", "PASTRY"];
 
 const CARD_W = 0.2;
 const CARD_H = 0.27;
-const SLOT = 0.47;
+// pitch, not card width: nine cards have to fit the bar, and the hold reaches
+// nine by night 6. Cards hang close together like paper on a real rail.
+const SLOT = 0.34;
+const RAIL_MID = (MAX_LIVE_DOCKETS - 1) / 2; // index the bar's centre sits on
 const HANG_Y = 1.70;
 const RAIL_X = -2.6; // compact rail, left of the held plate
 const HANG_Z = PASS_Z; // the rail hangs over the pass, so it rides the pass
@@ -297,7 +300,7 @@ function TornStub({ table, dish, slot, at }: { table: number; dish: string; slot
   return (
     // hangs slightly forward of the rail — the live dockets close ranks
     // over the victim's slot, so the stub must sit proud to be seen
-    <group position={[(slot - 2.5) * SLOT + RAIL_X, HANG_Y, HANG_Z + 0.06]}>
+    <group position={[(slot - RAIL_MID) * SLOT + RAIL_X, HANG_Y, HANG_Z + 0.06]}>
       <group ref={swing}>
         <mesh position={[0, -0.012, 0]}>
           <boxGeometry args={[0.038, 0.03, 0.016]} />
@@ -319,7 +322,11 @@ export default function RailDockets() {
   const lastSteal = useGame((s) => s.lastSteal);
   const serviceTime = useGame((s) => s.serviceTime);
 
-  const rail = tickets.filter((t) => t.state === "rail").slice(0, 6);
+  // every rail docket is drawn: digit keys call rail[n-1], so a card the rail
+  // hides is an order the player can key but never see
+  const rail = tickets
+    .filter((t) => t.state === "rail")
+    .slice(0, MAX_LIVE_DOCKETS);
   if (!firstPerson || phase !== "service") return null;
 
   return (
@@ -337,7 +344,7 @@ export default function RailDockets() {
         </mesh>
       ))}
       {rail.map((t, i) => (
-        <group key={t.id} position={[(i - 2.5) * SLOT + RAIL_X, 0, 0]}>
+        <group key={t.id} position={[(i - RAIL_MID) * SLOT + RAIL_X, 0, 0]}>
           <Docket t={t} hotkey={i + 1} />
         </group>
       ))}

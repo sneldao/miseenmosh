@@ -143,6 +143,19 @@ desktop mouse+keyboard, <50MB to first playable (warning), first frame
 - [x] LOD measured (guest-b 70% validates, ~13%); `scripts/lod-characters.mjs` + `docs/perf-lod-note.md`, binaries untouched
 - [x] Arcade slice: 3-min single service from title, review returns to title
 
+## Shipped 2 Dec — playtest response (tests 292/292, build clean)
+
+- [x] Hold ladder `liveCapFor` 4→9 by night (+ `MAX_LIVE_DOCKETS` shared with the scene);
+      dessert stampede and `expedite` respect it
+- [x] Pace floor eased in (7 s at open → 1.2 s over 25 s) instead of stepping to 1.2 s
+- [x] `CLOSES IN` countdown + `LAST ORDERS` beat; bad nights still play to 150 s
+- [x] Night-1 teaching hint: what a good service is, and the keys that make one
+- [x] Waiter lane cleared (deep tables forward, 0.96 m / 1.05 m) — unverified on hardware
+- [x] `PassPrinter`: frozen roller, half-fed sheet, amber lamp, one bark per night
+- [x] Rail draws all nine keyed dockets (0.34 m pitch); digits 7–9 no longer invisible
+- [ ] Judder: measure on hardware that can run the scene (this box cannot)
+- [ ] Rail `serviceTime` re-render + per-spawn docket rasterisation (see perf note)
+
 ## Standing disciplines
 
 - Commit often — clean dev history is the eligibility evidence.

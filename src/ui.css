@@ -484,6 +484,25 @@ button.ticket {
   font-size: 1.05em;
   opacity: 0.92;
 }
+/* the night has an end, and it is close: the last stretch reads as a
+   deadline rather than another readout */
+.status .sval.closing {
+  color: #f0b46a;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .status .sval.closing {
+    animation: closingPulse 1.6s ease-in-out infinite;
+  }
+}
+@keyframes closingPulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.62;
+  }
+}
 .status-extra {
   grid-column: 1 / -1;
   display: flex;
@@ -1022,16 +1041,31 @@ button.ticket {
 }
 /* the near-miss: "you were basically there", said where the next-night
    decision happens — the strongest restart trigger in the business */
+/* the one coaching note gets the one human mark on the slip: a pencil
+   annotation in the margin, not another stats row */
 .review .nearmiss {
-  font-size: 0.82rem;
-  line-height: 1.45;
-  letter-spacing: 0.04em;
-  color: #9a5a14;
-  margin: -0.3rem 0 0.7rem;
+  font-size: 0.84rem;
+  line-height: 1.4;
+  letter-spacing: 0.02em;
+  color: #8a5a12;
+  margin: 0.1rem 0 0.85rem;
+  padding: 0.1rem 0 0.1rem 0.7rem;
+  border-left: 2px solid rgba(154, 90, 20, 0.45);
   font-style: italic;
+  font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  transform: rotate(-1.1deg);
+  transform-origin: left center;
 }
 .review .nearmiss.record {
   color: #7a3c0c;
+  border-left-color: rgba(122, 60, 12, 0.5);
+  transform: rotate(-0.6deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .review .nearmiss,
+  .review .nearmiss.record {
+    transform: none;
+  }
 }
 /* the ghost target beside the live streak: best ×N on the wall */
 .ghost-target {
@@ -2819,6 +2853,60 @@ button.ccard {
 .qcook .cname {
   font-size: 0.78rem;
   font-weight: 700;
+}
+/* one beat open at a time: the strip itself is the progress indicator, so
+   "how much is left" reads spatially instead of as a scroll */
+.beat-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  justify-content: center;
+  border-top: 1px dashed #a8874f;
+  border-bottom: 1px dashed #a8874f;
+  padding: 0.5rem 0;
+  margin: 0.8rem 0 0.6rem;
+}
+.beat-tab {
+  font: inherit;
+  font-size: 0.66rem;
+  letter-spacing: 0.12em;
+  color: #7a6438;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  padding: 0.3rem 0.55rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+}
+.beat-tab:hover {
+  color: #33240f;
+  border-color: rgba(168, 135, 79, 0.5);
+}
+.beat-tab.on {
+  color: #33240f;
+  font-weight: 700;
+  border-color: #a8874f;
+  background: rgba(168, 135, 79, 0.16);
+}
+.beat-mark {
+  font-size: 0.7rem;
+}
+.beat-tab.done {
+  color: #4d7030;
+}
+.beat-tabs .beat-tab:focus-visible {
+  outline: 1px solid #6a552e;
+  outline-offset: 1px;
+}
+.beat-body {
+  margin: 0.2rem 0 0.5rem;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .beat-body {
+    animation: briefIn 0.28s cubic-bezier(0.2, 0, 0.2, 1);
+  }
 }
 .qmeal {
   margin: 0.8rem 0;

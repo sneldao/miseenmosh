@@ -81,3 +81,23 @@ them per identical geometry+material is the change that removes draws rather
 than shaving their cost. Do it with `?stats=1` open, one cluster at a time, and
 re-read the number after each; the clusters the instrument prints are already
 sorted by where they sit.
+
+## 2 Dec additions — what they cost, and what is still unmeasured
+
+The playtest response added a `PassPrinter` prop (6 small meshes, no lights, no
+shadow casters beyond its body) and widened the rail from 6 to 9 docket cards at
+peak. Both are draws, not passes: +6 and +3 against a measured 372 at the time
+of the note above, so re-read `?stats=1` rather than assuming.
+
+Two CPU costs named in the same pass are **not** fixed, and both land exactly
+when the room is busiest:
+
+- `RailDockets` subscribes to `serviceTime` only to expire one torn stub, so the
+  whole rail (and every docket's `useFrame` registration) re-renders on each
+  10 Hz commit. Read the clock inside a frame loop instead.
+- `docketTexture` rasterises a 240×330 canvas with 220 speckle rects per ticket
+  **at spawn**, on the main thread, plus a texture upload. Pre-render the paper
+  once at boot and blit, or pool by dish/table and stamp the `#id` separately.
+
+Neither has a measurement behind it on this machine — the scene cannot be run
+here — so both are structural claims until someone benches them.

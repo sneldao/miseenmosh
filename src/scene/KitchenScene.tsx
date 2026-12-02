@@ -28,6 +28,7 @@ import BrigadeKitchen from "./BrigadeKitchen";
 import CommisRunner, { TrayBoard } from "./CommisRunner";
 import PorterRunner from "./PorterRunner";
 import PlateCorrection from "./PlateCorrection";
+import PassPrinter from "./PassPrinter";
 import KitchenEquipment from "./equipment/KitchenEquipment";
 import StaticMerge from "./StaticMerge";
 import { COPPER, INK, LINE_SHIFT, LOOK, MUSTARD, PASS_Z, PETROL, STATION_X, VERMILION, signTexture, useReducedMotion } from "./artDirection";
@@ -866,6 +867,7 @@ export default function KitchenScene() {
       <Steam />
       <HangingPans />
       <RailDockets />
+      <PassPrinter />
       <SpeechBubble />
       <Ambience />
       <DiningRoom />

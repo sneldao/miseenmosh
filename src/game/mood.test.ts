@@ -5,6 +5,7 @@ import {
   SPIKE_DECAY,
   type MoodInputs,
 } from "./mood";
+import { MAX_LIVE_DOCKETS, liveCapFor } from "./state";
 
 vi.mock("./sound", () => ({
   sfx: vi.fn(),
@@ -265,6 +266,84 @@ describe("pacing floor — a no-empty guard", () => {
     toService({ tickets: [railTicket(1), railTicket(2)] });
     useGame.getState().tick(0.1);
     expect(useGame.getState().nextTicketIn).toBeGreaterThan(1.2);
+  });
+
+  it("eases in — just after the opening the floor is slow, not 1.2 s", () => {
+    toService({ serviceTime: 8, tickets: [railTicket(1)] });
+    useGame.getState().tick(0.1);
+    expect(useGame.getState().nextTicketIn).toBeGreaterThan(3);
+  });
+
+  // the hold tracks the night arc: n + 3, capped at the full room of nine
+  describe("the room's hold", () => {
+    const holds = [4, 5, 6, 7, 8, 9, 9, 9, 9];
+
+    holds.forEach((hold, i) => {
+      const night = i + 1;
+      it(`night ${night} holds ${hold} dockets`, () => {
+        useGame.setState({
+          career: { ...useGame.getState().career, night },
+        });
+        const rail = (n: number) =>
+          Array.from({ length: n }, (_, k) => railTicket(k + 1));
+
+        // at the hold, the printer waits
+        toService({ tickets: rail(hold), nextTicketIn: 0 });
+        useGame.getState().tick(0.1);
+        expect(
+          useGame.getState().tickets.filter((t) => t.state !== "done").length,
+        ).toBe(hold);
+
+        // one below it, the next docket lands
+        toService({ tickets: rail(hold - 1), nextTicketIn: 0 });
+        useGame.getState().tick(0.1);
+        expect(
+          useGame.getState().tickets.filter((t) => t.state !== "done").length,
+        ).toBe(hold);
+      });
+    });
+  });
+
+  // a full rail used to be the same silence as a quiet night
+  describe("the printer at the hold", () => {
+    const said = (g: Game) =>
+      g
+        .getState()
+        .feed.filter((f) => f.text.includes("nowhere to put another")).length;
+
+    it("says the rail is full once, not every tick", () => {
+      useGame.setState({
+        career: { ...useGame.getState().career, night: 1 },
+      });
+      toService({
+        tickets: [1, 2, 3, 4].map((id) => railTicket(id)),
+        nextTicketIn: 0,
+        feed: [],
+      });
+      useGame.getState().tick(0.1);
+      expect(said(useGame)).toBe(1);
+      useGame.getState().tick(0.1);
+      expect(said(useGame)).toBe(1);
+    });
+
+    it("stays quiet while there is room on the rail", () => {
+      useGame.setState({
+        career: { ...useGame.getState().career, night: 1 },
+      });
+      toService({
+        tickets: [1, 2, 3].map((id) => railTicket(id)),
+        nextTicketIn: 0,
+        feed: [],
+      });
+      useGame.getState().tick(0.1);
+      expect(said(useGame)).toBe(0);
+    });
+
+    it("the rail can draw every docket the hold allows", () => {
+      for (let night = 1; night <= 9; night++) {
+        expect(liveCapFor(night)).toBeLessThanOrEqual(MAX_LIVE_DOCKETS);
+      }
+    });
   });
 
   it("the finale is excluded — the last 40 s stay authored", () => {

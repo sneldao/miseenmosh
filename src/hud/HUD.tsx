@@ -1,4 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  KeyboardEvent as ReactKeyboardEvent,
+  ReactElement,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   useGame,
   tierName,
@@ -11,6 +18,7 @@ import {
   consumeBriefingBookRequest,
   Stance,
   STANCE_ORDER,
+  SERVICE_LEN,
 } from "../game/state";
 import { deriveMood, spikeStrengths } from "../game/mood";
 import { stageOfCook } from "../game/brigadeBT";
@@ -1551,15 +1559,160 @@ function HouseRuleChoice() {
   );
 }
 
+/** The family meal is one beat among several — it owns its own pick so the
+ *  briefing doesn't carry state for a panel that may be closed. */
+function FamilyMeal() {
+  const career = useGame((s) => s.career);
+  const meal = useGame((s) => s.meal);
+  const [picked, setPicked] = useState<number | null>(null);
+  const mealDone = (career.mealNight ?? -1) >= career.night;
+  return (
+    <div className="qmeal">
+      <div className="mhead">FAMILY MEAL — after last night</div>
+      {mealDone ? (
+        <div className="ltaken">
+          bowls licked. yesterday stays yesterday.
+        </div>
+      ) : (
+        <div className="qmeal-row">
+          {[
+            { label: "RAISE A TOAST", i: 0 },
+            { label: "SHARE THE CRISPY BIT", i: 1 },
+            { label: "EAT QUIETLY", i: 2 },
+            ...((career.lastReview?.avgQuality ?? 100) < 58 &&
+            (career.lastReview?.walkoutNames?.length ?? 0) === 0
+              ? [
+                  {
+                    label: "EAT THE CRISPY BIT YOURSELF",
+                    i: 3,
+                    chefEatsFirst: true,
+                  },
+                ]
+              : []),
+          ].map(
+            ({
+              label,
+              i,
+              chefEatsFirst,
+            }: {
+              label: string;
+              i: number;
+              chefEatsFirst?: boolean;
+            }) => (
+              <button
+                key={i}
+                className={`btn lbtn ${picked === i ? "picked" : ""}${chefEatsFirst ? " chef-eats" : ""}`}
+                disabled={picked !== null}
+                onClick={() => {
+                  meal(i);
+                  setPicked(i);
+                }}
+              >
+                {label}
+              </button>
+            ),
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function QuickBrief({ onBook }: { onBook: () => void }) {
   const career = useGame((s) => s.career);
   const cooks = useGame((s) => s.cooks);
-  const meal = useGame((s) => s.meal);
+  const feud = useGame((s) => s.feud);
   const startService = useGame((s) => s.startService);
   const canSave = useGame((s) => s.canSave);
   const v = VENUES[career.venue];
   const mealDone = (career.mealNight ?? -1) >= career.night;
-  const [picked, setPicked] = useState<number | null>(null);
+  const side = sideOrderFor(career.night);
+  const recipeDone = (career.recipeHistory ?? []).some(
+    (e) => e.night === career.night,
+  );
+  // the contract only needs an answer on the nights it actually asks one
+  const contractDone =
+    (career.night !== 4 || career.attentionNight === 4) &&
+    (career.night !== 6 || career.recovery?.night === 6) &&
+    (career.night !== 7 || !!career.seating101);
+
+  // One beat open at a time, in a fixed order. The strip is the progress
+  // indicator — how much is left is spatial, not a scroll — and the first
+  // beat still waiting on an answer is the one that opens.
+  const beats: { id: string; label: string; done: boolean; body: ReactElement }[] =
+    [
+      {
+        id: "contract",
+        label: "CONTRACT",
+        done: contractDone,
+        body: <NightContractCard />,
+      },
+    ];
+  if (career.night >= 2)
+    beats.push({
+      id: "recipe",
+      label: "WELLINGTON",
+      done: recipeDone,
+      body: <RecipeRow />,
+    });
+  if (side)
+    beats.push({
+      id: "side",
+      label: "SIDE ORDER",
+      done: false,
+      body: (
+        <div className="side-order">
+          <div className="mhead">TONIGHT'S SIDE ORDER</div>
+          {side.text}
+          <span className="cost"> · +{side.pay} ego if it lands</span>
+        </div>
+      ),
+    });
+  if (feud)
+    beats.push({
+      id: "feud",
+      label: "PROBLEM",
+      done: feud.resolved,
+      body: <FeudPanel />,
+    });
+  if (career.night === 2)
+    beats.push({
+      id: "rule",
+      label: "HOUSE RULE",
+      done: !!career.mutator,
+      body: <HouseRuleChoice />,
+    });
+  beats.push({
+    id: "meal",
+    label: "FAMILY MEAL",
+    done: mealDone,
+    body: <FamilyMeal />,
+  });
+
+  const [open, setOpen] = useState(
+    () => (beats.find((b) => !b.done) ?? beats[0]).id,
+  );
+  const active = beats.find((b) => b.id === open) ?? beats[0];
+  // roving tabindex needs roving keys, or the closed beats become
+  // keyboard-unreachable — arrows walk the strip, as the role promises
+  const onTabKey = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    const i = beats.findIndex((b) => b.id === active.id);
+    const step =
+      e.key === "ArrowRight" || e.key === "ArrowDown"
+        ? 1
+        : e.key === "ArrowLeft" || e.key === "ArrowUp"
+          ? -1
+          : 0;
+    let next: number | null = null;
+    if (step) next = (i + step + beats.length) % beats.length;
+    else if (e.key === "Home") next = 0;
+    else if (e.key === "End") next = beats.length - 1;
+    if (next === null) return;
+    e.preventDefault();
+    const id = beats[next].id;
+    setOpen(id);
+    document.getElementById(`beat-tab-${id}`)?.focus();
+  };
   return (
     <div className="brief-wrap">
       <div className="brief quick-brief">
@@ -1597,67 +1750,37 @@ function QuickBrief({ onBook }: { onBook: () => void }) {
             </div>
           ))}
         </div>
-        {career.night >= 2 && <RecipeRow />}
-        <NightContractCard />
-        {(() => {
-          const side = sideOrderFor(career.night);
-          return side ? (
-            <div className="side-order">
-              <div className="mhead">TONIGHT'S SIDE ORDER</div>
-              {side.text}
-              <span className="cost"> · +{side.pay} ego if it lands</span>
-            </div>
-          ) : null;
-        })()}
-        <FeudPanel />
-        {career.night === 2 && <HouseRuleChoice />}
-        <div className="qmeal">
-          <div className="mhead">FAMILY MEAL — after last night</div>
-          {mealDone ? (
-            <div className="ltaken">
-              bowls licked. yesterday stays yesterday.
-            </div>
-          ) : (
-            <div className="qmeal-row">
-              {[
-                { label: "RAISE A TOAST", i: 0 },
-                { label: "SHARE THE CRISPY BIT", i: 1 },
-                { label: "EAT QUIETLY", i: 2 },
-                ...((career.lastReview?.avgQuality ?? 100) < 58 &&
-                (career.lastReview?.walkoutNames?.length ?? 0) === 0
-                  ? [
-                      {
-                        label: "EAT THE CRISPY BIT YOURSELF",
-                        i: 3,
-                        chefEatsFirst: true,
-                      },
-                    ]
-                  : []),
-              ].map(
-                ({
-                  label,
-                  i,
-                  chefEatsFirst,
-                }: {
-                  label: string;
-                  i: number;
-                  chefEatsFirst?: boolean;
-                }) => (
-                  <button
-                    key={i}
-                    className={`btn lbtn ${picked === i ? "picked" : ""}${chefEatsFirst ? " chef-eats" : ""}`}
-                    disabled={picked !== null}
-                    onClick={() => {
-                      meal(i);
-                      setPicked(i);
-                    }}
-                  >
-                    {label}
-                  </button>
-                ),
-              )}
-            </div>
-          )}
+        <div
+          className="beat-tabs"
+          role="tablist"
+          aria-label="Tonight's beats"
+          onKeyDown={onTabKey}
+        >
+          {beats.map((b) => (
+            <button
+              key={b.id}
+              role="tab"
+              id={`beat-tab-${b.id}`}
+              aria-selected={b.id === active.id}
+              aria-controls={`beat-panel-${b.id}`}
+              tabIndex={b.id === active.id ? 0 : -1}
+              className={`beat-tab${b.id === active.id ? " on" : ""}${b.done ? " done" : ""}`}
+              onClick={() => setOpen(b.id)}
+            >
+              <span className="beat-mark" aria-hidden>
+                {b.done ? "✓" : "•"}
+              </span>
+              {b.label}
+            </button>
+          ))}
+        </div>
+        <div
+          className="beat-body"
+          role="tabpanel"
+          id={`beat-panel-${active.id}`}
+          aria-labelledby={`beat-tab-${active.id}`}
+        >
+          {active.body}
         </div>
         {!canSave && (
           <div className="bwarn">
@@ -2544,6 +2667,8 @@ export default function HUD() {
   const misses = useGame((s) => s.misses);
   const ego = useGame((s) => s.ego);
   const serviceTime = useGame((s) => s.serviceTime);
+  // never a number the player has to interpret: how long until the doors shut
+  const closesIn = Math.max(0, SERVICE_LEN - serviceTime);
   const runner = useGame((s) => s.runner);
   const request = useGame((s) => s.request);
   const comped = useGame((s) => s.comped);
@@ -2923,6 +3048,12 @@ export default function HUD() {
                   serviceTime < 100 && {
                     text: "Spot the inspector — click them.",
                   },
+                // lowest priority: only speaks when nothing is live, which is
+                // exactly the moment a new player says "what am I meant to do"
+                career.night === 1 &&
+                  serviceTime < 90 && {
+                    text: "Good service: dockets called before they burn, fired at the gold, the inspector spotted. Bad: a cold plate, or a table left hanging until it walks. Keys: 1–9 call · F fire/collect · S serve · ? for all.",
+                  },
               ].filter((h): h is { text: string; urgent?: boolean } => !!h);
               return hints.slice(0, 2).map((h) => (
                 <div
@@ -2955,10 +3086,12 @@ export default function HUD() {
                 <span className="sval">{Math.round(ego)}</span>
               </span>
               <span className="stat">
-                <span className="slabel">CLOCK</span>
-                <span className="sval">
-                  {Math.floor(serviceTime / 60)}:
-                  {String(Math.floor(serviceTime % 60)).padStart(2, "0")}
+                <span className="slabel">
+                  {closesIn <= 40 ? "LAST ORDERS" : "CLOSES IN"}
+                </span>
+                <span className={`sval${closesIn <= 40 ? " closing" : ""}`}>
+                  {Math.floor(closesIn / 60)}:
+                  {String(Math.floor(closesIn % 60)).padStart(2, "0")}
                 </span>
               </span>
               <span className="stat">

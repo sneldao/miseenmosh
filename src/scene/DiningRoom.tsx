@@ -425,6 +425,11 @@ function Waiter() {
   // waypoint walk: sweep the floor behind the seated row, pausing to serve
   // at whatever x the guests actually sit. The path returns on itself so
   // the loop wraps on the far side, never teleports across the window.
+  //
+  // Lane z = -8.4 is the aisle behind the tables — the far wall's inner face
+  // is at -9.45 and the deepest diner is at about -7.5, so the body has ~0.9 m
+  // either side. Anything that moves the seat row back has to move with it, or
+  // the waiter walks through the diners again.
   const stops = [-4.25, -1.7, 0.45, 2.65, 4.35, 2.65, 0.45, -1.7];
   useFrame((_, dt) => {
     const st = useGame.getState();
@@ -625,8 +630,13 @@ export default function DiningRoom() {
       {/* Evenly spaced and evenly deep is the whole reason five guests still
           read as a brigade row: the eye gets a grid and a grid is staff. The
           tables are now set at intervals that do not repeat and at depths from
-          6.0 to 7.9 m, so perspective alone gives three apparent sizes and the
-          window stops looking like a second line-up. */}
+          6.0 to 7.5 m, so perspective alone gives three apparent sizes and the
+          window stops looking like a second line-up.
+          The back of the row is where the waiter walks (lane z = -8.4, see
+          Waiter). Nothing seated may reach into it: the two deep tables used
+          to sit at -8.1 and -8.2 and the waiter walked through their diners,
+          which reads as walking through the tables. Keep the deepest body no
+          further back than about -7.5. */}
       {/* Rodin-pipeline cast: generated → rigged → decimated (scripts/rodin/).
           Each guest plays a distinct clip set so the row reads as people, not
           a chorus line, and crossfades to a reaction clip while their tell is
@@ -635,13 +645,13 @@ export default function DiningRoom() {
       <group position={[-4.25, 0, -6.5]} scale={1.02}>
         <GuestGLB id={0} file="guest-a" base="human_000025" tell="human_000056" position={[0, 0.26, 0]} rotation={[0, Math.PI, 0]} scale={0.9} />
       </group>
-      <group position={[-1.7, 0, -7.85]} scale={0.9}>
+      <group position={[-1.7, 0, -7.05]} scale={0.9}>
         <GuestGLB id={1} file="guest-b" base="human_000085" tell="human_000080" position={[0, 0.26, -0.3]} rotation={[0, Math.PI, 0]} scale={0.9} />
       </group>
       <group position={[0.45, 0, -6.05]} scale={1.1}>
         <GuestGLB id={2} file="guest-c" base="human_000085" tell="human_000080" fight="human_000050" makeup="human_000025" position={[0, 0.26, 0.06]} rotation={[0, Math.PI, 0]} scale={0.9} />
       </group>
-      <group position={[2.65, 0, -7.9]} scale={0.86}>
+      <group position={[2.65, 0, -7.15]} scale={0.86}>
         <GuestGLB id={3} file="guest-d" base="human_000041" tell="human_000025" fight="human_000050" makeup="human_000085" position={[0, 0.26, -0.34]} rotation={[0, Math.PI, 0]} scale={0.9} />
       </group>
       <group position={[4.35, 0, -6.6]} scale={1.05}>
@@ -649,7 +659,7 @@ export default function DiningRoom() {
       </group>
       <Guest id={0} x={-4.25} z={-6.5} y={0} scale={1.02} venue={venue} visible={false} />
       <Guest id={2} x={0.45} z={-6.05} y={0.06} scale={1.1} venue={venue} visible={false} />
-      <Guest id={3} x={2.65} z={-7.9} y={-0.34} scale={0.86} venue={venue} visible={false} />
+      <Guest id={3} x={2.65} z={-7.15} y={-0.34} scale={0.86} venue={venue} visible={false} />
       <Guest id={4} x={4.35} z={-6.6} y={-0.12} scale={1.05} venue={venue} visible={false} />
     </group>
   );

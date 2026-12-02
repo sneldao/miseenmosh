@@ -289,7 +289,23 @@ export const VENUES = [
   },
 ];
 
-const SERVICE_LEN = 150;
+export const SERVICE_LEN = 150;
+/** how many dockets the room will hold at once, by night — the wall the
+ *  player hits when the printer outruns the brigade.
+ *
+ *  It tracks the night arc (n + 3, capped at 9) rather than jumping to the
+ *  ceiling: at a 55 s docket fuse and ~4 inputs a ticket, a full room of nine
+ *  is an action every 1.5 s sustained, which is the exact pressure players
+ *  called overwhelming. Night 9 is the crescendo and gets the full room; night
+ *  3 has not taught requests or the 86 yet, so it does not. */
+const LIVE_CAP_BY_NIGHT = [4, 5, 6, 7, 8, 9, 9, 9, 9];
+export function liveCapFor(night: number): number {
+  const i = Math.min(LIVE_CAP_BY_NIGHT.length - 1, Math.max(0, night - 1));
+  return LIVE_CAP_BY_NIGHT[i];
+}
+/** the most dockets the rail can ever carry — the scene lays the rail out for
+ *  this many slots, so a change here needs the rail's pitch changed with it */
+export const MAX_LIVE_DOCKETS = 9;
 
 /** deep compare used to preserve array identity when a fixed-step tick leaves
  *  an entity collection materially untouched */
@@ -977,6 +993,8 @@ interface GameState {
   lastSteal: { table: number; dish: string; slot: number; at: number } | null;
   barkAt: number;
   criticAnnounced: boolean;
+  /** the rail hit its hold and the printer was refused — said once a night */
+  stallAnnounced: boolean;
   criticServed: number;
   criticQ: number;
   criticHospitalityQ: number;
@@ -1761,6 +1779,7 @@ export const useGame = create<GameState>((set, get) => ({
   lastSteal: null,
   barkAt: 16,
   criticAnnounced: false,
+  stallAnnounced: false,
   criticServed: 0,
   criticQ: 0,
   criticHospitalityQ: 0,
@@ -2285,6 +2304,7 @@ export const useGame = create<GameState>((set, get) => ({
       lastSteal: null,
       barkAt: coldOpen ? 8 + rng() * 6 : 16 + rng() * 10,
       criticAnnounced: false,
+      stallAnnounced: false,
       criticServed: 0,
       criticQ: 0,
       criticHospitalityQ: 0,
@@ -3076,6 +3096,7 @@ export const useGame = create<GameState>((set, get) => ({
       rivalIdx,
       criticAnnounced,
     } = s;
+    let stallAnnounced = s.stallAnnounced;
     let flyingAnnounced = s.flyingAnnounced;
     let career = s.career;
     const liveEarly = s.cooks.filter((c) => !c.walkedOut);
@@ -3653,6 +3674,9 @@ export const useGame = create<GameState>((set, get) => ({
       folkloreDone = false;
     }
 
+    const live = tickets.filter((t) => t.state !== "done").length;
+    const liveCap = liveCapFor(s.career.night);
+
     // --- dessert course: one-time stampede, then faster printer ---
     if (!dessertDone && serviceTime >= DESSERT_AT) {
       dessertDone = true;
@@ -3662,13 +3686,15 @@ export const useGame = create<GameState>((set, get) => ({
         "drama",
       );
       sfx("sting");
-      for (let i = 0; i < 3; i++)
+      // the stampede is a beat, not a wall: it never fills past the night's cap
+      const room = Math.max(0, liveCap - live);
+      for (let i = 0; i < Math.min(3, room); i++)
         tickets.push(spawnTicket(rng, criticTable, s.career.restedDish));
     }
 
-    // --- new tickets ---
-    const live = tickets.filter((t) => t.state !== "done").length;
-    if (nextTicketIn <= 0 && live < 9) {
+    // --- new tickets --- (recount: the dessert beat may just have filled the room)
+    const liveNow = tickets.filter((t) => t.state !== "done").length;
+    if (nextTicketIn <= 0 && liveNow < liveCap) {
       const t = spawnTicket(rng, criticTable, s.career.restedDish);
       tickets.push(t);
       // the printer lives at the right of the pass — hear it land there
@@ -3686,18 +3712,48 @@ export const useGame = create<GameState>((set, get) => ({
       const pace =
         s.career.night === 1 ? 10.5 - serviceTime / 30 : 7.5 - serviceTime / 25;
       nextTicketIn = Math.max(floor, pace) * s.spawnMul * (0.8 + rng() * 0.5);
+    } else if (nextTicketIn <= 0 && liveNow >= liveCap && !stallAnnounced) {
+      // the hold is the wall, and a full rail used to be the same silence as a
+      // quiet night. Say it once — the printer's lamp keeps saying it after.
+      stallAnnounced = true;
+      feed = pushFeed(
+        feed,
+        `The printer catches — ${liveCap} dockets on the rail and nowhere to put another. Clear one.`,
+        "drama",
+        "THE PASS",
+      );
+      sfx("rattle", { pan: 0.42, vol: 0.4 });
+    }
+
+    // --- last orders: the room says the night has a shape, once ---
+    if (s.serviceTime < SERVICE_LEN - 30 && serviceTime >= SERVICE_LEN - 30) {
+      feed = pushFeed(
+        feed,
+        "LAST ORDERS — thirty seconds, then the doors close and the receipts print.",
+        "info",
+      );
+      sfx("bell");
     }
 
     // --- pacing floor: a no-empty guard, not a busyness generator. Only
     // rail + plating count as work-bearing — ready/pass plates are already
     // cooked and idle. The opening early-returns above (inviolate); the
     // finale (last 40 s) stays authored. It spawns pending tickets only —
-    // calling them is still the player's verb. ---
+    // calling them is still the player's verb.
+    //
+    // It eases in rather than switching on. Coming out of the authored
+    // opening, the room went from two plates you are taught to press, to the
+    // floor's 1.2 s cadence, in one beat — which is exactly the whiplash
+    // players reported: nothing to do, then drowning. The floor now narrows
+    // from 7 s to 1.2 s across the first half minute of the night, so the ramp
+    // is a slope and not a step. ---
     if (serviceTime <= SERVICE_LEN - 40) {
       const workBearing = tickets.filter(
         (t) => t.state === "rail" || t.state === "plating",
       ).length;
-      if (workBearing < 2) nextTicketIn = Math.min(nextTicketIn, 1.2);
+      const warm = Math.min(1, Math.max(0, (serviceTime - 5) / 25));
+      const floorGap = 1.2 + (1 - warm) * 5.8;
+      if (workBearing < 2) nextTicketIn = Math.min(nextTicketIn, floorGap);
     }
 
     // --- BEEFCAKES does something unforgivable — and this time he sends a body ---
@@ -4385,6 +4441,7 @@ export const useGame = create<GameState>((set, get) => ({
         dessertDone,
         career,
         nextTicketIn,
+        stallAnnounced,
         barkAt,
         rivalIdx,
         rivalAt,
@@ -4462,6 +4519,7 @@ export const useGame = create<GameState>((set, get) => ({
       guests: unchanged(s.guests, guests) ? s.guests : guests,
       feed: unchanged(s.feed, feed) ? s.feed : feed,
       nextTicketIn,
+      stallAnnounced,
       serviceTime,
       sideFlags: fireIgnited ? { ...s.sideFlags, fire: true } : s.sideFlags,
       ego,
@@ -5303,7 +5361,9 @@ export const useGame = create<GameState>((set, get) => ({
     )
       return;
     const live = s.tickets.filter((t) => t.state !== "done").length;
-    if (s.nextTicketIn <= 0.5 || live >= 9) return;
+    // waving one in is pointless (and costs the brigade +2 pressure) when the
+    // room is already at the night's hold
+    if (s.nextTicketIn <= 0.5 || live >= liveCapFor(s.career.night)) return;
     set({
       nextTicketIn: 0,
       cooks: s.cooks.map((c) =>
