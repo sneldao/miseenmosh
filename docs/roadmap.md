@@ -150,7 +150,14 @@ desktop mouse+keyboard, <50MB to first playable (warning), first frame
 - [x] Pace floor eased in (7 s at open → 1.2 s over 25 s) instead of stepping to 1.2 s
 - [x] `CLOSES IN` countdown + `LAST ORDERS` beat; bad nights still play to 150 s
 - [x] Night-1 teaching hint: what a good service is, and the keys that make one
-- [x] Waiter lane cleared (deep tables forward, 0.96 m / 1.05 m) — unverified on hardware
+- [x] Waiter lane cleared (deep tables forward, 0.96 m / 1.05 m) — unverified on
+      hardware. Re-read from `DiningRoom.tsx` on 2 Dec: the waiter's lane is
+      z = -8.4, the deepest seated guest now resolves to about z = -7.44
+      (group -7.15, local offset -0.34 at 0.86 scale), the two old -8.1/-8.2
+      tables are gone, and the far wall's inner face is -9.45 — so by placement
+      the lane clears by roughly 0.9 m and the walk-through cannot recur from
+      coordinates. What still needs eyes is the rigged body's real bounds
+      (coat, arm, tray swing) overhanging those numbers
 - [x] `PassPrinter`: frozen roller, half-fed sheet, amber lamp, one bark per night
 - [x] Rail draws all nine keyed dockets (0.34 m pitch); digits 7–9 no longer invisible
 - [ ] Judder: measure on hardware (this box cannot — software WebGL holds
