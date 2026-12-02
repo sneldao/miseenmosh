@@ -153,7 +153,10 @@ desktop mouse+keyboard, <50MB to first playable (warning), first frame
 - [x] Waiter lane cleared (deep tables forward, 0.96 m / 1.05 m) — unverified on hardware
 - [x] `PassPrinter`: frozen roller, half-fed sheet, amber lamp, one bark per night
 - [x] Rail draws all nine keyed dockets (0.34 m pitch); digits 7–9 no longer invisible
-- [ ] Judder: measure on hardware that can run the scene (this box cannot)
+- [ ] Judder: measure on hardware (this box cannot — software WebGL holds
+      0.6 fps regardless of content). Per-frame draw load read live from the
+      renderer on 2 Dec: **373 calls, 1,987,427 triangles, 331 geometries,
+      85 textures, 31 programs** — the triangle count is the place to look
 - [ ] Rail `serviceTime` re-render + per-spawn docket rasterisation (see perf note)
 
 ## Contest track — Z-Axis, closes 24 Jan
