@@ -36,8 +36,12 @@ two entry forms.
 - Making-of video(s) → Behind-The-Scenes division (1–10 min) + doubles as
   proof-of-use for the Meshy / ElevenLabs creative-tool awards.
 - Chimera Dimitri take (`film/zaxis-video-01/chimera-test/`, 8 s, 22.5K
-  credits) → cold open for a Z-Axis reach slot; if it passes watch-through,
-  the same take can open the BTS cut. One take, two surfaces — no re-render.
+  credits) → **BTS only.** It was tested as a cold open for slot 01 on 2 Dec
+  and rejected: one deadpan talking head is the opposite of the Ramsay ×
+  Ratatouille register, and the reach slots now run ensemble-not-monologue
+  ([z-axis-video-01](../z-axis-video-01.md)). The take still earns its credits
+  in the 1–10 min behind-the-scenes cut as the voice/pipeline beat; it does not
+  open a reach slot unless a later slot is decided to want a talking head.
 - Rule within Chroma: each *project* enters only one category; different cuts
   count as different projects. Z-Axis (Meshy) and Chroma (ElevenLabs) are
   separate contests with no exclusivity conflict.

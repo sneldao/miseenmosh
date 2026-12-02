@@ -1,9 +1,10 @@
 # Video 01 — "the chef has been asked to leave his own restaurant"
 
-Slot 01 of 10. TikTok first. Catastrophe format, not making-of: slot 01's job
-is reach, and the pipeline story gets its own slots later. Terms and platform
-rationale: [research/z-axis.md](research/z-axis.md). Gate and ledger:
-[devlog/build-in-public.md](devlog/build-in-public.md).
+Film 01 of the campaign — it spends one of ten contest slots, booked as slot 07
+in the [ledger](devlog/build-in-public.md). TikTok first. Catastrophe format,
+not making-of: this film's job is reach, and the pipeline story gets its own
+slots later. Terms and platform rationale:
+[research/z-axis.md](research/z-axis.md).
 
 ## The one sentence
 
@@ -78,6 +79,12 @@ generated characters playing generated clips, so the claim is demonstrated
 rather than asserted. Do not cut to a turntable or a Meshy UI — that is a
 making-of move and belongs in slots 07–08.
 
+Walkouts are morale, not a button: cooks start at 70 and walk at 12, so seven
+full-charge screams empty the brigade together, and an over-held scream is what
+produces the flinch in shot 2. Anwar's keepsake can make him stay once — cut
+that take. Both recipes, with the exact numbers, are in the capture brief so the
+contractor is not guessing at the hero shot.
+
 ## Caption
 
 ```
@@ -102,9 +109,17 @@ play it (desktop, keyboard): https://opengame.io/g/9i7mjkmdx4
 |---|---|
 | `docs/devlog/media/night1-chaos-clip.mp4` | 15 s but **12 fps** — too choppy for a hero clip; useful as an animatic only (it predates the printer, the closing clock and the new rail) |
 | `film/heygen-contest/qualifying-clips/shot_01_ticket_storm.mp4` | AI-generated ticket storm, not the game — b-roll at best, and it would muddy an "AI 3D" claim with an "AI video" one |
-| 60 fps gameplay capture | **missing** — this machine cannot hold the frame rate |
+| 60 fps gameplay capture | **missing** — this machine cannot hold the frame rate (the scene is ~2.0M triangles / 373 draw calls per frame; software rendering gives 0.6 fps) |
 | first cut | `film/zaxis-video-01/zaxis-01-animatic.mp4` — 1080×1920, 25 s, silent; 12 fps footage and an older receipt card, so timing only. Status notes: `film/zaxis-video-01/NOTES.md` (untracked) |
 | The receipt card, the flinch, the walkout | all in the build, all capturable |
+
+**Everything under `film/` and `music/` is local to this machine and not in the
+repo** (the folder 404s on GitHub). That includes the animatic first cut, the
+eight staged ElevenLabs SFX, the three fal music takes, the Chimera test and
+the mix map in `NOTES.md`. Until those are committed — or the takes are
+re-generated from `music/gen.py` + `jobs.json` — nobody else can rebuild or
+review the cut, and the "one take, two surfaces" reuse depends on an asset only
+this box has.
 
 ## Audio is staged, mix map is set
 
