@@ -259,3 +259,11 @@ first 90 seconds and the cold open changes what it sees.
 - Same draco `missing-ref` heuristic as before — still a false positive
   (registered decoder path, no draco-compressed GLBs ship).
 - Quota after this deploy: 4 deploys left today.
+- **2 Dec** — release `38a8dbd8` (playtest response: night-scaled docket hold,
+  eased pace floor, `CLOSES IN` countdown + `LAST ORDERS`, pass-printer stall,
+  rail at nine cards, waiter aisle cleared) reviewed and **published itself**
+  as SUB-6511 on `9i7mjkmdx4`: live at https://opengame.io/g/9i7mjkmdx4.
+  `opengame check --build` passed with two inconclusive heuristics worth
+  knowing about: the "missing" GLBs it names (`assets/characters/waiter.glb`
+  etc.) are built at runtime from `BASE_URL` and are present in `dist/models/`,
+  and the STUN/TURN relay it flags is a library default the game never uses.
