@@ -143,6 +143,20 @@ desktop mouse+keyboard, <50MB to first playable (warning), first frame
 - [x] LOD measured (guest-b 70% validates, ~13%); `scripts/lod-characters.mjs` + `docs/perf-lod-note.md`, binaries untouched
 - [x] Arcade slice: 3-min single service from title, review returns to title
 
+## Released 2 Dec — version 28, release `d7a83cfe`, SUB-6584
+
+Live at https://opengame.io/g/9i7mjkmdx4. Deployed from the root, review passed
+on the first playtest, no refusal. Carries the rail/docket perf work, the
+`shadows="percentage"` correction (three r187 removed PCFSoftShadowMap and the
+bare flag was silently falling back), and the pulled `opengame.json` with
+`controls: [keyboard, mouse]`.
+
+Two check results to keep in mind on the next deploy: `missing-ref` reports 8
+files under `assets/` (the inner half of `modelUrl()`'s template string, and
+three's unused draco defaults) — heuristic, and the models load; the runtime
+`assets/three-*.js` request was clean in the browser. `engine` is always
+inconclusive until review playtests it.
+
 ## Shipped 2 Dec — playtest response (tests 292/292, build clean)
 
 - [x] Hold ladder `liveCapFor` 4→9 by night (+ `MAX_LIVE_DOCKETS` shared with the scene);
