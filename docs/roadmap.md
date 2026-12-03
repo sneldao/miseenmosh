@@ -160,11 +160,20 @@ desktop mouse+keyboard, <50MB to first playable (warning), first frame
       (coat, arm, tray swing) overhanging those numbers
 - [x] `PassPrinter`: frozen roller, half-fed sheet, amber lamp, one bark per night
 - [x] Rail draws all nine keyed dockets (0.34 m pitch); digits 7–9 no longer invisible
-- [ ] Judder: measure on hardware (this box cannot — software WebGL holds
-      0.6 fps regardless of content). Per-frame draw load read live from the
-      renderer on 2 Dec: **373 calls, 1,987,427 triangles, 331 geometries,
-      85 textures, 31 programs** — the triangle count is the place to look
-- [ ] Rail `serviceTime` re-render + per-spawn docket rasterisation (see perf note)
+- [x] Rail `serviceTime` re-render + per-spawn docket rasterisation — paper
+      painted once and blitted, canvases pooled, stub self-gates in its frame
+      loop; 1.509 → 0.114 ms per nine-card burst (13.2×, 5×100 bursts, headless
+      Chrome/ANGLE Metal). See [perf note](perf-frame-budget.md)
+- [x] Judder measured on hardware that renders: 60.2 fps at service start,
+      53.4 fps mid-service at 1280×633 DPR 1 on an Apple M3 — median and p95 on
+      the 16.7 ms window, but 3 frames over 33 ms and one at 450 ms
+- [ ] Profile that long frame (hitch, not overload) and re-measure at 1080p
+      DPR 1.5, where fill is ~5× — see [perf note](perf-frame-budget.md).
+      Per-frame draw load read from the renderer on 2 Dec: **373 calls,
+      1,987,427 triangles, 331 geometries, 85 textures, 31 programs** — the
+      triangle count is the place to look
+- [ ] Rail composition: the dockets sit under the status panel and off the
+      default view; the night-1 hint points at cards a player cannot see
 
 ## Contest track — Z-Axis, closes 24 Jan
 

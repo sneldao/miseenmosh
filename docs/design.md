@@ -866,8 +866,12 @@ copy tweak.
   The lane at `z = −8.4` is fixed (a forward lane would put the waiter inside
   the pass counter), so the tables moved; clearances are now 0.96 m and 1.05 m
   against the waiter's shoulders. **Arithmetic only — nobody has watched it.**
-- **Judder is not claimed as fixed.** Lower simultaneous dockets and a capped
-  dessert burst are structural, not measured. Two known CPU costs are still
-  open: `RailDockets` re-renders on every `serviceTime` commit to expire one
-  torn stub, and the docket paper is rasterised per ticket at spawn
-  (240×330 canvas, main thread) exactly when the room is busiest.
+- **Judder is a hitch now, not an overload.** The rail stopped re-rendering on
+  every `serviceTime` commit (the stub gates itself in its frame loop) and the
+  docket paper is painted once, blitted and pooled instead of rasterised per
+  ticket: 1.509 → 0.114 ms per nine-card burst, measured. On an M3 at
+  1280×633 DPR 1 the service holds 60.2 fps at the open and 53.4 mid-service
+  with median and p95 on the 16.7 ms window — but 3 frames over 33 ms and one
+  at 450 ms. Profile that long frame; the per-spawn texture upload and the
+  10 Hz `Plates` re-render are the named suspects. Numbers and limits:
+  [perf note](perf-frame-budget.md).

@@ -89,15 +89,59 @@ shadow casters beyond its body) and widened the rail from 6 to 9 docket cards at
 peak. Both are draws, not passes: +6 and +3 against a measured 372 at the time
 of the note above, so re-read `?stats=1` rather than assuming.
 
-Two CPU costs named in the same pass are **not** fixed, and both land exactly
-when the room is busiest:
+Two CPU costs named in the same pass landed exactly when the room was
+busiest. Both are now closed, and the first is measured.
 
-- `RailDockets` subscribes to `serviceTime` only to expire one torn stub, so the
-  whole rail (and every docket's `useFrame` registration) re-renders on each
-  10 Hz commit. Read the clock inside a frame loop instead.
-- `docketTexture` rasterises a 240×330 canvas with 220 speckle rects per ticket
-  **at spawn**, on the main thread, plus a texture upload. Pre-render the paper
-  once at boot and blit, or pool by dish/table and stamp the `#id` separately.
+## Closed 2 Dec — the rail stopped paying per ticket
 
-Neither has a measurement behind it on this machine — the scene cannot be run
-here — so both are structural claims until someone benches them.
+- **The rail no longer subscribes to `serviceTime`.** The torn stub gates
+  itself from `stubFrame(age)` inside its own `useFrame` and hides its group
+  when the clock passes `STUB_LIFE` (`src/scene/docketPaper.ts`,
+  `RailDockets.tsx`). Two regression tests pin the window: visible for the
+  whole 25 s, gone at 25.0 s, never visible before the theft lands.
+- **The paper is painted once and blitted; the canvases are recycled.**
+  `paintDocketPaper` runs on one shared plate at first use; `docketTexture`
+  copies it and draws only the ink per ticket, and `releaseDocketTexture`
+  returns the card to a free list (double release is a no-op) instead of
+  throwing a 240×330 canvas away. `src/scene/docketPaper.test.ts` holds the
+  invariant: two cards, one paper paint, one blit each, and the third
+  acquisition reuses a released canvas.
+
+Measured in headless Chrome 158 (ANGLE/Metal, no vsync throttling), the
+shipping painter transpiled with esbuild, 5 alternating rounds × 100 bursts of
+nine cards:
+
+| path | ms of main-thread work per 9-card burst |
+| --- | --- |
+| paper + ink per card, fresh canvas (before) | 1.509 |
+| shared paper, blit, recycled canvas (after) | 0.114 |
+
+**13.2× less, 92.4% saved.** Attribution, per nine cards on a reused canvas:
+paper paint 0.388 ms, ink 0.073 ms, canvas allocation and context 0.033 ms — so
+the paper, not the allocation, was the largest single cost. Round values ranged
+1.32–3.47 ms before and 0.09–0.61 ms after (one noisy round each); treat the
+ratio as the finding, not the absolute milliseconds.
+
+## Judder measured on hardware that renders honestly — 2 Dec
+
+The earlier note said this box could not run the scene. It can serve it: the
+built `dist/` played in Chrome 158 on an Apple M3 through ANGLE/Metal, at
+1280×633 CSS px and DPR 1, arcade slice, frame intervals sampled with rAF.
+
+| moment | fps | median | p95 | p99 | max | frames > 33 ms |
+| --- | --- | --- | --- | --- | --- | --- |
+| first 5 s of service | 60.2 | 16.7 | 16.7 | — | 16.8 | 0 |
+| mid-service (rail filling, press card up) | 53.4 | 16.7 | 16.7 | 49.9 | 449.9 | 3 |
+
+So the reported 37–43 fps is not reproduced here, and the failure mode has
+changed shape: the median and p95 sit on the vsync window and a handful of
+frames stall for 50–450 ms. **Judder is now a hitch class, not sustained
+overload.** The hitch is unprofiled: candidates in the code are the per-spawn
+texture upload that pooling does not remove, the 10 Hz re-render of `Plates`
+(`KitchenScene.tsx` subscribes to `serviceTime` for the sear ring and the
+correction), and a first-time cost on whatever starts at that second (pass
+printer bark, voice decode). Profile the long frame before changing either.
+
+Both rows come from this machine at one viewport: a laptop at 1080p and DPR 1.5
+rasterises about 5× the pixels, so re-measure there with `?bench=1` in a
+`VITE_DIAGNOSTICS=1` build before claiming the budget is met.

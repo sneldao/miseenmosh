@@ -167,7 +167,10 @@ export default function App() {
   return (
     <FrameBoundary>
       <Canvas
-        shadows
+        // "percentage" is PCF shadow mapping. The bare `shadows` flag asks for
+        // PCFSoftShadowMap, which three r187 removed: it fell back to PCF at
+        // startup and logged a warning, so the type now says what actually runs.
+        shadows="percentage"
         dpr={fixedCaptureDpr ?? ([ADAPTIVE_DPR_FLOOR, LOOK.maxDpr] as [number, number])}
         camera={{ position: [0, 3.6, 7.3], fov: 40, near: 0.1, far: 60 }}
         gl={{ antialias: true, powerPreference: "high-performance" }}

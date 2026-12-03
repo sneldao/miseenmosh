@@ -11,6 +11,8 @@ import {
 } from "three";
 import { MAX_LIVE_DOCKETS, useGame, type Ticket } from "../game/state";
 import { PASS_Z } from "./artDirection";
+import { stubFrame, wrap } from "./docketPaper";
+import { docketTexture, releaseDocketTexture } from "./docketTexture";
 
 /**
  * Phase 2 — the rail is a rail.
@@ -20,9 +22,6 @@ import { PASS_Z } from "./artDirection";
  * dies. They are the click target in first person (centre raycast), so
  * the DOM rail can retire once the pointer is locked.
  */
-const STATION_COLOR = ["#a8322a", "#b07a2a", "#3a6a9a"];
-const STATION_NAME = ["GRILL", "SAUTÉ", "PASTRY"];
-
 const CARD_W = 0.2;
 const CARD_H = 0.27;
 // pitch, not card width: nine cards have to fit the bar, and the hold reaches
@@ -53,103 +52,6 @@ function useStain() {
   }, []);
 }
 
-function wrap(g: CanvasRenderingContext2D, text: string, max: number) {
-  const words = text.split(" ");
-  const lines: string[] = [];
-  let line = "";
-  for (const w of words) {
-    const next = line ? `${line} ${w}` : w;
-    if (g.measureText(next).width > max && line) {
-      lines.push(line);
-      line = w;
-    } else {
-      line = next;
-    }
-  }
-  if (line) lines.push(line);
-  return lines;
-}
-
-function docketTexture(t: Ticket, hotkey: number) {
-  const c = document.createElement("canvas");
-  c.width = 240;
-  c.height = 330;
-  const g = c.getContext("2d")!;
-
-  // the paper: warm, slightly dirty, never white
-  g.fillStyle = "#f2e5c9";
-  g.fillRect(0, 0, 240, 330);
-  const vign = g.createRadialGradient(120, 150, 60, 120, 150, 210);
-  vign.addColorStop(0, "rgba(255, 247, 226, 0.55)");
-  vign.addColorStop(1, "rgba(186, 156, 112, 0.35)");
-  g.fillStyle = vign;
-  g.fillRect(0, 0, 240, 330);
-
-  // fibre speckle so the card is not a flat rectangle of colour
-  g.fillStyle = "rgba(96, 72, 44, 0.14)";
-  for (let i = 0; i < 220; i++) {
-    const x = (i * 97.3) % 240;
-    const y = (i * 61.7) % 330;
-    g.fillRect(x, y, 1.3, 1.3);
-  }
-
-  // ink
-  const ink = "#22160c";
-  g.fillStyle = ink;
-  g.textBaseline = "top";
-
-  g.font = "600 17px 'Courier New', monospace";
-  g.fillText("TABLE", 18, 18);
-  g.font = "700 44px 'Courier New', monospace";
-  g.fillText(String(t.table), 17, 36);
-
-  // ticket number, quiet, under the table
-  g.font = "600 15px 'Courier New', monospace";
-  g.fillStyle = "rgba(34, 22, 12, 0.55)";
-  g.fillText(`#${t.id}`, 19, 86);
-
-  // hotkey box — the digit that already works on the keyboard
-  g.fillStyle = "#2a1a10";
-  g.fillRect(178, 18, 44, 44);
-  g.fillStyle = "#f6ead0";
-  g.font = "700 30px 'Courier New', monospace";
-  g.textAlign = "center";
-  g.fillText(String(hotkey), 200, 24);
-  g.textAlign = "left";
-
-  // rule
-  g.strokeStyle = "rgba(34, 22, 12, 0.5)";
-  g.lineWidth = 1.5;
-  g.beginPath();
-  g.moveTo(18, 112);
-  g.lineTo(222, 112);
-  g.stroke();
-
-  // dish — the loudest thing on the card
-  g.fillStyle = ink;
-  g.font = "700 26px 'Courier New', monospace";
-  const lines = wrap(g, t.dish, 202);
-  lines.slice(0, 4).forEach((line, i) => {
-    g.fillText(line, 18, 128 + i * 30);
-  });
-
-  // station stripe
-  g.fillStyle = STATION_COLOR[t.station] ?? "#7a5a2a";
-  g.fillRect(0, 264, 240, 44);
-  g.fillStyle = "#f7eed8";
-  g.font = "700 19px 'Courier New', monospace";
-  g.fillText(STATION_NAME[t.station] ?? "PASS", 18, 274);
-
-  // empty age gutter: a second mesh fills it in real time
-  g.fillStyle = "rgba(34, 22, 12, 0.22)";
-  g.fillRect(18, 315, 204, 4);
-
-  const tex = new CanvasTexture(c);
-  tex.colorSpace = SRGBColorSpace;
-  tex.anisotropy = 4;
-  return tex;
-}
-
 function Docket({ t, hotkey }: { t: Ticket; hotkey: number }) {
   const stain = useStain();
   const swing = useRef<Group>(null);
@@ -157,11 +59,12 @@ function Docket({ t, hotkey }: { t: Ticket; hotkey: number }) {
   const ageBar = useRef<Mesh>(null);
   const stainMesh = useRef<Mesh>(null);
 
+  // the paper is shared and the canvas is recycled; the ink is per ticket
   const tex = useMemo(
     () => docketTexture(t, hotkey),
     [t.id, t.dish, t.table, t.station, hotkey]
   );
-  useEffect(() => () => tex.dispose(), [tex]);
+  useEffect(() => () => releaseDocketTexture(tex), [tex]);
 
   const tint = useMemo(() => new Color("#ffffff"), []);
 
@@ -277,30 +180,31 @@ function stubTexture(table: number, dish: string) {
   return tex;
 }
 
-const STUB_LIFE = 25;
-
 function TornStub({ table, dish, slot, at }: { table: number; dish: string; slot: number; at: number }) {
+  const root = useRef<Group>(null);
   const swing = useRef<Group>(null);
   const fade = useRef<Mesh>(null);
   const tex = useMemo(() => stubTexture(table, dish), [table, dish]);
   useEffect(() => () => tex.dispose(), [tex]);
   useFrame(({ clock }) => {
-    const age = useGame.getState().serviceTime - at;
+    // read the clock here, not through a subscription: this prop expiring used
+    // to re-render the whole rail ten times a second
+    const { visible, wild, opacity } = stubFrame(useGame.getState().serviceTime - at);
+    if (root.current) root.current.visible = visible;
+    if (!visible) return;
     if (swing.current) {
       // ripped paper swings wilder, then settles into shame
-      const wild = Math.max(0, 1 - age / 2);
       swing.current.rotation.z = Math.sin(clock.elapsedTime * 6 + slot) * 0.16 * wild
         + Math.sin(clock.elapsedTime * 1.5 + slot) * 0.022;
     }
     if (fade.current) {
-      const m = fade.current.material as MeshBasicMaterial;
-      m.opacity = Math.min(1, (STUB_LIFE - age) / 0.6);
+      (fade.current.material as MeshBasicMaterial).opacity = opacity;
     }
   });
   return (
     // hangs slightly forward of the rail — the live dockets close ranks
     // over the victim's slot, so the stub must sit proud to be seen
-    <group position={[(slot - RAIL_MID) * SLOT + RAIL_X, HANG_Y, HANG_Z + 0.06]}>
+    <group ref={root} position={[(slot - RAIL_MID) * SLOT + RAIL_X, HANG_Y, HANG_Z + 0.06]}>
       <group ref={swing}>
         <mesh position={[0, -0.012, 0]}>
           <boxGeometry args={[0.038, 0.03, 0.016]} />
@@ -320,7 +224,6 @@ export default function RailDockets() {
   const phase = useGame((s) => s.phase);
   const tickets = useGame((s) => s.tickets);
   const lastSteal = useGame((s) => s.lastSteal);
-  const serviceTime = useGame((s) => s.serviceTime);
 
   // every rail docket is drawn: digit keys call rail[n-1], so a card the rail
   // hides is an order the player can key but never see
@@ -348,7 +251,9 @@ export default function RailDockets() {
           <Docket t={t} hotkey={i + 1} />
         </group>
       ))}
-      {lastSteal && serviceTime - lastSteal.at < STUB_LIFE && (
+      {/* mounted once per theft and hidden by its own frame loop, so the rail
+          never re-renders to expire it */}
+      {lastSteal && (
         <TornStub table={lastSteal.table} dish={lastSteal.dish} slot={lastSteal.slot} at={lastSteal.at} />
       )}
     </group>

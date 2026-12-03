@@ -1,24 +1,65 @@
 {
   "$schema": "https://opengame.io/schema/opengame.json",
   "title": "Mise en Mosh",
+  "description": "You are the chef at the pass. Cooks plate dishes; you judge them — SERVE, SEND BACK, or SMASH. One guest tonight is secretly the inspector, and your brigade is one scream away from a walkout. Survive the residency: morning markets, a rival who steals tickets off your rail, station fires, and a receipt-shaped review card you can post.",
   "tagline": "Everything in its place. Until the tickets start flying.",
-  "description": "auto",
   "genre": "simulation-management",
   "kind": "game",
-  "controls": "auto",
-  "players": "single",
-  "leaderboards": [
-    { "key": "service_stars", "label": "Best single-night stars", "order": "desc", "min": 0, "max": 5, "scoreLabel": "Stars", "format": "integer" },
-    { "key": "streaks", "label": "Best streak", "order": "desc", "min": 0, "max": 200, "scoreLabel": "Plates", "format": "integer" },
-    { "key": "run_stars", "label": "Best residency stars", "order": "desc", "min": 0, "max": 60, "scoreLabel": "Stars", "format": "integer" }
-  ],
-  "achievements": [
-    { "id": "silent_service", "title": "Silent Service", "description": "Zero screams across 8+ covers. The food shouted instead." },
-    { "id": "wellington_trilogy", "title": "The Wellington Trilogy", "description": "Three pristine Wellingtons in a row." },
-    { "id": "house_legend", "title": "House Legend", "description": "Win the residency with 200+ lifetime ego." }
-  ],
   "build": {
     "command": "npm run build",
     "output": "dist"
+  },
+  "controls": [
+    "keyboard",
+    "mouse"
+  ],
+  "leaderboards": [
+    {
+      "key": "service_stars",
+      "order": "desc",
+      "label": "Best single-night stars",
+      "min": 0,
+      "max": 5,
+      "scoreLabel": "Stars",
+      "format": "integer"
+    },
+    {
+      "key": "streaks",
+      "order": "desc",
+      "label": "Best streak",
+      "min": 0,
+      "max": 200,
+      "scoreLabel": "Plates",
+      "format": "integer"
+    },
+    {
+      "key": "run_stars",
+      "order": "desc",
+      "label": "Best residency stars",
+      "min": 0,
+      "max": 60,
+      "scoreLabel": "Stars",
+      "format": "integer"
+    }
+  ],
+  "achievements": [
+    {
+      "id": "silent_service",
+      "title": "Silent Service",
+      "description": "Zero screams across 8+ covers. The food shouted instead."
+    },
+    {
+      "id": "wellington_trilogy",
+      "title": "The Wellington Trilogy",
+      "description": "Three pristine Wellingtons in a row."
+    },
+    {
+      "id": "house_legend",
+      "title": "House Legend",
+      "description": "Win the residency with 200+ lifetime ego."
+    }
+  ],
+  "players": {
+    "mode": "single"
   }
 }

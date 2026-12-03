@@ -1,0 +1,156 @@
+/**
+ * Rail dockets, split into the part that never changes and the part that does.
+ *
+ * Every ticket used to rasterise its own paper on the main thread at spawn —
+ * two gradients and 220 speckle rects — exactly when the printer is filling
+ * the rail and the room is busiest. The paper is identical for every card, so
+ * it is painted once and blitted; only the ink is drawn per ticket.
+ *
+ * Kept free of `document` so the split can be tested without a DOM: the ink
+ * painter takes a canvas context, and `docketTexture.ts` owns the canvases.
+ */
+
+export const DOCKET_W = 240;
+export const DOCKET_H = 330;
+
+const STATION_COLOR = ["#a8322a", "#b07a2a", "#3a6a9a"];
+const STATION_NAME = ["GRILL", "SAUTÉ", "PASTRY"];
+
+const INK = "#22160c";
+
+/** What a docket needs from a ticket. The store's `Ticket` satisfies it. */
+export interface DocketTicket {
+  id: number;
+  dish: string;
+  table: number;
+  station: number;
+}
+
+/** The slice of a 2D context these painters use. */
+export type Ctx = Pick<
+  CanvasRenderingContext2D,
+  | "fillStyle"
+  | "fillRect"
+  | "fillText"
+  | "font"
+  | "textAlign"
+  | "textBaseline"
+  | "measureText"
+  | "strokeStyle"
+  | "lineWidth"
+  | "beginPath"
+  | "moveTo"
+  | "lineTo"
+  | "stroke"
+  | "createRadialGradient"
+>;
+
+/** Speckle count is part of the contract: the paper pays it once, not per card. */
+export const PAPER_SPECKLES = 220;
+
+export function wrap(g: Ctx, text: string, max: number) {
+  const words = text.split(" ");
+  const lines: string[] = [];
+  let line = "";
+  for (const w of words) {
+    const next = line ? `${line} ${w}` : w;
+    if (g.measureText(next).width > max && line) {
+      lines.push(line);
+      line = w;
+    } else {
+      line = next;
+    }
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+/** The paper: warm, slightly dirty, never white. Paint once, blit forever. */
+export function paintDocketPaper(g: Ctx) {
+  g.fillStyle = "#f2e5c9";
+  g.fillRect(0, 0, DOCKET_W, DOCKET_H);
+  const vign = g.createRadialGradient(120, 150, 60, 120, 150, 210);
+  vign.addColorStop(0, "rgba(255, 247, 226, 0.55)");
+  vign.addColorStop(1, "rgba(186, 156, 112, 0.35)");
+  g.fillStyle = vign;
+  g.fillRect(0, 0, DOCKET_W, DOCKET_H);
+
+  // fibre speckle so the card is not a flat rectangle of colour
+  g.fillStyle = "rgba(96, 72, 44, 0.14)";
+  for (let i = 0; i < PAPER_SPECKLES; i++) {
+    const x = (i * 97.3) % DOCKET_W;
+    const y = (i * 61.7) % DOCKET_H;
+    g.fillRect(x, y, 1.3, 1.3);
+  }
+}
+
+/** The ink: table, ticket number, hotkey, dish, station stripe, age gutter. */
+export function paintDocketFields(g: Ctx, t: DocketTicket, hotkey: number) {
+  g.fillStyle = INK;
+  g.textBaseline = "top";
+  g.textAlign = "left";
+
+  g.font = "600 17px 'Courier New', monospace";
+  g.fillText("TABLE", 18, 18);
+  g.font = "700 44px 'Courier New', monospace";
+  g.fillText(String(t.table), 17, 36);
+
+  // ticket number, quiet, under the table
+  g.font = "600 15px 'Courier New', monospace";
+  g.fillStyle = "rgba(34, 22, 12, 0.55)";
+  g.fillText(`#${t.id}`, 19, 86);
+
+  // hotkey box — the digit that already works on the keyboard
+  g.fillStyle = "#2a1a10";
+  g.fillRect(178, 18, 44, 44);
+  g.fillStyle = "#f6ead0";
+  g.font = "700 30px 'Courier New', monospace";
+  g.textAlign = "center";
+  g.fillText(String(hotkey), 200, 24);
+  g.textAlign = "left";
+
+  // rule
+  g.strokeStyle = "rgba(34, 22, 12, 0.5)";
+  g.lineWidth = 1.5;
+  g.beginPath();
+  g.moveTo(18, 112);
+  g.lineTo(222, 112);
+  g.stroke();
+
+  // dish — the loudest thing on the card
+  g.fillStyle = INK;
+  g.font = "700 26px 'Courier New', monospace";
+  const lines = wrap(g, t.dish, 202);
+  lines.slice(0, 4).forEach((line, i) => {
+    g.fillText(line, 18, 128 + i * 30);
+  });
+
+  // station stripe
+  g.fillStyle = STATION_COLOR[t.station] ?? "#7a5a2a";
+  g.fillRect(0, 264, DOCKET_W, 44);
+  g.fillStyle = "#f7eed8";
+  g.font = "700 19px 'Courier New', monospace";
+  g.fillText(STATION_NAME[t.station] ?? "PASS", 18, 274);
+
+  // empty age gutter: a second mesh fills it in real time
+  g.fillStyle = "rgba(34, 22, 12, 0.22)";
+  g.fillRect(18, 315, 204, 4);
+}
+
+/** How long Beefcakes' torn trophy hangs on the rail. */
+export const STUB_LIFE = 25;
+
+/**
+ * The torn stub's state, read off the service clock inside the frame loop. The
+ * component used to gate this with a `serviceTime` subscription, which
+ * re-rendered the whole rail ten times a second to expire one prop.
+ */
+export function stubFrame(age: number) {
+  const visible = Number.isFinite(age) && age >= 0 && age < STUB_LIFE;
+  return {
+    visible,
+    // swings wilder for the first two seconds, then settles into shame
+    wild: visible ? Math.max(0, 1 - age / 2) : 0,
+    opacity: visible ? Math.min(1, (STUB_LIFE - age) / 0.6) : 0,
+  };
+}
