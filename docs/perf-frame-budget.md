@@ -202,11 +202,50 @@ resolution change should be rare.
 
 `tsc --noEmit` clean, 308/308 tests pass, including new pins for the digit
 placement, the once-per-number digit textures, the paper/ink split, and the
-ratchet's no-upshift and floor rules. None of this is bench-verified for the
-same reason as above — this box cannot run the scene — so these are
-*implemented* claims, not observed ones; the `?bench=1` pass on hardware is
-still the proof, and one long played night (the MSR the branding calls "as the
-game progresses") is the acceptance.
+ratchet's no-upshift and floor rules. These were *implemented* claims until the
+pass below; the numbers there are the observed ones. One long played night on
+the deployed build by the person who reported the vibration is still the
+acceptance.
+
+## 5 Dec, measured on hardware — the pass that was missing
+
+Run on the built artifact: `VITE_DIAGNOSTICS=1 npm run build`, served as
+static files to headless Chrome 158 on an Apple M3 through ANGLE/Metal
+(`--use-angle=metal --enable-gpu`), 1280×633 CSS px at DPR 1
+(`?capture=1`, so the adaptive path is off), one tab. A CDP script clicked
+through the night-1 opening lessons, then sampled three times at
+3 windows × 90 frames:
+
+| service time | window means (ms) | p95 (ms) | worst frame | submit CPU median/p95 | draws | long tasks |
+| --- | --- | --- | --- | --- | --- | --- |
+| 21.9 s | 16.83 / 16.83 / 16.64 | 18.1–19.5 | 35.5 | 5.2 / 9.9 | 377 | 0 |
+| 67.5 s | 16.43 / 16.66 / 17.23 | 17.5–23.8 | 39.6 | 4.9 / 11.2 | 366 | 0 |
+| 113.1 s | 16.62 / 17.42 / 16.85 | 17.6–22.4 | 34.4 | 6.7 / 11.8 | 366–375 | 0 |
+
+Every sample is `unstable: false` with a spread of 0.8 ms or less, and the
+medians sit on the 16.7 ms vsync window from opening to last orders. Scene
+counts are flat across the night — 1608 objects at 22 s, 1583 at both 67 s and
+113 s; 614–630 meshes, 55–57 merged, 0 instanced, 6 lights — so there is no
+per-night growth left to explain. The "worse as the game progresses" shape is
+not present in this build at this resolution.
+
+What that does and does not prove: it proves the pooled rail, the leaf scream
+meter and the resolution ratchet run at vsync on an honest GPU path through a
+whole service. DPR 1 at 1280×633 is about 810 k pixels; a 1080p laptop at
+DPR 1.5 rasterises roughly 5× that, which is where the GPU budget could still
+bite — re-measure there with `?bench=1` before extending the claim.
+
+Method note worth keeping: the same night measured with five stale game tabs
+left open in the same browser instance read 19–22 ms window means,
+`unstable: true` and 3–5 long tasks, while scene counts and draw calls were
+identical. Five WebGL contexts sharing one GPU is a contention test, not a
+game test — and the `spreadMs > 1` guard flagged it exactly as designed. Close
+stray tabs before trusting a number.
+
+Visually confirmed in the same run (rail crops at early/mid/late): hotkey
+digits 1–4 sit top-right inside each card's paper edge and track the slot
+order as the rail fills — the placement the regression test pins, seen on the
+real draw path.
 
 Capture note: `?capture=<dpr>` already disables the monitor (`App.tsx` skips
 `AdaptiveResolution` entirely), and the bench recipe uses `?capture=1&bench=1`,
