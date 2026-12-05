@@ -188,6 +188,10 @@ inconclusive until review playtests it.
       triangle count is the place to look
 - [ ] Rail composition: the dockets sit under the status panel and off the
       default view; the night-1 hint points at cards a player cannot see
+- [x] 5 Dec re-render pass: scream meter lifted out of the HUD root,
+      positional digits off the docket paper, resolution ratcheted instead of
+      limit-cycling — see [perf note](perf-frame-budget.md). Still open: the
+      HUD root's own 10 Hz subscriptions and the instanced-mesh pass
 
 ## Contest track — Z-Axis, closes 24 Jan
 

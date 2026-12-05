@@ -4,6 +4,7 @@ import {
   DOCKET_W,
   PAPER_SPECKLES,
   STUB_LIFE,
+  paintDocketDigit,
   paintDocketFields,
   paintDocketPaper,
   stubFrame,
@@ -68,21 +69,31 @@ describe("docket paper", () => {
 
   it("leaves the paper alone when drawing a card's ink", () => {
     const { ctx, stats } = makeCtx();
-    paintDocketFields(ctx, TICKET, 3);
+    paintDocketFields(ctx, TICKET);
     // no speckle loop, no vignette — the whole point of the split
     expect(stats.gradients).toBe(0);
-    expect(stats.fillRect).toBe(3); // hotkey box, station stripe, age gutter
-    expect(stats.texts).toEqual(expect.arrayContaining(["TABLE", "7", "#42", "3", "GRILL"]));
+    expect(stats.fillRect).toBe(2); // station stripe, age gutter
+    expect(stats.texts).toEqual(expect.arrayContaining(["TABLE", "7", "#42", "GRILL"]));
     expect(stats.texts.join(" ")).toContain("Beef Wellington");
+    // the digit is positional: serving a *different* card would change it,
+    // so it must not be part of the paper's ink
+    expect(stats.texts).not.toContain("3");
   });
 
   it("wraps a long dish name and never runs past four lines on the card", () => {
     const { ctx, stats } = makeCtx();
-    paintDocketFields(ctx, { ...TICKET, dish: "Slow-braised short rib, bone marrow, gremolata, burnt onion" }, 1);
+    paintDocketFields(ctx, { ...TICKET, dish: "Slow-braised short rib, bone marrow, gremolata, burnt onion" });
     const dishLines = wrap(ctx, "Slow-braised short rib, bone marrow, gremolata, burnt onion", 202);
     expect(dishLines.length).toBeLessThanOrEqual(4);
-    // 4 fixed labels + at most 4 dish lines + hotkey digit
-    expect(stats.fillText).toBeLessThanOrEqual(4 + 4 + 1);
+    // 4 fixed labels + at most 4 dish lines
+    expect(stats.fillText).toBeLessThanOrEqual(4 + 4);
+  });
+
+  it("paints the positional digit on its own canvas, as one box and one glyph", () => {
+    const { ctx, stats } = makeCtx();
+    paintDocketDigit(ctx, 3);
+    expect(stats.fillRect).toBe(1);
+    expect(stats.texts).toEqual(["3"]);
   });
 });
 
@@ -136,27 +147,41 @@ describe("docket textures are recycled, not rebuilt", () => {
     // the first canvas created is the shared paper plate
     const paperFills = () => stats[0].fillRect;
 
-    const a = docketTexture(TICKET, 1);
-    const b = docketTexture({ ...TICKET, id: 43, table: 8 }, 2);
+    const a = docketTexture(TICKET);
+    const b = docketTexture({ ...TICKET, id: 43, table: 8 });
     expect(a).not.toBe(b);
     expect(a.image).toBeInstanceOf(Object);
     // one paper plate for two cards, not two
     expect(paperFills()).toBe(2 + PAPER_SPECKLES);
-    // each card got its own ink: hotkey box, station stripe, age gutter
-    expect(stats[1].fillRect).toBe(3);
-    expect(stats[2].fillRect).toBe(3);
+    // each card got its own ink, but no hotkey: station stripe and age gutter
+    expect(stats[1].fillRect).toBe(2);
+    expect(stats[2].fillRect).toBe(2);
 
     releaseDocketTexture(a);
     releaseDocketTexture(b);
     releaseDocketTexture(b); // double release must not double-pool
     expect(docketPoolDepth()).toBe(2);
 
-    const c = docketTexture({ ...TICKET, id: 44, table: 9 }, 3);
+    const c = docketTexture({ ...TICKET, id: 44, table: 9 });
     expect([a, b]).toContain(c); // a recycled canvas came back, not a new one
     // one blit per card: the paper is copied, never repainted
     expect(stats.reduce((n, s) => n + s.blits, 0)).toBe(3);
     expect(paperFills()).toBe(2 + PAPER_SPECKLES);
     expect(DOCKET_W).toBe(240);
     expect(DOCKET_H).toBe(330);
+  });
+
+  it("paints each digit once and hands out the same texture afterwards", async () => {
+    const { digitTexture } = await import("./docketTexture");
+    const before = stats.length;
+    const three = digitTexture(3);
+    expect(stats.length).toBe(before + 1); // one canvas for the digit
+    expect(stats[before].fillRect).toBe(1);
+    expect(stats[before].texts).toEqual(["3"]);
+    // a serve re-asks for the same nine numbers: no canvas, no upload
+    expect(digitTexture(3)).toBe(three);
+    expect(stats.length).toBe(before + 1);
+    digitTexture(4);
+    expect(stats.length).toBe(before + 2);
   });
 });

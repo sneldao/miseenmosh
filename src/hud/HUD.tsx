@@ -190,6 +190,30 @@ function useScreamCharge() {
   return charge;
 }
 
+/** The meter is its own component on purpose: useScreamCharge setStates every
+ *  frame the key is held, and a meter living in the HUD root re-rendered the
+ *  whole overlay at 60 Hz — the exact motion a mid-service scream used to
+ *  cost, coming out as judder precisely when the room is busiest.
+ *
+ *  It is always mounted (the hook owns the Space listeners), and only the
+ *  visible half is gated — so a scream still charges during the opening step,
+ *  which it could before this moved out of the root. */
+function ScreamMeter({ visible }: { visible: boolean }) {
+  const charge = useScreamCharge();
+  if (!visible || charge <= 0) return null;
+  return (
+    <div className={`charge ${charge > 1.05 ? "over" : ""}`}>
+      <div
+        className="chargefill"
+        style={{ width: `${Math.min(100, (charge / 1.4) * 100)}%` }}
+      />
+      <span className="chargelabel">
+        {charge > 1.05 ? "TOO LONG" : charge > 0.75 ? "ROAR" : "INHALE"}
+      </span>
+    </div>
+  );
+}
+
 function usePointerLocked() {
   const [locked, setLocked] = useState(false);
   useEffect(() => {
@@ -2688,7 +2712,6 @@ export default function HUD() {
   const toggleGlossary = useGame((s) => s.toggleGlossary);
   const firstPerson = useGame((s) => s.firstPerson);
   const aim = useGame((s) => s.aim);
-  const charge = useScreamCharge();
   const locked = usePointerLocked();
   // tonight's live food average — the star thresholds made visible
   const avg = served > 0 ? qualitySum / served : 0;
@@ -2944,6 +2967,7 @@ export default function HUD() {
       )}
       {phase === "briefing" && <Briefing />}
       {phase === "service" && <EdgePulse />}
+      {phase === "service" && <ScreamMeter visible={!openingStep} />}
       {phase === "service" && openingStep && (
         <>
           {railCards}
@@ -2975,17 +2999,6 @@ export default function HUD() {
           {firstPerson && !locked && !paused && (
             <div className="lockhint">CLICK TO TAKE THE PASS</div>
           )}
-          {charge > 0 && (
-            <div className={`charge ${charge > 1.05 ? "over" : ""}`}>
-              <div
-                className="chargefill"
-                style={{ width: `${Math.min(100, (charge / 1.4) * 100)}%` }}
-              />
-              <span className="chargelabel">
-                {charge > 1.05 ? "TOO LONG" : charge > 0.75 ? "ROAR" : "INHALE"}
-              </span>
-            </div>
-          )}{" "}
           {firstPerson ? (
             <div className="hint">
               {atPass

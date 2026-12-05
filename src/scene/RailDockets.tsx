@@ -12,7 +12,13 @@ import {
 import { MAX_LIVE_DOCKETS, useGame, type Ticket } from "../game/state";
 import { PASS_Z } from "./artDirection";
 import { stubFrame, wrap } from "./docketPaper";
-import { docketTexture, releaseDocketTexture } from "./docketTexture";
+import { digitTexture, docketTexture, releaseDocketTexture } from "./docketTexture";
+import {
+  CARD_CENTRE,
+  CARD_H,
+  CARD_W,
+  docketDigitPlacement,
+} from "./docketLayout";
 
 /**
  * Phase 2 — the rail is a rail.
@@ -22,8 +28,6 @@ import { docketTexture, releaseDocketTexture } from "./docketTexture";
  * dies. They are the click target in first person (centre raycast), so
  * the DOM rail can retire once the pointer is locked.
  */
-const CARD_W = 0.2;
-const CARD_H = 0.27;
 // pitch, not card width: nine cards have to fit the bar, and the hold reaches
 // nine by night 6. Cards hang close together like paper on a real rail.
 const SLOT = 0.34;
@@ -52,6 +56,25 @@ function useStain() {
   }, []);
 }
 
+/**
+ * The digit box, as a plane a hair in front of the paper. Keys are positional,
+ * so serving the front docket changes every remaining card's digit; keeping it
+ * off the paper is what stops a serve from re-rasterising nine 240×330 cards.
+ */
+function DocketDigit({ hotkey }: { hotkey: number }) {
+  const { position, size } = docketDigitPlacement();
+  return (
+    <mesh position={position} renderOrder={1}>
+      <planeGeometry args={size} />
+      <meshBasicMaterial
+        map={digitTexture(hotkey)}
+        toneMapped={false}
+        transparent
+      />
+    </mesh>
+  );
+}
+
 function Docket({ t, hotkey }: { t: Ticket; hotkey: number }) {
   const stain = useStain();
   const swing = useRef<Group>(null);
@@ -59,10 +82,11 @@ function Docket({ t, hotkey }: { t: Ticket; hotkey: number }) {
   const ageBar = useRef<Mesh>(null);
   const stainMesh = useRef<Mesh>(null);
 
-  // the paper is shared and the canvas is recycled; the ink is per ticket
+  // the paper is shared and the canvas is recycled; the ink is per ticket, and
+  // the positional digit is a separate overlay, so a serve never repaints a card
   const tex = useMemo(
-    () => docketTexture(t, hotkey),
-    [t.id, t.dish, t.table, t.station, hotkey]
+    () => docketTexture(t),
+    [t.id, t.dish, t.table, t.station]
   );
   useEffect(() => () => releaseDocketTexture(tex), [tex]);
 
@@ -108,12 +132,14 @@ function Docket({ t, hotkey }: { t: Ticket; hotkey: number }) {
         {/* the docket itself, hung from its top edge */}
         <mesh
           ref={card}
-          position={[0, -0.019 - CARD_H / 2, 0]}
+          position={CARD_CENTRE}
           castShadow
         >
           <planeGeometry args={[CARD_W, CARD_H]} />
           <meshBasicMaterial map={tex} toneMapped={false} side={DoubleSide} />
         </mesh>
+        {/* the positional key, its own texture so shifts never re-raster paper */}
+        <DocketDigit hotkey={hotkey} />
         {/* a forgiving hit pad — you should not have to thread a needle */}
         <mesh position={[0, -0.019 - CARD_H / 2, 0.006]}>
           <planeGeometry args={[CARD_W * 1.4, CARD_H * 1.18]} />
