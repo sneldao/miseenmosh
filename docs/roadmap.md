@@ -163,8 +163,13 @@ desktop mouse+keyboard, <50MB to first playable (warning), first frame
 - [ ] Judder: measure on hardware (this box cannot — software WebGL holds
       0.6 fps regardless of content). Per-frame draw load read live from the
       renderer on 2 Dec: **373 calls, 1,987,427 triangles, 331 geometries,
-      85 textures, 31 programs** — the triangle count is the place to look
-- [ ] Rail `serviceTime` re-render + per-spawn docket rasterisation (see perf note)
+      85 textures, 31 programs** — the triangle count is the place to look.
+      Player reports of "juddering and vibrating as the game progresses"
+      traced to three escalating re-render loops, fixed 5 Dec (scream meter
+      at 60 Hz in the HUD root, positional-hotkey docket re-rasters on every
+      serve, the rail's serviceTime subscription) and the adaptive-resolution
+      limit cycle — see [perf-frame-budget.md](perf-frame-budget.md), 5 Dec.
+      Still open: the HUD root's 10 Hz re-render, the instanced-mesh pass.
 
 ## Contest track — Z-Axis, closes 24 Jan
 
