@@ -101,3 +101,55 @@ when the room is busiest:
 
 Neither has a measurement behind it on this machine — the scene cannot be run
 here — so both are structural claims until someone benches them.
+
+## 5 Dec — the reports said "juddering and vibrating as the game progresses"
+
+Three code paths grow more expensive **as the night fills**, which matches the
+reports' shape (worse later, not at boot), plus one photographer's bug in the
+adaptive resolution.
+
+1. **The scream meter re-rendered the whole HUD at 60 Hz.** `useScreamCharge`
+   lives in the root `HUD` component and `setCharge`s on every rAF while the
+   key is held — so holding Space re-rendered the entire `.hud` overlay every
+   frame, at the exact moment the player is making everything else
+   expensive. Fixed: `<ScreamMeter />` is now a leaf that owns its own state.
+2. **A serve re-rasterised every docket on the rail.** Keys are positional, so
+   when the front docket left, every remaining card's `hotkey` shifted — and
+   the digit was baked into each 240×330 canvas texture, so the whole rail
+   re-rastered (gradient + 220 speckle rects + upload each) in a single
+   frame. The burst grows with rail depth: invisible at three dockets, a
+   visible catch at nine. Fixed: the digit is its own 48×48 texture; the
+   paper is made once per docket and never again.
+3. **The rail subscribed `serviceTime` for one torn stub.** The whole rail —
+   every docket's `useFrame` registration and materials — re-rendered on
+   each 10 Hz commit. Fixed: the gate is a boolean selector, changing twice
+   per steal (appear, expire) instead of ten times a second. (This was the
+   named-not-fixed item above; it now is.)
+4. **Adaptive resolution limit-cycled.** `bounds [50, 57]` with the default
+   threshold flip on overlapping windows: a night whose fps straddles the
+   band downshifts on a slow stretch, the lighter scene climbs over 57, it
+   upshifts into heaviness again — each flip resizes the backbuffer (a
+   hitch) and pops the frame. Players read that cycle as vibration that
+   grows with the room. Fixed: upshift now needs 9 of 10 sample windows at
+   or over a raised upper bound (59), `flipflops` falls back after four
+   flips, and the fallback locks the resolution at the 0.85 floor instead
+   of resuming the cycle.
+
+`tsc --noEmit` clean, 292/292 tests pass. None of this is bench-verified for
+the same reason as above — this box cannot run the scene — so the structural
+claims are now *implemented* claims; the `?bench=1` pass on hardware is still
+the proof, and one long played night is the acceptance: the MSR (morale-stress
+ramp) the branding calls "as the game progresses" is the exact repro a tester
+should hold.
+
+## What is still open after this
+
+- **`PerformanceMonitor` cannot fix what it measures, only react.** On a
+  machine that sits at 37–43 fps (the original report), factor bottoms at the
+  floor and stays — the 16.7/33.4 alternation is the GPU budget, not the DPR.
+- **The HUD root still re-renders on every 10 Hz commit** (it subscribes
+  `tickets` for hint logic). At 60 fps that is one heavier frame in six,
+  ~1–3 ms of reconciliation today, growing with overlay size. The meter fix
+  removes the 60 Hz case; the 10 Hz case needs the root's subscriptions
+  pushed down into `ServiceTools`/hints — a structural pass, not a hotfix.
+- **Instanced meshes** remain the biggest GPU-side win (see above).

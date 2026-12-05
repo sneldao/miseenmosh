@@ -70,7 +70,7 @@ function wrap(g: CanvasRenderingContext2D, text: string, max: number) {
   return lines;
 }
 
-function docketTexture(t: Ticket, hotkey: number) {
+function docketTexture(t: Ticket) {
   const c = document.createElement("canvas");
   c.width = 240;
   c.height = 330;
@@ -108,14 +108,11 @@ function docketTexture(t: Ticket, hotkey: number) {
   g.fillStyle = "rgba(34, 22, 12, 0.55)";
   g.fillText(`#${t.id}`, 19, 86);
 
-  // hotkey box — the digit that already works on the keyboard
-  g.fillStyle = "#2a1a10";
-  g.fillRect(178, 18, 44, 44);
-  g.fillStyle = "#f6ead0";
-  g.font = "700 30px 'Courier New', monospace";
-  g.textAlign = "center";
-  g.fillText(String(hotkey), 200, 24);
-  g.textAlign = "left";
+  // the hotkey box is NOT drawn here: keys are positional, so serving the
+  // front docket reshuffles every card's digit. Rasterising nine 240×330
+  // canvases in one frame when a ticket left the rail read as a stutter, so
+  // the digit lives on its own little texture (DocketDigit below) and the
+  // paper is only made once per docket.
 
   // rule
   g.strokeStyle = "rgba(34, 22, 12, 0.5)";
@@ -150,6 +147,46 @@ function docketTexture(t: Ticket, hotkey: number) {
   return tex;
 }
 
+
+/** the positional digit, on its own tiny canvas: a serve shifts every card's
+ *  key, and 48×48 re-rasters are free where 240×330 ones stutter */
+function digitTexture(hotkey: number) {
+  const c = document.createElement("canvas");
+  c.width = c.height = 48;
+  const g = c.getContext("2d")!;
+  g.fillStyle = "#2a1a10";
+  g.fillRect(2, 2, 44, 44);
+  g.fillStyle = "#f6ead0";
+  g.font = "700 30px 'Courier New', monospace";
+  g.textAlign = "center";
+  g.textBaseline = "top";
+  g.fillText(String(hotkey), 24, 8);
+  const tex = new CanvasTexture(c);
+  tex.colorSpace = SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+/** where the box sat on the 240×330 paper: centre x 200, centre y 40 */
+const DIGIT_X = ((200 / 240) - 0.5) * CARD_W;
+const DIGIT_Y = (0.5 - (40 / 330)) * CARD_H;
+const DIGIT_W = (44 / 240) * CARD_W;
+const DIGIT_H = (44 / 330) * CARD_H;
+
+function DocketDigit({ hotkey }: { hotkey: number }) {
+  const tex = useMemo(() => digitTexture(hotkey), [hotkey]);
+  useEffect(() => () => tex.dispose(), [tex]);
+  return (
+    <mesh
+      position={[DIGIT_X, DIGIT_Y, 0.0022]}
+      renderOrder={1}
+    >
+      <planeGeometry args={[DIGIT_W, DIGIT_H]} />
+      <meshBasicMaterial map={tex} toneMapped={false} transparent />
+    </mesh>
+  );
+}
+
 function Docket({ t, hotkey }: { t: Ticket; hotkey: number }) {
   const stain = useStain();
   const swing = useRef<Group>(null);
@@ -158,8 +195,8 @@ function Docket({ t, hotkey }: { t: Ticket; hotkey: number }) {
   const stainMesh = useRef<Mesh>(null);
 
   const tex = useMemo(
-    () => docketTexture(t, hotkey),
-    [t.id, t.dish, t.table, t.station, hotkey]
+    () => docketTexture(t),
+    [t.id, t.dish, t.table, t.station]
   );
   useEffect(() => () => tex.dispose(), [tex]);
 
@@ -211,6 +248,8 @@ function Docket({ t, hotkey }: { t: Ticket; hotkey: number }) {
           <planeGeometry args={[CARD_W, CARD_H]} />
           <meshBasicMaterial map={tex} toneMapped={false} side={DoubleSide} />
         </mesh>
+        {/* the positional key, its own texture so shifts never re-raster paper */}
+        <DocketDigit hotkey={hotkey} />
         {/* a forgiving hit pad — you should not have to thread a needle */}
         <mesh position={[0, -0.019 - CARD_H / 2, 0.006]}>
           <planeGeometry args={[CARD_W * 1.4, CARD_H * 1.18]} />
@@ -320,7 +359,12 @@ export default function RailDockets() {
   const phase = useGame((s) => s.phase);
   const tickets = useGame((s) => s.tickets);
   const lastSteal = useGame((s) => s.lastSteal);
-  const serviceTime = useGame((s) => s.serviceTime);
+  // the stub gate is the only thing here that reads the clock, and a boolean
+  // selector changes twice per steal instead of every 10 Hz commit — a raw
+  // serviceTime subscription re-rendered all nine dockets ten times a second
+  const stubLive = useGame((s) =>
+    s.lastSteal ? s.serviceTime - s.lastSteal.at < STUB_LIFE : false,
+  );
 
   // every rail docket is drawn: digit keys call rail[n-1], so a card the rail
   // hides is an order the player can key but never see
@@ -348,7 +392,7 @@ export default function RailDockets() {
           <Docket t={t} hotkey={i + 1} />
         </group>
       ))}
-      {lastSteal && serviceTime - lastSteal.at < STUB_LIFE && (
+      {stubLive && lastSteal && (
         <TornStub table={lastSteal.table} dish={lastSteal.dish} slot={lastSteal.slot} at={lastSteal.at} />
       )}
     </group>

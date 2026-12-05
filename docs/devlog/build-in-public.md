@@ -50,9 +50,13 @@ A post is **not posted** until all six are true:
       platform without re-shooting. Whether a cross-post counts as a second
       video is not stated in the rules — assume it costs a slot until the
       submission page says otherwise.
-- [ ] **Nothing known-broken is on camera.** Waiter lane and judder are open
-      (see [roadmap](../roadmap.md), 2 Dec); footage shot before they are
-      fixed advertises the defect.
+- [ ] **Nothing known-broken is on camera.** The waiter lane is code-cleared
+      (deep tables forward, 0.96 m / 1.05 m) but still **unverified on
+      hardware**, and judder is **unmeasured** — neither has been watched by a
+      person (see [roadmap](../roadmap.md), 2 Dec). So: shoot the dining room
+      wide and short, flag every frame that contains a server so it can be
+      checked before it goes in the cut, and don't build a beat that only works
+      if the lane is clean.
 - [ ] **The hook was checked against what is actually working** — one search in
       `oriane.xyz` or one pass of `monid`'s TikTok trending feed. Copying a
       working opening is cheap; inventing one is not.
@@ -85,10 +89,12 @@ out of frame.
 | 04 | [post-04-deploy](post-04-deploy.md) | live link | — | — | — | — | — | — |
 | 05 | [post-05-testers](post-05-testers.md) | testers wanted | — | — | — | — | — | — |
 | 06 | [post-06-firstland](post-06-firstland.md) | black screen → first paint | — | — | — | — | — | — |
-| 07 | — | unallocated | — | — | — | — | — | — |
+| 07 | [z-axis-video-01](../z-axis-video-01.md) | scream → walkout → receipt ("asked to leave his own restaurant") · 25 s, sabre bed | TikTok (IG/YT eligible) | — | — | — | — | — |
 | 08 | — | unallocated | — | — | — | — | — | — |
 | 09 | — | unallocated (prop batch, [meshy-pipeline](../meshy-pipeline.md)) | — | — | — | — | — | — |
 | 10 | — | unallocated | — | — | — | — | — | — |
+
+Film numbers and slot numbers are different things: `video-01` is the film's name, and one film spends one slot. Slot 07 is the next free one, so that is where the first reach video lands unless a draft is promoted ahead of it.
 
 ## Copy template
 
