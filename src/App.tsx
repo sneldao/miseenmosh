@@ -82,7 +82,7 @@ class FrameBoundary extends Component<
 
 
 const ADAPTIVE_DPR_FLOOR = 0.85;
-const adaptiveBounds = (): [number, number] => [50, 57];
+const adaptiveBounds = (): [number, number] => [50, 59];
 
 function AdaptiveResolution() {
   const setDpr = useThree((state) => state.setDpr);
@@ -95,11 +95,27 @@ function AdaptiveResolution() {
     },
     [initialDpr, setDpr],
   );
+  // the busy-night failure mode: fps straddles the bounds, the monitor
+  // downshifts on a slow stretch, the lighter scene climbs back over the
+  // upper bound, and it upshifts into heaviness again — a resolution limit
+  // cycle. Each flip resizes the backbuffer (a hitch) and visibly pops the
+  // frame, which players read as judder and vibration that grows as the
+  // night gets busier. Guarded three ways: upshift only under sustained
+  // headroom (9 of 10 windows at or over the upper bound), the flipflops
+  // counter stops the cycle by falling back, and the fallback locks the
+  // resolution at the safe floor rather than resuming adaptation.
+  const lockAtFloor = useCallback(
+    () => setDpr(ADAPTIVE_DPR_FLOOR),
+    [setDpr],
+  );
   return (
     <PerformanceMonitor
       factor={1}
       bounds={adaptiveBounds}
+      threshold={0.9}
+      flipflops={4}
       onChange={onChange}
+      onFallback={lockAtFloor}
     />
   );
 }
