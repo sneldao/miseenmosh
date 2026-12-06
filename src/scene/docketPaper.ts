@@ -13,6 +13,16 @@
 export const DOCKET_W = 240;
 export const DOCKET_H = 330;
 
+/**
+ * The hotkey box, in paper pixels. The digit is the one piece of a docket that
+ * changes when a *different* docket leaves the rail — keys are positional — so
+ * it gets its own 48 px canvas (the box plus a 2 px margin) instead of being
+ * baked into the 240×330 paper.
+ */
+export const DIGIT_BOX = { x: 178, y: 18, w: 44, h: 44 } as const;
+export const DIGIT_CANVAS = 48;
+export const DIGIT_MARGIN = 2;
+
 const STATION_COLOR = ["#a8322a", "#b07a2a", "#3a6a9a"];
 const STATION_NAME = ["GRILL", "SAUTÉ", "PASTRY"];
 
@@ -84,8 +94,8 @@ export function paintDocketPaper(g: Ctx) {
   }
 }
 
-/** The ink: table, ticket number, hotkey, dish, station stripe, age gutter. */
-export function paintDocketFields(g: Ctx, t: DocketTicket, hotkey: number) {
+/** The ink: table, ticket number, dish, station stripe, age gutter. */
+export function paintDocketFields(g: Ctx, t: DocketTicket) {
   g.fillStyle = INK;
   g.textBaseline = "top";
   g.textAlign = "left";
@@ -99,15 +109,6 @@ export function paintDocketFields(g: Ctx, t: DocketTicket, hotkey: number) {
   g.font = "600 15px 'Courier New', monospace";
   g.fillStyle = "rgba(34, 22, 12, 0.55)";
   g.fillText(`#${t.id}`, 19, 86);
-
-  // hotkey box — the digit that already works on the keyboard
-  g.fillStyle = "#2a1a10";
-  g.fillRect(178, 18, 44, 44);
-  g.fillStyle = "#f6ead0";
-  g.font = "700 30px 'Courier New', monospace";
-  g.textAlign = "center";
-  g.fillText(String(hotkey), 200, 24);
-  g.textAlign = "left";
 
   // rule
   g.strokeStyle = "rgba(34, 22, 12, 0.5)";
@@ -135,6 +136,22 @@ export function paintDocketFields(g: Ctx, t: DocketTicket, hotkey: number) {
   // empty age gutter: a second mesh fills it in real time
   g.fillStyle = "rgba(34, 22, 12, 0.22)";
   g.fillRect(18, 315, 204, 4);
+}
+
+/**
+ * The positional key, painted on its own 48 px canvas. Centred in its box: the
+ * paper's old digit was drawn with its baseline near the box's top edge and
+ * overflowed it, which a tight canvas would have clipped.
+ */
+export function paintDocketDigit(g: Ctx, n: number) {
+  g.fillStyle = "#2a1a10";
+  g.fillRect(DIGIT_MARGIN, DIGIT_MARGIN, DIGIT_BOX.w, DIGIT_BOX.h);
+  g.fillStyle = "#f6ead0";
+  g.font = "700 30px 'Courier New', monospace";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillText(String(n), DIGIT_CANVAS / 2, DIGIT_CANVAS / 2);
+  g.textAlign = "left";
 }
 
 /** How long Beefcakes' torn trophy hangs on the rail. */

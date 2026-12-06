@@ -145,3 +145,143 @@ printer bark, voice decode). Profile the long frame before changing either.
 Both rows come from this machine at one viewport: a laptop at 1080p and DPR 1.5
 rasterises about 5× the pixels, so re-measure there with `?bench=1` in a
 `VITE_DIAGNOSTICS=1` build before claiming the budget is met.
+
+## 5 Dec — "juddering and vibrating as the game progresses"
+
+Four costs, three of which grow with the night (which is the shape the reports
+have) plus one bug in the adaptive resolution. Two of them were found on a
+base that predates the 2 Dec rail pass, so this branch started by re-fixing
+work the rail pass had already done; the duplicated torn-stub gate was dropped
+in the rebase and what remains is written against the pooled dockets.
+
+1. **The scream meter re-rendered the whole HUD at 60 Hz.** `useScreamCharge`
+   lived in the root `HUD` and `setCharge`s on every rAF while the key is
+   held, so holding Space re-rendered the entire `.hud` overlay every frame —
+   at the exact moment the player is making everything else expensive. Fixed:
+   `<ScreamMeter />` is a leaf that owns the hook. It is mounted for the whole
+   service phase and only its visible half is gated, so a scream still charges
+   during the opening step.
+2. **A serve still re-inked every docket.** The 2 Dec pass made the paper
+   cheap (paint once, blit, pool the canvas), but keys are positional: serving
+   the front docket changes every remaining card's digit, and the digit was
+   part of the ink. So a serve still re-blitted and re-uploaded the whole rail
+   — cheap enough to miss at three dockets, a catch at nine. Fixed: the digit
+   is its own 48×48 plane in front of the paper (`docketLayout.ts`), painted
+   once per number and cached for the life of the page, so a serve allocates
+   and uploads nothing. `docketLayout.test.ts` pins the placement: the digit
+   is a sibling of the card mesh and must include the card's own offset — the
+   first cut of this change forgot it and floated the digits above the rail.
+3. **The stolen-ticket stub.** Already fixed on 2 Dec (the stub gates itself
+   from the service clock inside its own frame loop, so the rail never
+   re-renders to expire it). This branch's first cut re-fixed it with a
+   boolean store selector; that duplicate gate is gone. Note for the note: a
+   re-render does not re-subscribe a `useFrame` loop — the cost is body
+   reconciliation and material updates, not re-registration.
+4. **Adaptive resolution limit-cycled.** With bounds `[50, 57]` and drei's
+   default threshold, a machine hovering at the band downshifted on a slow
+   stretch, ran faster at the lower resolution, upshifted back into the load
+   that made it slow, and dropped again. Each flip resizes the backbuffer — a
+   hitch and a visible pop that players read as vibration. Fixed by making
+   resolution a one-way ratchet within a night (`adaptiveDpr.ts`): the monitor
+   may only lower the DPR, `threshold` is 0.85 (drei's test is `>`, so 0.85 is
+   9 of 10 windows and 0.9 would have been 10 of 10 — a single fast window
+   would cancel the downshift), and one sustained drop steps straight to the
+   floor (`step={0.25}`) instead of walking there in five resizes. The monitor
+   is keyed by night, so each service starts from full resolution with fresh
+   samples.
+
+drei's `flipflops`/`onFallback` was tried and removed: `flipped` increments on
+every incline, including the no-op incline at factor 1, so a machine holding
+60 fps trips `flipflops={4}` within ~12 s of boot and is locked at the floor
+for the session. A ratchet gets the same "stop the cycle" result without
+punishing healthy machines. Two consequences worth stating: a machine sitting
+in 50–59 fps never downshifts (it never sees 9 of 10 windows under 50) and
+stays at full DPR; and a machine that drops does not regain resolution until
+the next night. Both are deliberate — a resize is a visible event, so the
+resolution change should be rare.
+
+`tsc --noEmit` clean, 308/308 tests pass, including new pins for the digit
+placement, the once-per-number digit textures, the paper/ink split, and the
+ratchet's no-upshift and floor rules. These were *implemented* claims until the
+pass below; the numbers there are the observed ones. One long played night on
+the deployed build by the person who reported the vibration is still the
+acceptance.
+
+## 5 Dec, measured on hardware — the pass that was missing
+
+Run on the built artifact: `VITE_DIAGNOSTICS=1 npm run build`, served as
+static files to headless Chrome 158 on an Apple M3 through ANGLE/Metal
+(`--use-angle=metal --enable-gpu`), 1280×633 CSS px at DPR 1
+(`?capture=1`, so the adaptive path is off), one tab. A CDP script clicked
+through the night-1 opening lessons, then sampled three times at
+3 windows × 90 frames:
+
+| service time | window means (ms) | p95 (ms) | worst frame | submit CPU median/p95 | draws | long tasks |
+| --- | --- | --- | --- | --- | --- | --- |
+| 21.9 s | 16.83 / 16.83 / 16.64 | 18.1–19.5 | 35.5 | 5.2 / 9.9 | 377 | 0 |
+| 67.5 s | 16.43 / 16.66 / 17.23 | 17.5–23.8 | 39.6 | 4.9 / 11.2 | 366 | 0 |
+| 113.1 s | 16.62 / 17.42 / 16.85 | 17.6–22.4 | 34.4 | 6.7 / 11.8 | 366–375 | 0 |
+
+Every sample is `unstable: false` with a spread of 0.8 ms or less, and the
+medians sit on the 16.7 ms vsync window from opening to last orders. Scene
+counts are flat across the night — 1608 objects at 22 s, 1583 at both 67 s and
+113 s; 614–630 meshes, 55–57 merged, 0 instanced, 6 lights — so there is no
+per-night growth left to explain. The "worse as the game progresses" shape is
+not present in this build at this resolution.
+
+What that does and does not prove: it proves the pooled rail, the leaf scream
+meter and the resolution ratchet run at vsync on an honest GPU path through a
+whole service. DPR 1 at 1280×633 is about 810 k pixels; a 1080p laptop at
+DPR 1.5 rasterises roughly 5× that, so the same night was run again at the
+heaviest legal fill (below).
+
+### Second pass — the adaptive path at DPR 1.5
+
+1920×993 CSS at device scale 1.5 (canvas 2880×1490, ≈4.3 M pixels), no
+`?capture`, so `AdaptiveResolution` is live. Same opening drive and sampling:
+
+| service time | window means (ms) | p95 (ms) | submit CPU median/p95 | draws | long tasks |
+| --- | --- | --- | --- | --- | --- |
+| 22.2 s | 16.37 / 16.67 / 16.66 | 17.1 | 2.7 / 3.4 | 374 | 0 |
+| 67.4 s | 16.66 / 16.66 / 16.79 | 17.6 | 3.1 / 4.5 | 363 | 0 |
+| 112.8 s | 16.58 / 17.41 / 17.03 | 17.8 | 3.3 / 5.0 | 362–368 | 1 |
+
+A recorder polling the canvas every 300 ms logged a single scale entry for the
+whole night — `k = 1.5` at boot — so the ratchet was never asked to step: no
+downshift, no pop at maximum fill. On this GPU the frame is not fill-bound at
+4.3 M pixels. What remains unproven by this run is a *slower* GPU at that
+fill; there the ratchet's one-way behaviour is covered by tests, and the
+reason it is a ratchet instead of a loop is the cycling the live URL could
+show and a capture could not.
+
+Method note worth keeping: the same night measured with five stale game tabs
+left open in the same browser instance read 19–22 ms window means,
+`unstable: true` and 3–5 long tasks, while scene counts and draw calls were
+identical. Five WebGL contexts sharing one GPU is a contention test, not a
+game test — and the `spreadMs > 1` guard flagged it exactly as designed. Close
+stray tabs before trusting a number.
+
+Visually confirmed in the same run (rail crops at early/mid/late): hotkey
+digits 1–4 sit top-right inside each card's paper edge and track the slot
+order as the rail fills — the placement the regression test pins, seen on the
+real draw path.
+
+Capture note: `?capture=<dpr>` already disables the monitor (`App.tsx` skips
+`AdaptiveResolution` entirely), and the bench recipe uses `?capture=1&bench=1`,
+so a capture taken that way never contained the cycling. Only a recording of
+the live URL without the parameter ran on the adaptive path; if video-01 was
+shot that way, shoot again after this lands.
+
+## What is still open after this
+
+- **The DPR floor cannot fix a GPU budget.** On a machine that sits at
+  37–43 fps, the ratchet reaches 0.85 and stays; the 16.7/33.4 alternation is
+  the scene, not the resolution.
+- **The HUD root still re-renders on every 10 Hz commit — by its own
+  subscriptions, not only the hints.** It reads `serviceTime` for the
+  `CLOSES IN` countdown and `amped`, and `tickets` for the hint logic
+  (`HUD.tsx`). Pushing hints into `ServiceTools` alone would leave the 10 Hz
+  render in place; the countdown also needs to stop being a 10 Hz value. That
+  is the next structural pass, and the leaf-meter change is the pattern.
+- **Instanced meshes** remain the biggest GPU-side win: 373 draw calls and
+  1,987,427 triangles per frame, read from the renderer on 2 Dec.

@@ -9,8 +9,10 @@
  */
 import { CanvasTexture, SRGBColorSpace } from "three";
 import {
+  DIGIT_CANVAS,
   DOCKET_H,
   DOCKET_W,
+  paintDocketDigit,
   paintDocketFields,
   paintDocketPaper,
   type DocketTicket,
@@ -37,7 +39,7 @@ const free: Slot[] = [];
 const live = new Map<CanvasTexture, HTMLCanvasElement>();
 
 /** A docket texture for this ticket. Release it when the docket unmounts. */
-export function docketTexture(t: DocketTicket, hotkey: number): CanvasTexture {
+export function docketTexture(t: DocketTicket): CanvasTexture {
   const plate = paperCanvas();
 
   let slot = free.pop();
@@ -53,10 +55,30 @@ export function docketTexture(t: DocketTicket, hotkey: number): CanvasTexture {
 
   const g = slot.canvas.getContext("2d")!;
   g.drawImage(plate, 0, 0);
-  paintDocketFields(g, t, hotkey);
+  paintDocketFields(g, t);
   slot.tex.needsUpdate = true;
   live.set(slot.tex, slot.canvas);
   return slot.tex;
+}
+
+/**
+ * Digits 1–9, painted once and shared by every docket. Calling this from a
+ * serve no longer allocates or uploads anything; it is the same nine textures
+ * for the life of the page, so they are never disposed.
+ */
+const digitTextures = new Map<number, CanvasTexture>();
+
+export function digitTexture(n: number): CanvasTexture {
+  const hit = digitTextures.get(n);
+  if (hit) return hit;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = DIGIT_CANVAS;
+  paintDocketDigit(canvas.getContext("2d")!, n);
+  const tex = new CanvasTexture(canvas);
+  tex.colorSpace = SRGBColorSpace;
+  tex.anisotropy = 4;
+  digitTextures.set(n, tex);
+  return tex;
 }
 
 /** Back to the free list. Releasing twice is a no-op, not a double-free. */

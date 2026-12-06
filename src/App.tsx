@@ -4,6 +4,7 @@ import {
   lazy,
   useCallback,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -14,6 +15,8 @@ import {
 } from "@react-three/drei";
 import KitchenScene from "./scene/KitchenScene";
 import { LOOK } from "./scene/artDirection";
+import { initialRatchet, nextDpr } from "./scene/adaptiveDpr";
+import { useGame } from "./game/state";
 import HUD from "./hud/HUD";
 import BootOverlay from "./hud/BootOverlay";
 
@@ -82,16 +85,28 @@ class FrameBoundary extends Component<
 
 
 const ADAPTIVE_DPR_FLOOR = 0.85;
-const adaptiveBounds = (): [number, number] => [50, 57];
+const adaptiveBounds = (): [number, number] => [50, 59];
 
+/**
+ * Resolution only ratchets down within a night — see `adaptiveDpr.ts`. The
+ * monitor is remounted per night (`key={night}`), so the next service starts
+ * from full resolution and a fresh sample window.
+ */
 function AdaptiveResolution() {
   const setDpr = useThree((state) => state.setDpr);
   const initialDpr = useThree((state) => state.viewport.initialDpr);
+  const ratchet = useRef(initialRatchet(initialDpr));
   const onChange = useCallback(
     (api: PerformanceMonitorApi) => {
-      const minFactor = Math.min(1, ADAPTIVE_DPR_FLOOR / initialDpr);
-      api.factor = Math.max(minFactor, Math.min(1, api.factor));
-      setDpr(initialDpr * api.factor);
+      const next = nextDpr(
+        ratchet.current,
+        api.factor,
+        initialDpr,
+        ADAPTIVE_DPR_FLOOR,
+      );
+      if (next === ratchet.current) return;
+      ratchet.current = next;
+      setDpr(next.applied);
     },
     [initialDpr, setDpr],
   );
@@ -99,6 +114,11 @@ function AdaptiveResolution() {
     <PerformanceMonitor
       factor={1}
       bounds={adaptiveBounds}
+      // 9 of 10 windows, not drei's 0.75 default: a downshift needs a sustained
+      // stretch below the band, so a single hitch never resizes the canvas
+      threshold={0.85}
+      // one decision per sustained stretch, not a 0.1 walk with five resizes
+      step={0.25}
       onChange={onChange}
     />
   );
@@ -142,6 +162,7 @@ function DebugProps() {
 export default function App() {
   const [gl] = useState(webglAvailable);
   const [fixedCaptureDpr] = useState(captureDpr);
+  const night = useGame((s) => s.career.night);
   useEffect(() => {
     dismissBootShell();
   }, []);
@@ -175,7 +196,7 @@ export default function App() {
         camera={{ position: [0, 3.6, 7.3], fov: 40, near: 0.1, far: 60 }}
         gl={{ antialias: true, powerPreference: "high-performance" }}
       >
-        {!fixedCaptureDpr && <AdaptiveResolution />}
+        {!fixedCaptureDpr && <AdaptiveResolution key={night} />}
         <Suspense fallback={null}>
           <KitchenScene />
         </Suspense>
