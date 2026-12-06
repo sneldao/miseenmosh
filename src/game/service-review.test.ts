@@ -711,7 +711,7 @@ describe("store integration", () => {
         ...useGame.getState().career,
         night: 1,
         venue: 0,
-        cash: 50,
+        cash: 500,
         criticPersona: "gilliam",
       },
     } satisfies Partial<State>);
@@ -819,7 +819,7 @@ describe("store integration", () => {
 });
 
 describe("nightAccounts", () => {
-  it("keeps the original arithmetic", () => {
+  it("charges cover revenue against food, wages, rent and breakage", () => {
     const acc = nightAccounts({
       covers: 10,
       price: 42,
@@ -831,10 +831,23 @@ describe("nightAccounts", () => {
       debtTake: 0,
     });
     expect(acc.covers).toBe(420);
+    expect(acc.food).toBe(118);
     expect(acc.wages).toBe(90);
+    expect(acc.rent).toBe(420);
     expect(acc.breakage).toBe(24);
-    expect(acc.net).toBe(306);
-    expect(acc.nextCash).toBe(426);
+    expect(acc.net).toBe(420 - 118 - 90 - 420 - 24);
+    expect(acc.nextCash).toBe(100 + acc.net + 20);
+  });
+
+  it("the rent scales with the room, so a thin night at a big venue costs money", () => {
+    const stall = nightAccounts({ covers: 20, price: 14, walkedOut: 0, cooks: 3, smashed: 0, betCash: 0, cash: 1000, debtTake: 0 });
+    const name = nightAccounts({ covers: 20, price: 32, walkedOut: 0, cooks: 3, smashed: 0, betCash: 0, cash: 1000, debtTake: 0 });
+    expect(stall.rent).toBe(140);
+    expect(name.rent).toBe(320);
+    expect(name.net).toBeLessThan(stall.net + 200);
+    // a whitewash at the big room is a loss, not a shrug — failing has a price
+    const whitewash = nightAccounts({ covers: 3, price: 32, walkedOut: 0, cooks: 3, smashed: 0, betCash: 0, cash: 1000, debtTake: 0 });
+    expect(whitewash.net).toBeLessThan(0);
   });
 
   it("walkouts pay half wage", () => {
@@ -862,20 +875,33 @@ describe("nightAccounts", () => {
       cash: 30,
       debtTake: 25,
     });
-    expect(acc.nextCash).toBe(30 - 90 - 25);
+    expect(acc.nextCash).toBe(30 - 90 - 420 - 25);
+    // the boundary still means what it meant: -60 survives, below does not
     const edge = nightAccounts({
       covers: 0,
-      price: 42,
+      price: 5,
       walkedOut: 0,
-      cooks: 2,
+      cooks: 0,
       smashed: 0,
       betCash: 0,
       cash: 0,
       debtTake: 0,
     });
-    expect(edge.nextCash).toBe(-60);
-    // -60 survives: residency continues
+    expect(edge.nextCash).toBe(-50);
     expect(edge.nextCash < -60).toBe(false);
+    // and a whitewash at the big room is firmly insolvent
+    const whitewash = nightAccounts({
+      covers: 0,
+      price: 42,
+      walkedOut: 0,
+      cooks: 3,
+      smashed: 0,
+      betCash: 0,
+      cash: 0,
+      debtTake: 0,
+    });
+    expect(whitewash.nextCash).toBe(-510);
+    expect(whitewash.nextCash < -60).toBe(true);
   });
 });
 

@@ -121,9 +121,9 @@ describe("side-order evidence is committed to the store", () => {
         .cooks.map((c) =>
           c.station === 0 ? { ...c, overloadT: 8.5, burning: false } : c,
         ),
-      // three live tickets on station 0 — the station is drowning
+      // three plates actually on the station — that is what drowns it
       tickets: [1, 2, 3].map((id) =>
-        ticket({ id, state: "rail", quality: -1 }),
+        ticket({ id, state: "plating", quality: -1 }),
       ),
     } satisfies Partial<State>);
     useGame.getState().tick(0.5);

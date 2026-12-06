@@ -284,7 +284,11 @@ function PassPanel({
           {finish === "herb" ? " · herb finish" : ""}
           {contributor ? ` — ${contributor}'s recipe` : ""}
         </div>
-        {observations[0] && <div className="plate-obs">{observations[0]}</div>}
+        {/* the defect is what inspection buys: a blind pass sees a plate,
+            not a diagnosis — the +3 bravado on nerve is the trade */}
+        {inspecting && observations[0] && (
+          <div className="plate-obs">{observations[0]}</div>
+        )}
       </div>
       {inspecting && (
         <div className="plate-inspect">
@@ -1938,8 +1942,9 @@ function PrepBook({ onBack }: { onBack: () => void }) {
         <NightContractCard />
         {nightTake && (
           <div className="btake">
-            Last night: £{nightTake.covers} covers − £{nightTake.wages} wages −
-            £{nightTake.breakage} breakage ={" "}
+            Last night: £{nightTake.covers} covers − £{nightTake.food} food − £
+            {nightTake.wages} wages − £{nightTake.rent} rent − £
+            {nightTake.breakage} breakage ={" "}
             <b className={nightTake.net >= 0 ? "up" : "down"}>
               {nightTake.net >= 0 ? "+" : ""}£{nightTake.net}
             </b>
@@ -2578,6 +2583,7 @@ function useHotkeys() {
       if (k === "d" && s.folklore?.kind === "return")
         return s.answerFolklore(true);
       if (k === "h") return s.shooRunner();
+      if (k === "k") return s.smotherFire();
       if (k === "d") return s.declineRequest();
       if (k === "c") return s.compTable();
       if (k === "g") return s.sendBread();
@@ -2608,6 +2614,7 @@ function Glossary() {
     ["M", "fix a split sauce — held plate or live pot"],
     ["T", "move 101 mid-rush"],
     ["H", "shoo BEEFCAKES' runner"],
+    ["K", "smother a station fire"],
     ["D", "refuse request · refuse-with-grace (cold plate)"],
     ["R", "fix the folklore (fork/glass/coat)"],
     ["C", "comp the hanging table (£20 champagne)"],
@@ -2785,6 +2792,19 @@ export default function HUD() {
       </div>
     );
   })();
+
+  // first person shows the queue as physical dockets in the room, which
+  // leaves the 1–9 keys invisible — a strip keeps the mapping on screen
+  const railStrip =
+    firstPerson && railAll.length > 0 ? (
+      <div className="rail-strip" aria-label="rail keys — press a number to call that docket">
+        {railAll.slice(0, 9).map((t, i) => (
+          <span key={t.id} className="rail-key">
+            <b>{i + 1}</b> T{t.table}
+          </span>
+        ))}
+      </div>
+    ) : null;
 
   return (
     <div className="hud">
@@ -2971,6 +2991,7 @@ export default function HUD() {
       {phase === "service" && openingStep && (
         <>
           {railCards}
+      {railStrip}
           <OpeningService />
         </>
       )}
