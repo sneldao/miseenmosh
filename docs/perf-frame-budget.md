@@ -232,8 +232,27 @@ not present in this build at this resolution.
 What that does and does not prove: it proves the pooled rail, the leaf scream
 meter and the resolution ratchet run at vsync on an honest GPU path through a
 whole service. DPR 1 at 1280×633 is about 810 k pixels; a 1080p laptop at
-DPR 1.5 rasterises roughly 5× that, which is where the GPU budget could still
-bite — re-measure there with `?bench=1` before extending the claim.
+DPR 1.5 rasterises roughly 5× that, so the same night was run again at the
+heaviest legal fill (below).
+
+### Second pass — the adaptive path at DPR 1.5
+
+1920×993 CSS at device scale 1.5 (canvas 2880×1490, ≈4.3 M pixels), no
+`?capture`, so `AdaptiveResolution` is live. Same opening drive and sampling:
+
+| service time | window means (ms) | p95 (ms) | submit CPU median/p95 | draws | long tasks |
+| --- | --- | --- | --- | --- | --- |
+| 22.2 s | 16.37 / 16.67 / 16.66 | 17.1 | 2.7 / 3.4 | 374 | 0 |
+| 67.4 s | 16.66 / 16.66 / 16.79 | 17.6 | 3.1 / 4.5 | 363 | 0 |
+| 112.8 s | 16.58 / 17.41 / 17.03 | 17.8 | 3.3 / 5.0 | 362–368 | 1 |
+
+A recorder polling the canvas every 300 ms logged a single scale entry for the
+whole night — `k = 1.5` at boot — so the ratchet was never asked to step: no
+downshift, no pop at maximum fill. On this GPU the frame is not fill-bound at
+4.3 M pixels. What remains unproven by this run is a *slower* GPU at that
+fill; there the ratchet's one-way behaviour is covered by tests, and the
+reason it is a ratchet instead of a loop is the cycling the live URL could
+show and a capture could not.
 
 Method note worth keeping: the same night measured with five stale game tabs
 left open in the same browser instance read 19–22 ms window means,
