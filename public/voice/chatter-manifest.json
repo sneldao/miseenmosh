@@ -1,0 +1,15 @@
+{
+  "takes": {
+    "Order up! Table four walking!": "chatter-order-up.mp3",
+    "Fire two, chef. Both at once.": "chatter-fire-two.mp3",
+    "Behind — hot pan! Hot pan!": "chatter-behind.mp3",
+    "Two minutes on the fish, chef!": "chatter-two-minutes.mp3",
+    "Every night with the soufflé. Every single night.": "chatter-souffle.mp3",
+    "Six covers, one pan. Again.": "chatter-six-covers.mp3",
+    "These tickets are having a laugh.": "chatter-tickets.mp3",
+    "That plate's a peach, chef.": "chatter-peach.mp3",
+    "Clean fire. Clean pass. Don't jinx it.": "chatter-clean-fire.mp3",
+    "We're flying tonight, chef. We're actually flying.": "chatter-flying.mp3"
+  },
+  "baked_by": "scripts/elevenlabs-chatter.mjs (ElevenLabs eleven_v3 text-to-dialogue)"
+}

@@ -1549,40 +1549,30 @@ button.ticket {
     transform: translateY(-14px);
   }
 }
+/* hints live inside the house-left scrim, above the status block: they flow
+   as a column, so two live problems stack instead of painting over each
+   other, and the cream/yellow type sits on dark glass instead of the scene */
+.hints {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
 .hint {
-  position: absolute;
-  top: 1rem;
-  left: 1rem;
-  font-size: 0.95rem;
-  opacity: 0.8;
-  max-width: 20rem;
-  line-height: 1.5;
+  font-size: 0.82rem;
+  line-height: 1.4;
+  color: #f2ead6;
 }
 
 /* a live problem (fire, a runner, a splitting sauce) outranks a teaching
    line: same channel, louder type, so it reads in the corner of the eye */
 .hint.urgent {
-  font-size: 1.05rem;
+  font-size: 0.86rem;
   font-weight: 600;
-  opacity: 1;
   color: #ffd9a0;
 }
 
-/* the house-left scrim carries its own contrast; only the free-floating hint
-   still needs the outline because it sits directly on the scene */
-.hint {
-  text-shadow:
-    -1px -1px 0 #183a35,
-    1px -1px 0 #183a35,
-    -1px 1px 0 #183a35,
-    1px 1px 0 #183a35;
-  opacity: 1;
-}
 .ticker .line {
   opacity: 1;
-}
-.hint {
-  top: 9rem;
 }
 
 /* ---- first-person pass ---- */

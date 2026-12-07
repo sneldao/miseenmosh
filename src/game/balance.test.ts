@@ -10,6 +10,8 @@ vi.mock("./voice", () => ({
   speakLine: vi.fn(),
   speakReview: vi.fn(),
   speakBaked: vi.fn(),
+  speakChatter: vi.fn(),
+  speakChatterAnswer: vi.fn(),
   playBakedFile: vi.fn(),
 }));
 vi.mock("./og", () => ({

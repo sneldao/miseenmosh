@@ -31,9 +31,16 @@ import {
 // pitch, not card width: nine cards have to fit the bar, and the hold reaches
 // nine by night 6. Cards hang close together like paper on a real rail.
 const SLOT = 0.34;
-const RAIL_MID = (MAX_LIVE_DOCKETS - 1) / 2; // index the bar's centre sits on
 const HANG_Y = 1.70;
-const RAIL_X = -2.6; // compact rail, left of the held plate
+// Compact rail, left of the held plate. The row is laid out from slot 0, so a
+// short rail used to hang at the bar's far-left end: with three cards that put
+// them at x -2.66…-1.98, i.e. 51–55° off the gaze — outside the 16:9 half-frame
+// (~49°) and under the status panel (its edge sits at ~32°) — so the teaching
+// hint pointed at cards the player could not see without turning. The row now
+// centres on the live count (see RailDockets below) around -0.55 m: three
+// cards span -0.89…-0.21, ~26°…6° left of the reticle — clear of the panel,
+// in the frame at rest, and a short turn centres any of them by aiming.
+const RAIL_X = -0.55;
 const HANG_Z = PASS_Z; // the rail hangs over the pass, so it rides the pass
 
 /** One soft stain texture, shared by every docket. */
@@ -206,7 +213,7 @@ function stubTexture(table: number, dish: string) {
   return tex;
 }
 
-function TornStub({ table, dish, slot, at }: { table: number; dish: string; slot: number; at: number }) {
+function TornStub({ table, dish, slot, x, at }: { table: number; dish: string; slot: number; x: number; at: number }) {
   const root = useRef<Group>(null);
   const swing = useRef<Group>(null);
   const fade = useRef<Mesh>(null);
@@ -230,7 +237,7 @@ function TornStub({ table, dish, slot, at }: { table: number; dish: string; slot
   return (
     // hangs slightly forward of the rail — the live dockets close ranks
     // over the victim's slot, so the stub must sit proud to be seen
-    <group ref={root} position={[(slot - RAIL_MID) * SLOT + RAIL_X, HANG_Y, HANG_Z + 0.06]}>
+    <group ref={root} position={[x, HANG_Y, HANG_Z + 0.06]}>
       <group ref={swing}>
         <mesh position={[0, -0.012, 0]}>
           <boxGeometry args={[0.038, 0.03, 0.016]} />
@@ -257,6 +264,12 @@ export default function RailDockets() {
     .filter((t) => t.state === "rail")
     .slice(0, MAX_LIVE_DOCKETS);
   if (!firstPerson || phase !== "service") return null;
+  // the row hangs around the gaze, not around the nine-slot bar: the player
+  // reads the front dockets without turning, and a serve re-centres the rest
+  const rowMid = (rail.length - 1) / 2;
+  // the stub hangs where the stolen front card hung: the row at theft held one
+  // more card than the rail does now, so its mid sat at rail.length / 2
+  const stubX = (lastSteal ? lastSteal.slot - rail.length / 2 : 0) * SLOT + RAIL_X;
 
   return (
     <group>
@@ -266,21 +279,27 @@ export default function RailDockets() {
         <boxGeometry args={[3.0, 0.025, 0.025]} />
         <meshStandardMaterial color="#4a4d52" metalness={0.7} roughness={0.42} />
       </mesh>
-      {[-4.1, -1.1].map((x) => (
+      {[-2.0, 0.9].map((x) => (
         <mesh key={x} position={[x, (HANG_Y + 1.15) / 2, HANG_Z]}>
           <cylinderGeometry args={[0.011, 0.011, HANG_Y - 1.15, 6]} />
           <meshStandardMaterial color="#3c3f44" metalness={0.6} roughness={0.5} />
         </mesh>
       ))}
       {rail.map((t, i) => (
-        <group key={t.id} position={[(i - RAIL_MID) * SLOT + RAIL_X, 0, 0]}>
+        <group key={t.id} position={[(i - rowMid) * SLOT + RAIL_X, 0, 0]}>
           <Docket t={t} hotkey={i + 1} />
         </group>
       ))}
       {/* mounted once per theft and hidden by its own frame loop, so the rail
           never re-renders to expire it */}
       {lastSteal && (
-        <TornStub table={lastSteal.table} dish={lastSteal.dish} slot={lastSteal.slot} at={lastSteal.at} />
+        <TornStub
+          table={lastSteal.table}
+          dish={lastSteal.dish}
+          slot={lastSteal.slot}
+          x={stubX}
+          at={lastSteal.at}
+        />
       )}
     </group>
   );

@@ -306,6 +306,111 @@ export function speakLine(text: string, seed = 1) {
   say(text.slice(0, 140), { pitch: 0.9, rate: 1.0, seed });
 }
 
+// --- service chatter: the room working -------------------------------------
+// Voice-only atmosphere, not copy: it plays whether or not the spoken-copy
+// toggle (U) is on, because it is the sound of a kitchen, like the sear —
+// the master mute still silences it. Exchanges were baked as one ElevenLabs
+// v3 dialogue take (scripts/elevenlabs-chatter.mjs); the call and its answer
+// share a file, so the reply lands on the model's own beat. One take at a
+// time: the pass talks over itself otherwise.
+const CHATTER: Record<string, string> = {
+  "Order up! Table four walking!": "voice/chatter-order-up.mp3",
+  "Fire two, chef. Both at once.": "voice/chatter-fire-two.mp3",
+  "Behind — hot pan! Hot pan!": "voice/chatter-behind.mp3",
+  "Two minutes on the fish, chef!": "voice/chatter-two-minutes.mp3",
+  "Every night with the soufflé. Every single night.":
+    "voice/chatter-souffle.mp3",
+  "Six covers, one pan. Again.": "voice/chatter-six-covers.mp3",
+  "These tickets are having a laugh.": "voice/chatter-tickets.mp3",
+  "That plate's a peach, chef.": "voice/chatter-peach.mp3",
+  "Clean fire. Clean pass. Don't jinx it.": "voice/chatter-clean-fire.mp3",
+  "We're flying tonight, chef. We're actually flying.":
+    "voice/chatter-flying.mp3",
+};
+
+const CHATTER_GAIN = 0.55;
+const chatterByFile: Record<string, BakedVoice & { gain?: GainNode }> = {};
+let chatterNow: HTMLAudioElement | null = null;
+let chatterTimer: number | null = null;
+
+/** Say one chatter take by its exact text; unknown text is silently skipped
+ *  (the templated barks are feed lines, not takes). */
+export function speakChatter(text: string) {
+  const file = CHATTER[text];
+  if (file) playChatterFile(file, 0, CHATTER_GAIN);
+}
+
+/** The brigade answers the pass — the baked chorus takes ("Heard, chef.",
+ *  "On it, chef.") a beat after a fire call, quieter than the chorus itself. */
+export function speakChatterAnswer(idx: number, delay = 1.1) {
+  playChatterFile(`voice/chorus-${idx}.mp3`, delay, CHATTER_GAIN * 0.9);
+}
+
+function stopChatter() {
+  if (chatterTimer !== null && typeof window !== "undefined")
+    window.clearTimeout(chatterTimer);
+  chatterTimer = null;
+  if (chatterNow) {
+    try {
+      chatterNow.pause();
+    } catch {}
+    chatterNow = null;
+  }
+}
+
+function playChatterFile(file: string, delay: number, gain: number) {
+  if (isMasterMuted()) return;
+  const ac = audioContext();
+  if (!ac) return;
+  if (ac.state === "suspended") void ac.resume();
+  try {
+    let v = chatterByFile[file];
+    if (!v) {
+      const el = new Audio(`${import.meta.env.BASE_URL}${file}`);
+      el.preload = "auto";
+      v = { el, routed: false, gain: ac.createGain() };
+      chatterByFile[file] = v;
+    }
+    const out = voiceOutput();
+    if (!v.routed && out && v.gain) {
+      try {
+        v.src = ac.createMediaElementSource(v.el);
+        v.src.connect(v.gain);
+        v.gain.connect(out);
+        v.routed = true;
+      } catch {
+        // direct tag fallback: plays, at tag level
+      }
+    }
+    if (v.gain) v.gain.gain.value = gain;
+    const start = () => {
+      chatterTimer = null;
+      stopChatterNow();
+      chatterNow = v.el;
+      v.el.currentTime = 0;
+      duckAmbience(Math.min(3.2, 1.2 + (v.el.duration || 2) * 0.35));
+      void v.el.play().catch(() => {});
+    };
+    stopChatter();
+    if (delay > 0 && typeof window !== "undefined") {
+      chatterTimer = window.setTimeout(start, delay * 1000);
+    } else {
+      start();
+    }
+  } catch {
+    /* chatter is texture, never load-bearing */
+  }
+}
+
+function stopChatterNow() {
+  if (chatterNow) {
+    try {
+      chatterNow.pause();
+    } catch {}
+    chatterNow = null;
+  }
+}
+
 /** Baked-or-silent: ambient lines that stay feed text when no take exists.
  *  The templated barks substitute cook names, never match NAMED, and quietly
  *  stay written — only the fixed strings earn Petra's voice out loud. */

@@ -426,10 +426,14 @@ function Waiter() {
   // at whatever x the guests actually sit. The path returns on itself so
   // the loop wraps on the far side, never teleports across the window.
   //
-  // Lane z = -8.4 is the aisle behind the tables — the far wall's inner face
-  // is at -9.45 and the deepest diner is at about -7.5, so the body has ~0.9 m
-  // either side. Anything that moves the seat row back has to move with it, or
-  // the waiter walks through the diners again.
+  // Lane z = -8.7 is the aisle behind the tables. Measured with the posed
+  // bounds() probe, not the placed transforms: the walk clip's stride reaches
+  // ~0.55 m behind the centre, so the body's rear edge hits -9.25, and the
+  // wall's dado rail fronts at -9.39 — 14 cm of air. On the guest side the
+  // pinned diners reach about -7.8, leaving ~0.3 m. The old lane at -8.4 left
+  // none: the waiter's drawn body reached -7.84 while guest-b's seat back sat
+  // at -7.81 and guest-d's drifting clip at -8.03, so he clipped the row.
+  // Anything that moves the seat row back has to move this with it.
   const stops = [-4.25, -1.7, 0.45, 2.65, 4.35, 2.65, 0.45, -1.7];
   useFrame((_, dt) => {
     const st = useGame.getState();
@@ -461,7 +465,7 @@ function Waiter() {
     }
   });
   return (
-    <group ref={g} position={[-4.25, 0, -8.4]}>
+    <group ref={g} position={[-4.25, 0, -8.7]}>
       {/* Pinned-hips body: walk clip between tables, standing serve during
           the dwell. The tray arm and code-driven path stay — the body can
           no longer drift off them. */}
@@ -579,6 +583,7 @@ function GuestGLB({
       url={modelUrl(`characters/${file}.glb`)}
       clip={clip}
       fade={0.45}
+      pinRoot
       {...props}
     />
   );
@@ -632,11 +637,12 @@ export default function DiningRoom() {
           tables are now set at intervals that do not repeat and at depths from
           6.0 to 7.5 m, so perspective alone gives three apparent sizes and the
           window stops looking like a second line-up.
-          The back of the row is where the waiter walks (lane z = -8.4, see
-          Waiter). Nothing seated may reach into it: the two deep tables used
-          to sit at -8.1 and -8.2 and the waiter walked through their diners,
-          which reads as walking through the tables. Keep the deepest body no
-          further back than about -7.5. */}
+          The back of the row is where the waiter walks (lane z = -8.7, see
+          Waiter). Nothing seated may reach into it. The guest clips used to
+          drift the posed body up to 0.9 m backward — CharacterGLB now pins
+          the hips' x/z — so the diner's drawn rear edge stays near the group
+          it was placed at. Keep the deepest body no further back than about
+          -7.8, or the waiter walks through the diners again. */}
       {/* Rodin-pipeline cast: generated → rigged → decimated (scripts/rodin/).
           Each guest plays a distinct clip set so the row reads as people, not
           a chorus line, and crossfades to a reaction clip while their tell is
@@ -651,7 +657,7 @@ export default function DiningRoom() {
       <group position={[0.45, 0, -6.05]} scale={1.1}>
         <GuestGLB id={2} file="guest-c" base="human_000085" tell="human_000080" fight="human_000050" makeup="human_000025" position={[0, 0.26, 0.06]} rotation={[0, Math.PI, 0]} scale={0.9} />
       </group>
-      <group position={[2.65, 0, -7.15]} scale={0.86}>
+      <group position={[2.65, 0, -7.0]} scale={0.86}>
         <GuestGLB id={3} file="guest-d" base="human_000041" tell="human_000025" fight="human_000050" makeup="human_000085" position={[0, 0.26, -0.34]} rotation={[0, Math.PI, 0]} scale={0.9} />
       </group>
       <group position={[4.35, 0, -6.6]} scale={1.05}>
@@ -659,7 +665,7 @@ export default function DiningRoom() {
       </group>
       <Guest id={0} x={-4.25} z={-6.5} y={0} scale={1.02} venue={venue} visible={false} />
       <Guest id={2} x={0.45} z={-6.05} y={0.06} scale={1.1} venue={venue} visible={false} />
-      <Guest id={3} x={2.65} z={-7.15} y={-0.34} scale={0.86} venue={venue} visible={false} />
+      <Guest id={3} x={2.65} z={-7.0} y={-0.34} scale={0.86} venue={venue} visible={false} />
       <Guest id={4} x={4.35} z={-6.6} y={-0.12} scale={1.05} venue={venue} visible={false} />
     </group>
   );

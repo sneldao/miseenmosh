@@ -426,6 +426,20 @@ game here:
 - **Voice Design**: every brigade member, rival chef and critic gets a
   designed voice (8–12 distinct voices).
 - **Text-to-Dialogue**: service barks, feud cutscenes, the review read-out (first slice shipped: local-synth YES-CHEF chorus + review read-out, VOICE toggle U — ElevenLabs bake replaces it).
+- **Service chatter (shipped, ElevenLabs v3 text-to-dialogue).** The kitchen
+  talks around the shouting: "Order up!" → "Heard, chef." baked as ONE
+  dialogue take so the answer lands on the model's own beat; dry grumbles
+  between courses ("Every night with the soufflé."); quiet praise when the
+  brigade is flying ("That plate's a peach, chef."). Scheduled off the
+  service clock (~22–38 s between beats; grumbles when the weakest cook's
+  morale is under 35, praise when flying), and a player's golden fire draws
+  a quieter chorus answer ("Heard/On it/Yes, chef") about a second later —
+  the responder is gated on the same fire that calls the station back.
+  Voice-only by design: never feed text, plays regardless of the VOICE
+  toggle (master mute still silences it) because it is the sound of a room
+  working, like the sear is. Baked by `scripts/elevenlabs-chatter.mjs`
+  (anwar = the call, dimitri = the answer); ten takes, ~330 KB total.
+
 - **Sound Effects**: ticket printer, pan hits, fire, plate smash, dining
   room murmur — the kitchen cacophony is a mechanic (you hear a station
   go quiet before you see it).
@@ -851,8 +865,15 @@ copy tweak.
   beats a counter they have to read.
 - **Every keyed docket is drawn.** The rail cut to six cards while digits 1–9
   key `rail[n−1]`, so from night 6 a player could call three orders they were
-  never shown. Nine slots now, 0.34 m pitch, centred on a fixed grid; the torn
-  stub uses the same origin.
+  never shown. Nine slots now at 0.34 m pitch. The row used to be laid out
+  from slot 0 against a fixed nine-slot grid, so a short rail hung at the
+  bar's far-left end: three cards at x −2.66…−1.98, 51–55° off the
+  first-person gaze — outside the 16:9 half-frame (~49°) and under the status
+  panel (edge ~32°) — while the night-1 hint pointed at them. The row now
+  centres on the live count around `RAIL_X = −0.55` (three cards land ~26°…6°
+  left of the reticle), the bar's hanging rods bracket the visible length, and
+  the torn stub anchors where the stolen front card hung (the row at theft
+  held one more card, so its mid sat at `rail.length / 2`).
 - **The clock is a promise.** `CLOSES IN` counts down instead of up, with a
   `LAST ORDERS` beat at `SERVICE_LEN − 30`. Service still only ends at
   `SERVICE_LEN` or when the brigade has walked out — a bad night is not cut
@@ -864,8 +885,18 @@ copy tweak.
 - **Waiters walked through tables.** Two deep tables sat in the only aisle:
   guest-b `−7.85 → −7.05`, guest-d `−7.90 → −7.15`, hidden capsule with them.
   The lane at `z = −8.4` is fixed (a forward lane would put the waiter inside
-  the pass counter), so the tables moved; clearances are now 0.96 m and 1.05 m
-  against the waiter's shoulders. **Arithmetic only — nobody has watched it.**
+  the pass counter), so the tables moved; clearances were 0.96 m and 1.05 m
+  against the waiter's shoulders — **arithmetic only, and it was wrong**: it
+  used the placed transforms, not the drawn bodies. The generated guest clips
+  carry hips translation drift (up to ~0.45 m of swing), so guest-d's posed
+  body reached `z = −8.03` while the waiter's walk stride reached `−7.84` —
+  they interpenetrated exactly where he stops to serve. Fixed by measuring
+  the posed bounds instead: `CharacterGLB` now pins the hips' x/z at
+  the bind pose (`pinRoot`), guest-d's table moved to `−7.0`, and the lane
+  moved back to `z = −8.7`. Sampled over a full 45 s waiter loop with the
+  diagnostics `bounds()` probe: diners' deepest drawn rear edge `−7.87`, the
+  waiter's nearest `−8.13` (0.26 m of air), his rear `−9.26` against the
+  wall face at `−9.45`. Watched as well as counted.
 - **Judder is a hitch now, not an overload.** The rail stopped re-rendering on
   every `serviceTime` commit (the stub gates itself in its frame loop) and the
   docket paper is painted once, blitted and pooled instead of rasterised per

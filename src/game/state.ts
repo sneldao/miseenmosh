@@ -1,12 +1,15 @@
 import { create } from "zustand";
 import { mulberry32, daySeed } from "./seed";
 import { sfx, unlockAudio, setMasterMuted } from "./sound";
-import { speakBaked, speakChorus, speakLine, speakReview } from "./voice";
+import { speakBaked, speakChatter, speakChatterAnswer, speakChorus, speakLine, speakReview } from "./voice";
 import { initOg, submitBoard, unlockAch, trackEvent } from "./og";
 import {
   CHEF_BARKS,
   STATION_BARKS,
   BRIGADE_RESPONSES,
+  CHATTER_EXCHANGES,
+  CHATTER_GRUMBLES,
+  CHATTER_PRAISE,
   GUEST_HECKLES,
   RIVAL_LINES,
   pick,
@@ -996,6 +999,10 @@ interface GameState {
   /** torn stub on the rail after a steal: what, from where, when */
   lastSteal: { table: number; dish: string; slot: number; at: number } | null;
   barkAt: number;
+  /** next ambient kitchen chatter; voice-only, never feed text */
+  chatterAt: number;
+  /** a fire call gone out, waiting for the brigade's answer; 0 = none due */
+  chatterAnswerAt: number;
   criticAnnounced: boolean;
   /** the rail hit its hold and the printer was refused — said once a night */
   stallAnnounced: boolean;
@@ -1793,6 +1800,8 @@ export const useGame = create<GameState>((set, get) => ({
   rivalWarned: -1,
   lastSteal: null,
   barkAt: 16,
+  chatterAt: 14,
+  chatterAnswerAt: 0,
   criticAnnounced: false,
   stallAnnounced: false,
   criticServed: 0,
@@ -2349,6 +2358,8 @@ export const useGame = create<GameState>((set, get) => ({
       rivalWarned: -1,
       lastSteal: null,
       barkAt: coldOpen ? 8 + rng() * 6 : 16 + rng() * 10,
+      chatterAt: coldOpen ? 10 + rng() * 6 : 14 + rng() * 8,
+      chatterAnswerAt: 0,
       criticAnnounced: false,
       stallAnnounced: false,
       criticServed: 0,
@@ -3139,6 +3150,8 @@ export const useGame = create<GameState>((set, get) => ({
       streak,
       bestStreak,
       barkAt,
+      chatterAt,
+      chatterAnswerAt,
       rivalIdx,
       criticAnnounced,
     } = s;
@@ -4162,6 +4175,27 @@ export const useGame = create<GameState>((set, get) => ({
       }
     }
 
+    // --- service chatter: the room's own voice between the pass's barks.
+    // Exchanges bake the call and its answer as one take, so an ambient call
+    // carries its reply on the model's beat. The brigade answers a player's
+    // fire call a beat late, quieter than the chorus — off the same clock the
+    // station used to call it back. Voice-only: none of this reaches the feed.
+    if (chatterAnswerAt > 0 && serviceTime >= chatterAnswerAt) {
+      // chorus take indices that answer a call: Heard (2), On it (3), Yes (0)
+      speakChatterAnswer([2, 3, 0][Math.floor(rng() * 3)]);
+      chatterAnswerAt = 0;
+    }
+    if (serviceTime >= chatterAt) {
+      if (weakest && weakest.morale < 35 && rng() < 0.6) {
+        speakChatter(pick(rng, CHATTER_GRUMBLES));
+      } else if (flying && rng() < 0.5) {
+        speakChatter(pick(rng, CHATTER_PRAISE));
+      } else {
+        speakChatter(pick(rng, CHATTER_EXCHANGES));
+      }
+      chatterAt = serviceTime + 22 + rng() * 16;
+    }
+
     // --- the dining room tells on itself: critic escalates, press flashes,
     // the couple fights, the regulars nod through it ---
     // cam counterplay: on the Kid's night a wired cam gets noticed — they perform for it
@@ -4513,6 +4547,8 @@ export const useGame = create<GameState>((set, get) => ({
         nextTicketIn,
         stallAnnounced,
         barkAt,
+        chatterAt,
+        chatterAnswerAt,
         rivalIdx,
         rivalAt,
         rivalWarned,
@@ -4604,6 +4640,8 @@ export const useGame = create<GameState>((set, get) => ({
       dessertDone,
       career,
       barkAt,
+      chatterAt,
+      chatterAnswerAt,
       rivalIdx,
       rivalAt,
       rivalWarned,
@@ -4843,6 +4881,7 @@ export const useGame = create<GameState>((set, get) => ({
       });
       return;
     }
+    let chatterAnswerAt = s.chatterAnswerAt;
     if (golden) {
       feed = pushFeed(
         feed,
@@ -4853,6 +4892,9 @@ export const useGame = create<GameState>((set, get) => ({
       sfx("sear", { pan: STATION_PAN[t.station] ?? 0 });
       // the station calls it back — FIRING, by name, out loud
       shoutLine(`Firing ${t.dish}!`, t.station + 1);
+      // …and the brigade answers the call a beat later, like a real pass
+      if (s.chatterAnswerAt === 0 && s.rng() < 0.4)
+        chatterAnswerAt = s.serviceTime + 1.0 + s.rng() * 0.6;
     } else {
       feed = pushFeed(
         feed,
@@ -4866,6 +4908,7 @@ export const useGame = create<GameState>((set, get) => ({
       career,
       feed,
       sauce,
+      chatterAnswerAt,
       tickets: s.tickets.map((x) =>
         x.id === t.id
           ? {

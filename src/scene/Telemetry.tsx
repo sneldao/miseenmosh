@@ -104,6 +104,15 @@ interface Diagnostics {
   /** DIAGNOSTICS BUILDS ONLY — the first broken node on each NaN branch, with its local
    *  transform, so the writer is identifiable rather than its victims. */
   badRoots?: () => Array<Record<string, unknown>>;
+  /** DIAGNOSTICS BUILDS ONLY — real posed world bounds of every skinned body,
+   *  read from the skinning pose rather than the bind box, so a clearance claim
+   *  ("the waiter has 0.9 m") is checked against the body that is actually
+   *  drawn — coat, arm and tray included. */
+  bounds?: () => Array<{
+    at: string;
+    min: [number, number, number];
+    max: [number, number, number];
+  }>;
 }
 
 declare global {
@@ -402,6 +411,37 @@ export default function Telemetry() {
                   pos: node.position.toArray().map((v) => +v.toFixed(3)),
                   rot: [node.rotation.x, node.rotation.y, node.rotation.z].map((v) => +v.toFixed(3)),
                   scale: node.scale.toArray().map((v) => +v.toFixed(3)),
+                });
+              });
+              return rows;
+            },
+            bounds: () => {
+              const { scene } = live.current;
+              scene.updateMatrixWorld(true);
+              const round = (v: number) => Math.round(v * 100) / 100;
+              const rows: Array<{ at: string; min: [number, number, number]; max: [number, number, number] }> = [];
+              scene.traverse((node) => {
+                const m = node as unknown as {
+                  isSkinnedMesh?: boolean;
+                  boundingBox?: { min: Vector3; max: Vector3; clone: () => { applyMatrix4: (m: unknown) => unknown; min: Vector3; max: Vector3 } };
+                  geometry?: { boundingBox?: unknown };
+                  computeBoundingBox?: () => void;
+                  matrixWorld: unknown;
+                };
+                if (!m.isSkinnedMesh) return;
+                // skinned pose, not the bind box: the drawn body
+                m.computeBoundingBox?.();
+                const box = m.boundingBox;
+                if (!box) return;
+                const world = box.clone();
+                (world as { applyMatrix4: (mm: unknown) => void }).applyMatrix4(m.matrixWorld);
+                const parts: string[] = [];
+                let n: Object3D | null = node;
+                while (n && parts.length < 4) { parts.unshift(n.name || n.type); n = n.parent; }
+                rows.push({
+                  at: parts.join("/"),
+                  min: [round(world.min.x), round(world.min.y), round(world.min.z)],
+                  max: [round(world.max.x), round(world.max.y), round(world.max.z)],
                 });
               });
               return rows;

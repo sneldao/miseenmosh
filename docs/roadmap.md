@@ -186,12 +186,34 @@ inconclusive until review playtests it.
       Per-frame draw load read from the renderer on 2 Dec: **373 calls,
       1,987,427 triangles, 331 geometries, 85 textures, 31 programs** — the
       triangle count is the place to look
-- [ ] Rail composition: the dockets sit under the status panel and off the
+- [x] Rail composition: the dockets sit under the status panel and off the
       default view; the night-1 hint points at cards a player cannot see
+      — fixed 6 Dec (below)
 - [x] 5 Dec re-render pass: scream meter lifted out of the HUD root,
       positional digits off the docket paper, resolution ratcheted instead of
       limit-cycling — see [perf note](perf-frame-budget.md). Still open: the
       HUD root's own 10 Hz subscriptions and the instanced-mesh pass
+
+## Shipped 6 Dec — player-feedback pass (tests 316/316, build clean)
+
+- [x] Status panel legibility: the hint lines moved inside the `.house-left`
+      scrim as a stacked `.hints` column — cream on dark glass instead of
+      yellow over the scene, and no more stacking on top of the telemetry
+- [x] Waiter passage proven by posed bounds, not arithmetic: 46 samples over
+      the 45 s walk loop give nearest body −8.13 m and stride rear −9.26 m
+      against diners' deepest rear −7.87 m (dado rail front −9.39 m, wall
+      −9.45 m). Guest clips pinned at the hips' x/z after measuring up to
+      0.45 m of clip drift outward — see [design.md](design.md)
+- [x] Kitchen chatter (ElevenLabs v3 text-to-dialogue): ten baked takes —
+      calls, "heard"-style answers, grumbles under 35 morale, praise when
+      flying — scheduled 22–38 s through the service tick, with a quieter
+      chorus answer about a second behind a golden fire. Voice-only, bypasses
+      the VOICE toggle but respects master mute, ~330 KB in `public/voice/`
+- [x] Rail composition: the row centres on the live count around x −0.55 m
+      instead of hanging from slot 0, so a short rail's dockets sit 26°…6°
+      left of the reticle rather than 51–55° (outside the 16:9 half-frame and
+      under the status panel). First-person view verified by camera projection:
+      cards at 1.99 m, no occlusion; hint names the keys as well as the aim
 
 ## Contest track — Z-Axis, closes 24 Jan
 

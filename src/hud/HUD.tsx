@@ -3020,88 +3020,89 @@ export default function HUD() {
           {firstPerson && !locked && !paused && (
             <div className="lockhint">CLICK TO TAKE THE PASS</div>
           )}
-          {firstPerson ? (
-            <div className="hint">
-              {atPass
-                ? "Hold right mouse to look at the plate."
-                : live.some((t) => t.state === "ready")
-                  ? "A plate is up — aim at it and click."
-                  : live.some((t) => t.state === "plating")
-                    ? "Aim at the cooking dish and click to fire; wait for the gold."
-                    : railAll.length > 0
-                      ? "Aim at a docket on the rail and click."
-                      : runner && !runner.fled
-                        ? "Runner on the floor — H shoos them."
-                        : request
-                          ? `Table ${request.table} wants it ${request.mod} — D refuses.`
-                          : sauce
-                            ? "The sauce is splitting — M whisks it."
-                            : serviceTime - breadAt >= 18
-                              ? "G — bread service settles a hanging table."
-                              : nextTicketIn > 6
-                                ? "N — call the next order in early."
-                                : !criticFlagged && serviceTime < 100
-                                  ? "Spot the inspector — aim and click."
-                                  : null}
-            </div>
-          ) : (
-            (() => {
-              // two hands, two problems: the top two live hints stack instead of
-              // one evicting the other mid-rush
-              const hints: { text: string; urgent?: boolean }[] = [
-                runner &&
-                  !runner.fled && {
-                    text: "Runner on the floor — SHOO HIM (H)!",
-                    urgent: true,
-                  },
-                request && {
-                  text: `Table ${request.table} wants it ${request.mod} — D to refuse.`,
-                  urgent: true,
-                },
-                sauce && {
-                  text: "That sauce is splitting — WHISK it (M)!",
-                  urgent: true,
-                },
-                !atPass &&
-                  live.some((t) => t.state === "ready") && {
-                    text: "A plate is up — F collects it.",
-                  },
-                live.some((t) => t.state === "plating") && {
-                  text: "Plating… F fires it early — wait for the gold.",
-                },
-                railAll.length > 0 && {
-                  text: `Orders on the rail — keys 1–${Math.min(9, railAll.length)} call them in.`,
-                },
-                serviceTime - breadAt >= 18 && {
-                  text: "Bread service (G) — a basket settles the hanging table.",
-                },
-                nextTicketIn > 6 && {
-                  text: "Quiet pass — N waves the next order in early.",
-                },
-                !criticFlagged &&
-                  serviceTime < 100 && {
-                    text: "Spot the inspector — click them.",
-                  },
-                // lowest priority: only speaks when nothing is live, which is
-                // exactly the moment a new player says "what am I meant to do"
-                career.night === 1 &&
-                  serviceTime < 90 && {
-                    text: "Good service: dockets called before they burn, fired at the gold, the inspector spotted. Bad: a cold plate, or a table left hanging until it walks. Keys: 1–9 call · F fire/collect · S serve · ? for all.",
-                  },
-              ].filter((h): h is { text: string; urgent?: boolean } => !!h);
-              return hints.slice(0, 2).map((h) => (
-                <div
-                  key={h.text}
-                  className={`hint${h.urgent ? " urgent" : ""}`}
-                >
-                  {rich(h.text)}
-                </div>
-              ));
-            })()
-          )}
           {railCards}
           {atPass && <PassPanel plate={atPass} firstPerson={firstPerson} />}
           <div className="house-left">
+            {firstPerson ? (
+              <div className="hint">
+                {atPass
+                  ? "Hold right mouse to look at the plate."
+                  : live.some((t) => t.state === "ready")
+                    ? "A plate is up — aim at it and click."
+                    : live.some((t) => t.state === "plating")
+                      ? "Aim at the cooking dish and click to fire; wait for the gold."
+                      : railAll.length > 0
+                        ? `Orders on the rail — aim at a docket, or press 1–${Math.min(9, railAll.length)}.`
+                        : runner && !runner.fled
+                          ? "Runner on the floor — H shoos them."
+                          : request
+                            ? `Table ${request.table} wants it ${request.mod} — D refuses.`
+                            : sauce
+                              ? "The sauce is splitting — M whisks it."
+                              : serviceTime - breadAt >= 18
+                                ? "G — bread service settles a hanging table."
+                                : nextTicketIn > 6
+                                  ? "N — call the next order in early."
+                                  : !criticFlagged && serviceTime < 100
+                                    ? "Spot the inspector — aim and click."
+                                    : null}
+              </div>
+            ) : (
+              (() => {
+                // two hands, two problems: the top two live hints stack instead of
+                // one evicting the other mid-rush
+                const hints: { text: string; urgent?: boolean }[] = [
+                  runner &&
+                    !runner.fled && {
+                      text: "Runner on the floor — SHOO HIM (H)!",
+                      urgent: true,
+                    },
+                  request && {
+                    text: `Table ${request.table} wants it ${request.mod} — D to refuse.`,
+                    urgent: true,
+                  },
+                  sauce && {
+                    text: "That sauce is splitting — WHISK it (M)!",
+                    urgent: true,
+                  },
+                  !atPass &&
+                    live.some((t) => t.state === "ready") && {
+                      text: "A plate is up — F collects it.",
+                    },
+                  live.some((t) => t.state === "plating") && {
+                    text: "Plating… F fires it early — wait for the gold.",
+                  },
+                  railAll.length > 0 && {
+                    text: `Orders on the rail — keys 1–${Math.min(9, railAll.length)} call them in.`,
+                  },
+                  serviceTime - breadAt >= 18 && {
+                    text: "Bread service (G) — a basket settles the hanging table.",
+                  },
+                  nextTicketIn > 6 && {
+                    text: "Quiet pass — N waves the next order in early.",
+                  },
+                  !criticFlagged &&
+                    serviceTime < 100 && {
+                      text: "Spot the inspector — click them.",
+                    },
+                  // lowest priority: only speaks when nothing is live, which is
+                  // exactly the moment a new player says "what am I meant to do"
+                  career.night === 1 &&
+                    serviceTime < 90 && {
+                      text: "Good service: dockets called before they burn, fired at the gold, the inspector spotted. Bad: a cold plate, or a table left hanging until it walks. Keys: 1–9 call · F fire/collect · S serve · ? for all.",
+                    },
+                ].filter((h): h is { text: string; urgent?: boolean } => !!h);
+                return (
+                  <div className="hints">
+                    {hints.slice(0, 2).map((h) => (
+                      <div key={h.text} className={`hint${h.urgent ? " urgent" : ""}`}>
+                        {rich(h.text)}
+                      </div>
+                    ))}
+                  </div>
+                );
+              })()
+            )}
             <div className="status">
               <span className="stat">
                 <span className="slabel">NIGHT</span>

@@ -3,7 +3,7 @@ import type { Game, State } from "./mood.test";
 import { advanceSimulation } from "./timing";
 
 vi.mock("./sound", () => ({ sfx: vi.fn(), unlockAudio: vi.fn(), setMasterMuted: vi.fn() }));
-vi.mock("./voice", () => ({ speakBaked: vi.fn(), speakChorus: vi.fn(), speakLine: vi.fn(), speakReview: vi.fn() }));
+vi.mock("./voice", () => ({ speakBaked: vi.fn(), speakChatter: vi.fn(), speakChatterAnswer: vi.fn(), speakChorus: vi.fn(), speakLine: vi.fn(), speakReview: vi.fn() }));
 vi.mock("./og", () => ({ initOg: vi.fn(), submitBoard: vi.fn(), unlockAch: vi.fn(), trackEvent: vi.fn() }));
 
 const storage = new Map<string, string>();

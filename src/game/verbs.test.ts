@@ -8,6 +8,8 @@ vi.mock("./sound", () => ({
 vi.mock("./voice", () => ({
   speakBaked: vi.fn(),
   speakChorus: vi.fn(),
+  speakChatter: vi.fn(),
+  speakChatterAnswer: vi.fn(),
   speakLine: vi.fn(),
   speakReview: vi.fn(),
 }));

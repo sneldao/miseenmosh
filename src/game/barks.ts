@@ -44,6 +44,32 @@ export const BRIGADE_RESPONSES = [
   `"YES, CHEF!" (someone definitely muttered)`,
 ];
 
+// --- service chatter: the room working, voice-only atmosphere ---
+// These never touch the feed — the pass already narrates the service, and a
+// second written channel of "heard, chef" would read as noise. They are the
+// sound a kitchen makes around the shouting: an expo call that carries its
+// own reply (baked as one ElevenLabs v3 dialogue take, so the answer lands
+// on the model's beat), the mutter between courses, and the quiet praise a
+// good fire earns. Keys match public/voice/chatter-*.mp3 exactly.
+export const CHATTER_EXCHANGES = [
+  "Order up! Table four walking!",
+  "Fire two, chef. Both at once.",
+  "Behind — hot pan! Hot pan!",
+  "Two minutes on the fish, chef!",
+];
+
+export const CHATTER_GRUMBLES = [
+  "Every night with the soufflé. Every single night.",
+  "Six covers, one pan. Again.",
+  "These tickets are having a laugh.",
+];
+
+export const CHATTER_PRAISE = [
+  "That plate's a peach, chef.",
+  "Clean fire. Clean pass. Don't jinx it.",
+  "We're flying tonight, chef. We're actually flying.",
+];
+
 export const GUEST_HECKLES = [
   `Table {T}: "My compliments to the microwave."`,
   `Table {T}: "I've had better at a petrol station."`,
