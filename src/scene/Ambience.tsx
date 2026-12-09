@@ -1,7 +1,7 @@
 import { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useGame } from "../game/state";
-import { updateAmbience, updateComedown, updateMusic } from "../game/sound";
+import { playMetalIntro, updateAmbience, updateComedown, updateMusic } from "../game/sound";
 
 /**
  * The room's ears. No meshes — just listens to the service a few times
@@ -13,6 +13,7 @@ import { updateAmbience, updateComedown, updateMusic } from "../game/sound";
  */
 export default function Ambience() {
   const acc = useRef(0);
+  const introFired = useRef(false);
   useFrame((_, dt) => {
     acc.current += dt;
     if (acc.current < 0.3) return;
@@ -42,6 +43,14 @@ export default function Ambience() {
     );
     // the house band plays the room: fuller rail, fuller sound
     updateMusic(Math.min(1, live / 9), audible);
+    // the metal riff opens the night: fires once as the service starts,
+    // re-arms when the night ends so the next service storms in again
+    if (s.phase === "service" && !introFired.current) {
+      introFired.current = true;
+      playMetalIntro();
+    } else if (s.phase !== "service") {
+      introFired.current = false;
+    }
     // the comedown owns the review card — the band's shift is over
     updateComedown(s.phase === "review" || s.phase === "ending" ? 1 : 0);
   });

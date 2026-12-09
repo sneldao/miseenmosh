@@ -607,6 +607,60 @@ export function updateComedown(level: number) {
   comedownGain.gain.setTargetAtTime(level * 0.34, ctx.currentTime, 1.2);
 }
 
+// ---------------------------------------------------------------------------
+// The metal intro: a baked 16s heavy-metal riff (Adobe Firefly music,
+// intense/metal/trailer, fast tempo, high energy — see assets provenance).
+// The band storms the stage as the night's first ticket lands; the synth
+// kit takes over from there. One-shot, not a bed — fired once per service.
+// Same lazy-load discipline — absent file, silent game.
+// ---------------------------------------------------------------------------
+
+let introBuf: AudioBuffer | null = null;
+let introLoading = false;
+let introQueued = false;
+
+function startIntro() {
+  if (!ctx || !ambienceBus || !introBuf) return;
+  const src = ctx.createBufferSource();
+  src.buffer = introBuf;
+  const g = ctx.createGain();
+  g.gain.value = 0.5;
+  src.connect(g).connect(ambienceBus);
+  src.start();
+}
+
+function ensureIntro() {
+  if (!ctx || !ambienceBus || introLoading || introBuf) return;
+  introLoading = true;
+  fetch("audio/metal-intro.mp3")
+    .then((r) => {
+      if (!r.ok) throw new Error(`intro ${r.status}`);
+      return r.arrayBuffer();
+    })
+    .then((ab) => ctx!.decodeAudioData(ab))
+    .then((buf) => {
+      introBuf = buf;
+      if (introQueued) {
+        introQueued = false;
+        startIntro();
+      }
+    })
+    .catch(() => {
+      introLoading = false;
+    });
+}
+
+/** Fire the night's opening riff once; queues behind the first lazy load. */
+export function playMetalIntro() {
+  if (!ctx || ctx.state !== "running" || !ambienceBus) return;
+  if (!introBuf) {
+    introQueued = true;
+    ensureIntro();
+    return;
+  }
+  startIntro();
+}
+
 export interface BedLevels {
   /** 0..1 per station: load hiss, 1+ when burning */
   sizzle: number[];
