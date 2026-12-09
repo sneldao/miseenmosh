@@ -72,7 +72,7 @@ function companionParts(coat: string, grey: boolean): CompanionParts {
 
 /** Guests beyond the pass-through window. The tell: the guest raises a
  *  phone and flashes — the critic does it often, civilians rarely.
- *  Click a guest to flag them (one shot). */function Guest({
+ *  Click a guest to flag them (one shot). */export function Guest({
   id,
   x,
   z,
@@ -583,7 +583,7 @@ function FarWall({ venue = 0 }: { venue?: number }) {
  *  normally; while this guest's tell is live the reaction clip crossfades in
  *  (restless jiggle, nervous foot, dejected slump — whatever the cast sheet
  *  picked for them). Reads the same guest state the capsule body uses. */
-function GuestGLB({
+export function GuestGLB({
   id, file, base, tell, fight, makeup, ...props
 }: { id: number; file: string; base: string; tell: string; fight?: string; makeup?: string } & Omit<React.ComponentProps<typeof CharacterGLB>, "url" | "clip">) {
   const guest = useGame((s) => s.guests.find((g) => g.id === id));
@@ -678,23 +678,28 @@ export default function DiningRoom() {
           Each guest plays a distinct clip set so the row reads as people, not
           a chorus line, and crossfades to a reaction clip while their tell is
           live. Capsule bodies stay mounted (hidden) for hit proxies and
-          per-guest state; only the visible body is swapped. */}
+          per-guest state; only the visible body is swapped.
+          Rodin meshes face +z at rest — same as the capsule guest whose
+          phone/notebook sit at +z — so no yaw: the row faces the house and
+          its own tables. The old π mounts turned the whole row back-to-front,
+          which is what the pass and room cameras actually saw. */}
       <group position={[-4.25, 0, -6.5]} scale={1.02}>
-        <GuestGLB id={0} file="guest-a" base="human_000025" tell="human_000056" position={[0, 0.26, 0]} rotation={[0, Math.PI, 0]} scale={0.9} />
+        <GuestGLB id={0} file="guest-a" base="human_000025" tell="human_000056" position={[0, 0.26, 0]} scale={0.9} />
       </group>
       <group position={[-1.7, 0, -7.05]} scale={0.9}>
-        <GuestGLB id={1} file="guest-b" base="human_000085" tell="human_000080" position={[0, 0.26, -0.3]} rotation={[0, Math.PI, 0]} scale={0.9} />
+        <GuestGLB id={1} file="guest-b" base="human_000085" tell="human_000080" position={[0, 0.26, 0.3]} scale={0.9} />
       </group>
       <group position={[0.45, 0, -6.05]} scale={1.1}>
-        <GuestGLB id={2} file="guest-c" base="human_000085" tell="human_000080" fight="human_000050" makeup="human_000025" position={[0, 0.26, 0.06]} rotation={[0, Math.PI, 0]} scale={0.9} />
+        <GuestGLB id={2} file="guest-c" base="human_000085" tell="human_000080" fight="human_000050" makeup="human_000025" position={[0, 0.26, -0.06]} scale={0.9} />
       </group>
       <group position={[2.65, 0, -7.0]} scale={0.86}>
-        <GuestGLB id={3} file="guest-d" base="human_000041" tell="human_000025" fight="human_000050" makeup="human_000085" position={[0, 0.26, -0.34]} rotation={[0, Math.PI, 0]} scale={0.9} />
+        <GuestGLB id={3} file="guest-d" base="human_000041" tell="human_000025" fight="human_000050" makeup="human_000085" position={[0, 0.26, 0.34]} scale={0.9} />
       </group>
       <group position={[4.35, 0, -6.6]} scale={1.05}>
-        <GuestGLB id={4} file="guest-e" base="human_000085" tell="human_000050" position={[0, 0.26, -0.12]} rotation={[0, Math.PI, 0]} scale={0.9} />
+        <GuestGLB id={4} file="guest-e" base="human_000085" tell="human_000050" position={[0, 0.26, 0.12]} scale={0.9} />
       </group>
       <Guest id={0} x={-4.25} z={-6.5} y={0} scale={1.02} venue={venue} visible={false} />
+      <Guest id={1} x={-1.7} z={-7.05} y={-0.3} scale={0.9} venue={venue} visible={false} />
       <Guest id={2} x={0.45} z={-6.05} y={0.06} scale={1.1} venue={venue} visible={false} />
       <Guest id={3} x={2.65} z={-7.0} y={-0.34} scale={0.86} venue={venue} visible={false} />
       <Guest id={4} x={4.35} z={-6.6} y={-0.12} scale={1.05} venue={venue} visible={false} />

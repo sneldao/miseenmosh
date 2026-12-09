@@ -32,6 +32,15 @@ const CASES = {
     // Walk/serve set WaiterBody in DiningRoom.tsx expects.
     clips: ["human_000089", "human_000088", "human_000090", "human_000025"],
   },
+  "guest-b": {
+    prompt:
+      "older woman seated upright, high-collared deep teal evening dress " +
+      "with a brooch at the collar, pearl-grey hair in a bun, hands folded " +
+      "in her lap, upright relaxed seated pose, stylized painterly, " +
+      "candlelit warm palette, relaxed A-pose, full body",
+    // Base/tell set GuestGLB id 1 expects.
+    clips: ["human_000085", "human_000080"],
+  },
   "guest-c": {
     prompt:
       "young woman seated upright, mustard-yellow evening dress, dark bobbed " +
