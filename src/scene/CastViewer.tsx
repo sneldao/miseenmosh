@@ -11,8 +11,18 @@ import commisURL from "../../assets/meshy/commis-pilot/runtime-commis.glb?url";
  *  Rodin diner with a Meshy porter instead of squinting at them 8 m out.
  *  `?debug=cast&focus=<name>` isolates one body. Never mounted in play. */
 
-const CAST = [
-  { name: "waiter", url: modelUrl("characters/waiter.glb"), clip: "human_000089", scale: 1 },
+interface CastEntry {
+  name: string;
+  url: string;
+  clip?: string;
+  scale: number;
+  y?: number;
+}
+
+const CAST: CastEntry[] = [
+  // y lifts a Rodin body out of its origin-centred bind pose so it stands on
+  // the floor, as WaiterBody does in play.
+  { name: "waiter", url: modelUrl("characters/waiter.glb"), clip: "human_000089", scale: 1, y: 0.92 },
   { name: "guest-a", url: modelUrl("characters/guest-a.glb"), clip: "human_000025", scale: 0.9 },
   { name: "guest-b", url: modelUrl("characters/guest-b.glb"), clip: "human_000085", scale: 0.9 },
   { name: "guest-c", url: modelUrl("characters/guest-c.glb"), clip: "human_000085", scale: 0.9 },
@@ -21,9 +31,9 @@ const CAST = [
   { name: "second-row", url: modelUrl("characters/second-row.glb"), clip: undefined, scale: 1 },
   { name: "porter", url: porterURL, clip: undefined, scale: 1 },
   { name: "commis", url: commisURL, clip: undefined, scale: 1 },
-] as const;
+];
 
-function Slot({ entry, x, z }: { entry: (typeof CAST)[number]; x: number; z: number }) {
+function Slot({ entry, x, z, yaw }: { entry: CastEntry; x: number; z: number; yaw: number }) {
   return (
     <group position={[x, 0, z]}>
       <Suspense fallback={null}>
@@ -31,8 +41,8 @@ function Slot({ entry, x, z }: { entry: (typeof CAST)[number]; x: number; z: num
           url={entry.url}
           clip={entry.clip}
           scale={entry.scale}
-          position={[0, 0, 0]}
-          rotation={[0, 0, 0]}
+          position={[0, entry.y ?? 0, 0]}
+          rotation={[0, yaw, 0]}
         />
       </Suspense>
       <Html center distanceFactor={9} position={[0, 2.15, 0]}>
@@ -55,11 +65,12 @@ function Slot({ entry, x, z }: { entry: (typeof CAST)[number]; x: number; z: num
 }
 
 export default function CastViewer() {
-  const focus = useMemo(() => {
+  const [focus, yaw] = useMemo(() => {
     try {
-      return new URLSearchParams(location.search).get("focus");
+      const q = new URLSearchParams(location.search);
+      return [q.get("focus"), Number(q.get("yaw") ?? 0)];
     } catch {
-      return null;
+      return [null, 0];
     }
   }, []);
   const list = focus ? CAST.filter((c) => c.name === focus) : CAST;
@@ -85,6 +96,7 @@ export default function CastViewer() {
         <Slot
           key={entry.name}
           entry={entry}
+          yaw={yaw}
           x={(i % cols) * spacing - ((cols - 1) * spacing) / 2}
           z={Math.floor(i / cols) * -2.6}
         />

@@ -3,7 +3,7 @@ import { useFrame } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import { useGame } from "../game/state";
 import { useReducedMotion } from "./artDirection";
-import { AnimationAction, AnimationMixer, Bone, BufferGeometry, Group, LoopRepeat, Mesh, MeshStandardMaterial, SkinnedMesh } from "three";
+import { AnimationAction, AnimationMixer, Bone, Box3, BufferGeometry, Group, LoopRepeat, Mesh, MeshStandardMaterial, SkinnedMesh } from "three";
 import CharacterGLB from "./CharacterGLB";
 import RodinProp from "./RodinProp";
 import PropBoundary from "./PropBoundary";
@@ -416,7 +416,14 @@ function WaiterBody({ moving }: { moving: boolean }) {
     const bind = hips ? hips.position.clone() : null;
     const first = actions.get(WALK_CLIP) ?? (animations[0] ? actions.get(animations[0].name) : undefined);
     first?.reset().fadeIn(0.35).play();
-    return { mixer, actions, hips, bind };
+    // Rodin bodies arrive centred on the origin (feet at −H/2), so placed at
+    // y=0 half the body renders under the floor — the shipped v2 showed only
+    // a torso on a sculpted cloth blade. Stand him on the floor from his own
+    // bind-pose bounds, and normalise height to the crew (the raw gen runs
+    // 1.84 m tall).
+    const box = new Box3().setFromObject(scene);
+    const h = Math.max(0.01, box.max.y - box.min.y);
+    return { mixer, actions, hips, bind, scale: 1.72 / h, lift: -box.min.y * (1.72 / h) };
   }, [scene, animations]);
   const current = useRef<string | null>(WALK_CLIP);
   useEffect(() => {
@@ -434,7 +441,11 @@ function WaiterBody({ moving }: { moving: boolean }) {
     // pin AFTER the mixer writes: the clip's root drift stays in the file
     if (rig.hips && rig.bind) rig.hips.position.copy(rig.bind);
   });
-  return <primitive object={scene} />;
+  return (
+    <group scale={rig.scale} position={[0, rig.lift, 0]}>
+      <primitive object={scene} />
+    </group>
+  );
 }
 
 /** The one body in the room that *moves through* space: a waiter crossing
