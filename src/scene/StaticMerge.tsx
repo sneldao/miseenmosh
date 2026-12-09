@@ -38,7 +38,10 @@ export default function StaticMerge({ children }: { children: ReactNode }) {
   useLayoutEffect(() => {
     const host = root.current;
     if (!host || DISABLE_MERGE) return;
-    host.updateMatrixWorld(true);
+    // layout effects run before the first matrix pass: resolve the ancestor
+    // chain too, or inverseHost is stale-identity and baked vertices end up
+    // in world space with the host's own transform applied on top
+    host.updateWorldMatrix(true, true);
     const inverseHost = new Matrix4().copy(host.matrixWorld).invert();
     const buckets = new Map<string, {
       material: MeshStandardMaterial;

@@ -79,6 +79,29 @@ cannot hold its frame rate here, so anything shot locally is unrepresentative
 and the judder is unmeasurable. `?debug=props` and other debug affordances stay
 out of frame.
 
+## What the submission page's Step 4 asks (checked 8 Dec)
+
+The entry's own Build in Public step is stricter than this doc assumed:
+
+- A **new** video about the entry — publishing an older clip does not count —
+  and it must be **at least 40 s** with **voice-over or on-screen captions**
+  explaining what is on screen.
+- Pick one of three angles (show the work / show the making / show how it is
+  done) and hit its beats: finished piece plus three closer looks, or start →
+  three work-in-progress stages → finished, or workflow + three steps with
+  real settings and one problem/fix.
+- Tag `#ZAxisAwards` **and** the Meshy account — `@MeshyAI` (TikTok, YouTube,
+  X), `@meshy.ai` (Instagram), `@Meshy` (Facebook).
+- Connect the platform account to the entry **once per platform** when the
+  post is submitted (an OAuth-style step, not a paste).
+- Max 10 submissions, $50,000 cap, rewards paid to a verified **PayPal**.
+- Rejected during review: low-effort/unedited/still-image videos, paid views,
+  anything published before 16 Nov 2026.
+
+Consequence: the 18.2 s slot-07 cut **cannot be registered**, so Step 4 was
+left empty at submission; slots 08–10 stay free for compliant ≥40 s cuts
+(slot 08 candidate: the making-of in [z-axis-series.md](../z-axis-series.md)).
+
 ## Ledger
 
 | # | Draft | The visible thing | Platform | Posted | Registered | Approved | Views 31 Jan | Paid |
@@ -89,8 +112,8 @@ out of frame.
 | 04 | [post-04-deploy](post-04-deploy.md) | live link | — | — | — | — | — | — |
 | 05 | [post-05-testers](post-05-testers.md) | testers wanted | — | — | — | — | — | — |
 | 06 | [post-06-firstland](post-06-firstland.md) | black screen → first paint | — | — | — | — | — | — |
-| 07 | [z-axis-video-01](../z-axis-video-01.md) | scream → walkout → receipt ("asked to leave his own restaurant") · 25 s, sabre bed | TikTok (IG/YT eligible) | — | — | — | — | — |
-| 08 | — | unallocated | — | — | — | — | — | — |
+| 07 | [z-axis-video-01](../z-axis-video-01.md) | scream → Petra/Dimitri walk out → receipt verdict · 18.2 s v5 WIP, 1080×1920@60 | X @thisyearnofear (TikTok/IG/YT eligible) | [8 Dec](https://x.com/thisyearnofear/status/2130094178625536269) | — (<40 s floor, not registrable) | — | — | — |
+| 08 | [post-08-happywan](post-08-happywan.md) | concept (HappyWan) → Meshy pipeline → shipped gameplay · 53.4 s, 1080×1920@30 | — (cut ready 9 Dec, awaiting owner review) | — | — | — | — | — |
 | 09 | — | unallocated (prop batch, [meshy-pipeline](../meshy-pipeline.md)) | — | — | — | — | — | — |
 | 10 | — | unallocated | — | — | — | — | — | — |
 
@@ -112,7 +135,8 @@ the submission page specifies.
 
 | When | What |
 |---|---|
-| December | Submit the entry; gate and register posts 01–06 as they go out |
+| 8 Dec 2026 | **Entry submitted** (id `01a253a4…`), demo video unlisted on YouTube, Step 4 left empty |
+| December | Gate and register compliant ≥40 s posts (slots 08–10) as they go out |
 | 24 Jan 2027 | Entries close — last chance to register a video |
 | 31 Jan 2027 | Views counted; posts must still be public and unedited |
 | 18–26 Feb | Winner notification window; answer within 14 days or forfeit |

@@ -3,6 +3,17 @@
 How Mise en Mosh turns a one-line joke into a working in-scene prop.
 Written up for the Z-Axis Awards ("best use of Meshy") and future batches.
 
+**Entry status (9 Dec 2026):** submitted to the Z-Axis Awards (Gaming,
+`IN REVIEW`), Best Use of Meshy declared as 3D model · texture · rig ·
+animation. Strengthening pass: three screenshot pairs (Petra mesh → in-game;
+Meshy motion library → walkout; cloche task wireframe → cloche on the pass),
+gallery images 8 → 15, and a numbers-first workflow text. The 100 s 16:9
+captioned making-of (`film/zaxis-video-01/v5/out/land-16x9-demo.mp4`, fal
+music bed, WIP cards) is uploaded **unlisted**
+(https://youtu.be/FP4H-pvA_FI) and attached as the entry's second video; the
+entry was resubmitted 9 Dec and sits off the Gallery until re-approved.
+Backlog: [z-axis-next-steps.md](z-axis-next-steps.md).
+
 ## The route
 
 1. **Prompt** — `meshy_text_to_3d`, `model_type: "smart-topology"`,
@@ -103,3 +114,54 @@ body and animation — and that apron rip is a clip Meshy made from the sentence
 'dramatic kitchen walkout'."* Then show the walkout fire because morale broke.
 That is the whole Best Use argument in one beat, and it is true as of the
 shipped build rather than the roadmap.
+
+## Batch 2 — state-driven reactions (2026-12-09)
+
+Five 3 s Motion Swift (kimodo) takes, retargeted from BVH onto the Mixamo
+runtime rigs and baked into the same GLBs: **Smug** (a send-back lands on the
+cook's own plate), **Smash** (the player smashes it), **Relief** (a relief
+spike — a saved sauce, a keepsake rescue, a walkout aftermath), **Panic** (a
+panic spike — the station catches fire), and **Critic** (a greeting bow that
+rids the porter's standby when the inspector is clocked).
+
+Retarget is `retarget-bvh.mjs`: BVH world rotations → mixamorig worlds (both
+rigs are neutral T-poses), local = inverse(parentWorld) × target world, with
+the rest pose read from the GLB's authored node TRS — not `skeleton.pose()`,
+whose inverse-bind is stale on the meshopt runtime variants. Hips are the rest
+local offset plus the world delta scaled by the standing-hip ratio.
+
+All five are `LoopOnce` and fired from simulation state, never a timeline.
+Smug and Relief queue for the next stable idle window (≥0.4 s) because a
+send-back re-fires the ticket in the same tick; Smash and Panic land when the
+station is already idle. Playtested live on the remote build: Smash reads
+(arms up, the ANGRY banner over her station), Smug's shrug lands after the
+re-fire, no console errors; full test suite green.
+
+Cost: 5 × 3 = 15 credits. Batch 1 was Motion Prime (hy-motion), which carries
+an on-screen EU/UK/South Korea restriction — regenerate those five on Swift
+before the next judged upload (15 credits, not the earlier 50 estimate).
+
+## Batch 1 regeneration — restricted takes replaced (2026-12-09)
+
+The five batch-1 clips (PetraPrep, DimitriPrep, AnwarPrep, Walkout, Flinch)
+were generated on Motion Prime (hy-motion), which cannot be used or displayed
+in the UK/EU — the entry is UK-based, so they were regenerated on Motion Swift
+(kimodo, no regional restriction) and rebaked into the same runtime GLBs under
+the same clip names, so no firing code changed.
+
+Durations were matched to the originals: grill scrub 6 s, sauté taste 6 s,
+pastry/ramekins 6 s, apron walkout 4.5 s, flinch 2 s. One 4 s prep-grill take
+was lost to a slider mis-set (Swift's slider step is 0.5 s, so the helper's
+four ArrowRight presses landed on 4 not 6) and is unused; total cost 18 credits
+(6 × 3).
+
+`bake-prep-clip.mjs` now replaces an existing animation block in place instead
+of throwing, which leaves the old clip's accessor bytes orphaned in the BIN
+chunk (~75–200 KB per rebake — acceptable, the GLBs stay under 1.4 MB).
+
+Verified on the remote build (Daytona, ego-driven): the build is green
+(`tsc -b`, `vite build`, 316 tests), bind excursions are gesture-scale (max
+hand displacement 0.68–0.83 m on the prep/walkout gestures, flinch 0.48–0.62),
+the flinch fires on a held scream in night-2 service — all three cooks recoil
+hands-up and settle inside the 2 s clip with STRAINED banners at each station —
+and Walkout played live when two cooks walked out after morale collapse.

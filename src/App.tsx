@@ -166,6 +166,12 @@ export default function App() {
   useEffect(() => {
     dismissBootShell();
   }, []);
+  // film harness (dev only, stripped from production builds): the capture
+  // script drives the real store rather than synthesising events
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    (window as unknown as { __game?: typeof useGame }).__game = useGame;
+  }, []);
 
   if (!gl) {
     dismissBootShell();

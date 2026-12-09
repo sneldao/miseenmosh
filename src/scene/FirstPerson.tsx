@@ -479,6 +479,31 @@ export default function FirstPerson() {
       pc.updateProjectionMatrix();
     }
 
+    // film harness (dev only, dead-code eliminated in production builds):
+    // a fixed pose set by the capture script, applied after the rig commits
+    if (import.meta.env.DEV) {
+      const ov = (
+        window as unknown as {
+          __filmCam?: {
+            pos: [number, number, number];
+            look: [number, number, number];
+            fov: number;
+          };
+        }
+      ).__filmCam;
+      if (ov) {
+        sc.dummy.position.set(ov.pos[0], ov.pos[1], ov.pos[2]);
+        sc.dummy.up.set(0, 1, 0);
+        sc.dummy.lookAt(ov.look[0], ov.look[1], ov.look[2]);
+        camera.position.copy(sc.dummy.position);
+        camera.quaternion.copy(sc.dummy.quaternion);
+        if (Math.abs(pc.fov - ov.fov) > 0.01) {
+          pc.fov = ov.fov;
+          pc.updateProjectionMatrix();
+        }
+      }
+    }
+
     // --- hands ride the camera, always slightly below the eyeline
     lift.current +=
       ((s.inspecting ? 1 : 0) - lift.current) * (1 - Math.exp(-d * 9));

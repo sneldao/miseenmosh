@@ -13,8 +13,11 @@ import { useTexture } from "@react-three/drei";
 import { PMREMGenerator } from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { tileTexture, floorTexture } from "./tex";
-import { Group, MeshStandardMaterial, PointLight } from "three";
+import { CanvasTexture, Group, MeshStandardMaterial, PointLight, SRGBColorSpace } from "three";
 import chefPoster from "../../assets/recraft/raster/chef-pistols-poster-1k.webp";
+import wellingtonPrint from "../../assets/recraft/food-lino/wellington-q80.webp";
+import seaBassPrint from "../../assets/recraft/food-lino/sea-bass-q80.webp";
+import quenellePrint from "../../assets/recraft/food-lino/quenelle-q80.webp";
 import FirstPerson from "./FirstPerson";
 import RailDockets from "./RailDockets";
 import SpeechBubble from "./SpeechBubble";
@@ -55,6 +58,46 @@ function PosterMesh() {
         <meshStandardMaterial color={INK} roughness={0.95} />
       </mesh>
     </group>
+  );
+}
+
+/** The fascia's middle panels carry the night's specials — the food prints
+ *  pasted onto the cream like old menu cards, hairline border and all. The
+ *  print's own paper tone sits a shade lighter than the enamel, so the ink
+ *  rule around each card reads as a deliberate paste-up, not a seam. */
+const SPECIALS_PRINTS: [number, string][] = [
+  [-2.2, wellingtonPrint],
+  [0, seaBassPrint],
+  [2.2, quenellePrint],
+];
+
+function SpecialsCard({ x, url }: { x: number; url: string }) {
+  const print = useTexture(url);
+  const card = useMemo(() => {
+    const c = document.createElement("canvas");
+    c.width = 640;
+    c.height = 280;
+    const g = c.getContext("2d");
+    if (!g) return print;
+    g.fillStyle = IVORY;
+    g.fillRect(0, 0, 640, 280);
+    const s = 236;
+    const px = (640 - s) / 2;
+    const py = (280 - s) / 2;
+    g.drawImage(print.image as CanvasImageSource, px, py, s, s);
+    g.strokeStyle = "#3c2e20";
+    g.lineWidth = 2;
+    g.strokeRect(px - 1.5, py - 1.5, s + 3, s + 3);
+    const t = new CanvasTexture(c);
+    t.colorSpace = SRGBColorSpace;
+    t.anisotropy = 4;
+    return t;
+  }, [print]);
+  return (
+    <mesh position={[x, 0.55, 0.52]}>
+      <planeGeometry args={[1.56, 0.66]} />
+      <meshStandardMaterial map={card} roughness={0.85} />
+    </mesh>
   );
 }
 
@@ -101,6 +144,9 @@ function PassCounter() {
             <meshStandardMaterial color={IVORY} roughness={0.8} />
           </mesh>
         </group>
+      ))}
+      {SPECIALS_PRINTS.map(([x, url]) => (
+        <SpecialsCard key={x} x={x} url={url} />
       ))}
       {/* ink kick + rounded corners */}
       <mesh position={[0, 0.09, 0.46]}>
@@ -530,9 +576,15 @@ function Room() {
           <meshStandardMaterial color={INK} roughness={0.9} />
         </mesh>
       ))}
-      {/* the house sign over the window */}
-      <mesh position={[0, 3.86, -4.83]}>
-        <planeGeometry args={[3.6, 0.56]} />
+      {/* the house sign, hung on the wall *above* the pan rail: at pan height
+          the silhouettes cut the letters in every wide frame, so it takes the
+          clear band of tile between the hooks and the ceiling */}
+      <mesh position={[0, 5.62, -4.88]}>
+        <boxGeometry args={[4.32, 0.78, 0.06]} />
+        <meshStandardMaterial color={INK} roughness={0.85} />
+      </mesh>
+      <mesh position={[0, 5.62, -4.84]}>
+        <planeGeometry args={[4.2, 0.66]} />
         <meshStandardMaterial map={sign} roughness={0.8} />
       </mesh>
       {/* side walls */}

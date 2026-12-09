@@ -158,9 +158,11 @@ export default function PorterRunner() {
 
     const mixer = new AnimationMixer(scene);
     const actions = new Map<string, AnimationAction>();
-    for (const name of ["Ready", "Walking", "Carry", "Grab"]) {
+    // Critic: the greeting bow when the inspector is clocked — baked from a
+    // Motion Swift take, one-shot like the grab
+    for (const name of ["Ready", "Walking", "Carry", "Grab", ...(clips.has("Critic") ? ["Critic"] : [])]) {
       const a = mixer.clipAction(clips.get(name)!);
-      a.setLoop(name === "Grab" ? LoopOnce : LoopRepeat, Infinity);
+      a.setLoop(name === "Grab" || name === "Critic" ? LoopOnce : LoopRepeat, Infinity);
       a.clampWhenFinished = true;
       actions.set(name, a);
     }
@@ -184,7 +186,11 @@ export default function PorterRunner() {
     stepN: number;
     /** standby life: his own clock, so the wait is never a frozen pose */
     life: number;
-  }>({ phase: "idle", t: 0, x: STANDBY_X, z: LANE.idle, yaw: 0, clip: "Ready", seen: sentBack, queued: false, stepT: 0, stepN: 0, life: 0 });
+    /** critic bow: queued on the spot, played once at standby */
+    criticSeen: boolean;
+    bowQueued: boolean;
+    bowAt: number | null;
+  }>({ phase: "idle", t: 0, x: STANDBY_X, z: LANE.idle, yaw: 0, clip: "Ready", seen: sentBack, queued: false, stepT: 0, stepN: 0, life: 0, criticSeen: false, bowQueued: false, bowAt: null });
 
   useFrame((_, dt) => {
     const s = useGame.getState();
@@ -221,6 +227,9 @@ export default function PorterRunner() {
       R.x = STANDBY_X;
       R.seen = s.sentBack;
       R.queued = false;
+      R.criticSeen = s.criticSpotted;
+      R.bowQueued = false;
+      R.bowAt = null;
       setPlate(null);
       play("Ready");
       return;
@@ -229,6 +238,14 @@ export default function PorterRunner() {
     R.z += (LANE[R.phase] - R.z) * (1 - Math.exp(-5 * step));
     g.position.set(R.x, 0, R.z);
     g.rotation.y = MathUtils.damp(g.rotation.y, R.yaw, 8, step);
+
+    // the inspector is clocked: bow to the table at the next standby
+    if (s.criticSpotted && !R.criticSeen) {
+      R.criticSeen = true;
+      if (rig.actions.has("Critic")) R.bowQueued = true;
+    }
+    // a haul interrupts the bow; it replays from the top when he's back
+    if (R.phase !== "idle") R.bowAt = null;
 
     if (s.sentBack !== R.seen) {
       R.seen = s.sentBack;
@@ -239,16 +256,27 @@ export default function PorterRunner() {
     }
 
     switch (R.phase) {
-      case "idle":
-        play("Ready");
+      case "idle": {
         R.yaw = 0; // faces the room — his portrait reads while waiting
         // he shifts his weight and sets his back between hauls — procedural
         // bone sway only; his real fetch is the tub route he already runs
         R.life += step;
+        const bow = rig.actions.get("Critic");
+        if (R.bowQueued && bow) {
+          R.bowQueued = false;
+          R.bowAt = R.life;
+        }
+        if (bow && R.bowAt !== null && R.life - R.bowAt < bow.getClip().duration) {
+          play("Critic");
+        } else {
+          R.bowAt = null;
+          play("Ready");
+        }
         applyStandbySway(rig, R.life, 7.4);
         g.position.x = STANDBY_X + Math.sin(R.life * 0.44 + 1.1) * 0.025;
         g.position.y = Math.sin(R.life * 1.02) * 0.007;
         break;
+      }
       case "toPickup": {
         play("Walking");
         R.yaw = Math.PI / 2; // facing +x, toward the pickup

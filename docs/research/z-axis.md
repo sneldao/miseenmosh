@@ -7,6 +7,21 @@ Replaces the 19 Nov candidacy notes, which used the marketing numbers.
 Free · 18+ · worldwide · unlimited entries, one work per entry · we keep
 ownership, they take a perpetual marketing licence. Gaming track.
 
+**Status: submitted 8 Dec 2026** — entry `01a253a4-f23d-72d7-8497-3ee347040552`,
+"Mise en Mosh", Gaming, United Kingdom, solo. Cover 1280×720, 25 s unlisted
+YouTube demo, 8 live-build stills, Best Use of Meshy declared. Page reads
+SUBMITTED ("we'll review it and add it to the Gallery once approved");
+editable until 24 Jan 2027. Build in Public left empty on purpose — see the
+page's own rules below.
+
+**Strengthening pass complete, 9 Dec:** entry `IN REVIEW` and resubmitted
+once, in a batch. On it: 15 stills, three Best Use pairs, numbers-first
+workflow, and a second video — a 100 s 16:9 captioned making-of with a fal
+music bed and burned-in WIP cards, uploaded **unlisted**
+(https://youtu.be/FP4H-pvA_FI) so it can be replaced by the next cut without
+touching the entry URL. Resubmitting hid the entry until re-approval.
+Details: [z-axis-next-steps.md](../z-axis-next-steps.md).
+
 ## Timeline (UTC)
 
 | Stage | Dates |
@@ -72,8 +87,8 @@ entry can improve after it is submitted — queue position cannot be recovered.
 | Complete work in final track form | ✓ playable, live on OpenGame |
 | Completed after 1 Feb 2026 | ✓ |
 | Original, rights held, publishable | ✓ |
-| Demo video on YouTube / Vimeo / Bilibili, or images | ✗ not made yet |
-| Cover image, tool declaration, workflow description | partly: [meshy-pipeline.md](../meshy-pipeline.md) |
+| Demo video on YouTube / Vimeo / Bilibili, or images | ✓ 25 s demo, unlisted YouTube (checks clean, 8 Dec) |
+| Cover image, tool declaration, workflow description | ✓ cover-1280x720.png; Meshy + 6 other tools declared; Best Use workflow written |
 
 Entry form: title, track, cover image, names, demo video, description of the
 work **and the workflow**, declaration of every AI tool. Optional but judged:
@@ -88,7 +103,14 @@ tool award — Meshy is ours.
    YouTube, Vimeo, Bilibili).
 3. Carries the **event tag**, the **required link**, and a **paid-campaign
    disclosure** — `#ad`, or the platform's paid-partnership label where one
-   exists.
+   exists. Submission page wording (checked 8 Dec): `#ZAxisAwards` **and a tag
+   of the Meshy account** — `@MeshyAI` on TikTok, YouTube and X; `@meshy.ai`
+   on Instagram; `@Meshy` on Facebook. The video must be **new**, **at least
+   40 s**, and explain itself in **voice-over or on-screen captions**. Posts
+   published before 16 Nov 2026 are rejected, and the platform account must be
+   **connected to the entry** (once per platform) when the post is submitted.
+   The entry's own Step 4 lists the same requirements, so the 18.2 s WIP cut
+   cannot register — it is below the 40 s floor.
 4. Is **pasted into the entry's Build in Public step**. A post that only
    exists on X has not been entered.
 5. Stays **public and unedited until 31 Jan 2027**. Deleting or materially
@@ -108,6 +130,9 @@ known defects (waiter lane, judder) cost points and should be fixed before the
 demo is filmed; AI innovation is "essential, not a gimmick" — the pipeline
 write-up is the evidence, which is why the prop batch matters more for the
 story than for the score.
+
+Gallery research (8 Dec) and the front-runner backlog:
+[z-axis-gallery.md](z-axis-gallery.md), [z-axis-next-steps.md](../z-axis-next-steps.md).
 
 ## What the build can actually be sold on (2 Dec audit)
 
@@ -170,8 +195,12 @@ is neither:
 
 ## Open questions
 
-- The exact tag and link wording for posts is given on the submission page;
-  confirm there rather than guessing from the rules.
+- ~~The exact tag and link wording for posts is given on the submission page;
+  confirm there rather than guessing from the rules.~~ Confirmed 8 Dec:
+  `#ZAxisAwards` + `@MeshyAI` (TikTok/YouTube/X), ≥40 s, voice-over or
+  captions, account connected once per platform. The link itself is the
+  entry's play link (the page says posts are "linked to this entry
+  automatically").
 - Posting route: `monid` exposes TikTok **read** endpoints (trending feed,
   video metadata, a profile's posts) but no publish endpoint, so posting is a
   browser upload. `oriane.xyz` is a social-video **search** engine — the

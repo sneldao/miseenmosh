@@ -63,8 +63,9 @@ if (!channels.length) throw new Error("no tracks mapped — wrong rig?");
 for (const bv of bufferViews) { delete bv.byteStride; g.bufferViews.push(bv); }
 for (const a of accessors) { a.bufferView += bvBase; g.accessors.push(a); }
 g.animations = g.animations ?? [];
-if (g.animations.some(a => a.name === clipName)) throw new Error(`clip ${clipName} already present`);
-g.animations.push({ name: clipName, channels, samplers });
+const replaced = g.animations.findIndex(a => a.name === clipName);
+const block = { name: clipName, channels, samplers };
+if (replaced >= 0) g.animations[replaced] = block; else g.animations.push(block);
 g.buffers[0].byteLength = binLen;
 
 // GLB write

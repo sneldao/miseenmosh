@@ -6326,6 +6326,8 @@ export const useGame = create<GameState>((set, get) => ({
     const g = s.guests.find((g) => g.id === id);
     if (!g) return;
     sfx(g.isCritic ? "bell" : "gasp");
+    // the tell that gave them away — the notebook comes out
+    if (g.isCritic) setTimeout(() => sfx("pen", { vol: 0.7 }), 700);
     const gilliamCraft =
       g.isCritic && s.career.criticPersona === "gilliam" && s.career.criticCam;
     const egoAfterFlag =

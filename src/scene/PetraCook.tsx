@@ -60,6 +60,8 @@ const AXIS_Z = new Vector3(0, 0, 1);
 
 const REQUIRED_CLIPS = ["PetraReady", "PetraWork", "Walking", "Running"] as const;
 
+/** generated one-shot reactions: fired from state stamps, never a timeline */
+const ONE_SHOT = new Set(["Walkout", "Flinch", "Smug", "Smash", "Relief", "Panic"]);
 /** the generated apron-rip reads at the station, then the scripted slide runs the exit */
 const WALK_SLIDE_AT = 2.3;
 /** blend into the Running clip before the Walkout tail clamps */
@@ -162,7 +164,7 @@ export default function PetraCook({ x, gltf, tool }: { x: number; gltf: GLTF; to
     const actions = new Map<string, AnimationAction>();
     for (const [name, clip] of clips) {
       const a = mixer.clipAction(clip);
-      a.setLoop(name === "Walkout" || name === "Flinch" ? LoopOnce : LoopRepeat, Infinity);
+      a.setLoop(ONE_SHOT.has(name) ? LoopOnce : LoopRepeat, Infinity);
       a.clampWhenFinished = true;
       actions.set(name, a);
     }
@@ -186,7 +188,7 @@ export default function PetraCook({ x, gltf, tool }: { x: number; gltf: GLTF; to
     for (const [name, clip] of rig.clips) {
       const a = rig.mixer.clipAction(clip);
       a.reset();
-      a.setLoop(name === "Walkout" || name === "Flinch" ? LoopOnce : LoopRepeat, Infinity);
+      a.setLoop(ONE_SHOT.has(name) ? LoopOnce : LoopRepeat, Infinity);
       a.clampWhenFinished = true;
       rig.actions.set(name, a);
     }
@@ -227,6 +229,15 @@ export default function PetraCook({ x, gltf, tool }: { x: number; gltf: GLTF; to
   /** last strain-spike stamp consumed: a new one fires the flinch once */
   const lastStrain = useRef<number | null>(null);
   const flinchAt = useRef<number | null>(null);
+  /** relief/panic spike stamps: new ones fire their one-shot reaction once */
+  const lastRelief = useRef<number | null>(null);
+  const lastPanic = useRef<number | null>(null);
+  /** the newest state-driven reaction (plate verdict or spike), one at a time */
+  const overlay = useRef<{ kind: "Smug" | "Smash" | "Relief" | "Panic"; at: number } | null>(null);
+  /** reactions that land mid-ticket wait for the next idle window; a
+   *  send-back re-fires the plate in the same tick, so playing it at the
+   *  stamp would never be seen */
+  const queued = useRef<{ kind: "Smug" | "Relief"; until: number; readyAt?: number } | null>(null);
 
   const crossfade = (next: AnimationAction) => {
     if (current.current === next) return;
@@ -290,6 +301,10 @@ export default function PetraCook({ x, gltf, tool }: { x: number; gltf: GLTF; to
       outElapsed.current = 0;
       lastStrain.current = null;
       flinchAt.current = null;
+      lastRelief.current = null;
+      lastPanic.current = null;
+      overlay.current = null;
+      queued.current = null;
       wasService.current = false;
       time.current = 0;
       idle.current = null;
@@ -355,6 +370,8 @@ export default function PetraCook({ x, gltf, tool }: { x: number; gltf: GLTF; to
         const e = s.events[i];
         if (e.kind === "plate" && cook && e.cookName === cook.name) {
           react.current = { kind: e.verdict, at: t };
+          if (e.verdict === "sendback") queued.current = { kind: "Smug", until: t + 12 };
+          else if (e.verdict === "smash") overlay.current = { kind: "Smash", at: t };
         }
         if (e.kind === "intervention" && e.action === "whisk" && cook && e.cookName === cook.name) {
           react.current = { kind: "serve", at: t };
@@ -365,6 +382,22 @@ export default function PetraCook({ x, gltf, tool }: { x: number; gltf: GLTF; to
     const rp = react.current ? Math.min(1, (t - react.current.at) / 1.4) : 1;
     if (rp >= 1) react.current = null;
     const reacting = react.current;
+
+    // --- relief and panic spikes each fire their one-shot once: relief lands
+    // when a save/rescue or a praise relieves the pressure, panic when her
+    // own station goes up in flames
+    const reliefAt = cook?.spikes?.reliefAt ?? 0;
+    if (lastRelief.current === null) lastRelief.current = reliefAt;
+    else if (reliefAt > lastRelief.current) {
+      lastRelief.current = reliefAt;
+      queued.current = { kind: "Relief", until: t + 12 };
+    }
+    const panicAt = cook?.spikes?.panicAt ?? 0;
+    if (lastPanic.current === null) lastPanic.current = panicAt;
+    else if (panicAt > lastPanic.current) {
+      lastPanic.current = panicAt;
+      overlay.current = { kind: "Panic", at: t };
+    }
 
     // --- walkout: the generated clip plays the apron rip at the station,
     // then the same wall-hugging exit as before under the Running clip
@@ -444,17 +477,31 @@ export default function PetraCook({ x, gltf, tool }: { x: number; gltf: GLTF; to
         const flinch = flinchAt.current !== null && t - flinchAt.current < FLINCH_DUR
           ? rig.actions.get("Flinch") ?? null
           : null;
+        // the newest reaction wins over the flinch; each plays once for its
+        // own clip length, then the idle loop resumes where it was
+        const q = queued.current;
+        if (q) {
+          if (q.readyAt === undefined) q.readyAt = t + 0.4;
+          else if (t >= q.readyAt) {
+            queued.current = null;
+            if (t <= q.until) overlay.current = { kind: q.kind, at: t };
+          }
+        }
+        const ov = overlay.current;
+        const ovAction = ov ? rig.actions.get(ov.kind) ?? null : null;
+        const ovLive = ovAction && t - ov!.at < ovAction.getClip().duration ? ovAction : null;
+        if (!ovLive) overlay.current = null;
         const beats = d.step(0, delta, mood, true);
-        if (!flinch) for (const b of beats) sfx(b.sound, { pan: MathUtils.clamp(x / 8, -1, 1), vol: b.vol });
+        if (!flinch && !ovLive) for (const b of beats) sfx(b.sound, { pan: MathUtils.clamp(x / 8, -1, 1), vol: b.vol });
         // the watch stands her Ready pose — a different silhouette from the
         // bench windows, so "between tickets" reads at a glance
-        const next = flinch ?? rig.actions.get(d.watching ? "PetraReady" : d.variant.id);
+        const next = ovLive ?? flinch ?? rig.actions.get(d.watching ? "PetraReady" : d.variant.id);
         if (next) {
           if (current.current !== next) {
             crossfade(next);
-            if (!flinch && !d.watching) next.time = Math.min(d.t, Math.max(0, next.getClip().duration - 1e-3));
+            if (!flinch && !ovLive && !d.watching) next.time = Math.min(d.t, Math.max(0, next.getClip().duration - 1e-3));
           }
-          if (flinch) next.setEffectiveTimeScale(1);
+          if (flinch || ovLive) next.setEffectiveTimeScale(1);
           else if (!d.watching) next.setEffectiveTimeScale(idleRate(0, d.variant, d.loop, mood));
         } else {
           crossfade(rig.actions.get("PetraReady")!);
@@ -463,6 +510,7 @@ export default function PetraCook({ x, gltf, tool }: { x: number; gltf: GLTF; to
         crossfade(rig.actions.get("PetraReady")!);
       }
     } else {
+      if (queued.current) queued.current.readyAt = undefined;
       crossfade(working ? work : rig.actions.get("PetraReady")!);
       if (working) {
         work.setEffectiveTimeScale(workTimeScale(active!.plateDur, rig.clips.get("PetraWork")!.duration, mood));

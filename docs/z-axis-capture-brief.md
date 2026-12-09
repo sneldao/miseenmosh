@@ -93,7 +93,8 @@ confirm them in one dry take before you shoot for the edit:
 
 ## What you don't need
 
-- Audio: game audio off or ignored — sound is already staged separately.
+- Audio mixing: the cut has its own bed and SFX — but see the 7 Dec addendum
+  below, the game's own kitchen chatter is now part of the capture.
 - Character close-ups: the brigade (Petra, Anwar, commis, porter, Dimitri)
   already exists as stills + walk frames; you shoot gameplay only.
 - Editing, color, titles, overlays: delivery is raw takes, we cut.
@@ -111,3 +112,21 @@ confirm them in one dry take before you shoot for the edit:
 The game page has a **Record** button in its own toolbar. Test it first: if it
 returns a 60 fps master, that is the cheapest compliant capture and you can
 skip the hardware question entirely. If it doesn't, the spec above stands.
+
+## Addendum — 7 Dec: the capture now feeds a series
+
+Same session, three small changes:
+
+- **Record system (desktop) audio.** The kitchen has in-game chatter now
+  ("yes chef", "order up", "heard", grumbles). The first real click on the
+  game unlocks audio — start every take with a click, never a staged state,
+  and don't talk over the capture. Keep the recorder's gain modest; the clip
+  should be quiet, not clipped.
+- **Shoot the scream cascade twice.** Once as scripted above for shots 2–3,
+  and once held to roughly seven full-charge screams until the whole brigade
+  walks (a later film counts them). Same framing, no overlays.
+- **Receipt takes last**, after the cascade is proven; the receipt is
+  deterministic per day seed, so the capture date still goes in the message.
+
+If the **Record** button is used, check that it captures audio as well as
+video; if it doesn't, use the desktop recorder instead.

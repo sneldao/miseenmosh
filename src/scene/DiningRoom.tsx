@@ -9,6 +9,8 @@ import RodinProp from "./RodinProp";
 import PropBoundary from "./PropBoundary";
 import { modelUrl } from "./modelUrl";
 import StaticMerge from "./StaticMerge";
+import BackdropBar from "./BackdropBar";
+import DiningDressing from "./DiningDressing";
 
 /** Eveningwear: warm and cool so guests never read as brigade whites. */
 const COATS = ["#6e2f3a", "#33505f", "#6d5a2c", "#463463", "#2d5346"];
@@ -515,23 +517,11 @@ function FarWall({ venue = 0 }: { venue?: number }) {
         <boxGeometry args={[17, 5, 0.3]} />
         <meshStandardMaterial color={d.wall} roughness={0.92} />
       </mesh>
-      {/* a dado rail and a few framed prints */}
+      {/* a dado rail carries the room at eye height */}
       <mesh position={[0, 1.05, 0.18]}>
         <boxGeometry args={[17, 0.08, 0.06]} />
         <meshStandardMaterial color="#2a1d28" roughness={0.9} />
       </mesh>
-      {[-2.6, -0.9, 0.9, 2.6].map((x, i) => (
-        <group key={x} position={[x, 2.2 + (i % 2) * 0.16, 0.19]}>
-          <mesh>
-            <boxGeometry args={[0.62, 0.8, 0.04]} />
-            <meshStandardMaterial color="#8a6a34" metalness={0.4} roughness={0.5} />
-          </mesh>
-          <mesh position={[0, 0, 0.03]}>
-            <boxGeometry args={[0.52, 0.7, 0.01]} />
-            <meshStandardMaterial color={i % 2 ? "#3d4a3a" : "#5a3a3a"} roughness={0.9} />
-          </mesh>
-        </group>
-      ))}
       {/* sconces: warm points that tell you the room continues */}
       {[-4.2, 4.2].map((x, i) => (
         <group key={x} position={[x, 2.5, 0.25]} ref={(g) => { sconces.current[i] = g; }} userData={{ staticMerge: false }}> 
@@ -623,6 +613,8 @@ export default function DiningRoom() {
         <meshStandardMaterial color={d.floor} roughness={0.95} />
       </mesh>
       <FarWall venue={venue} />
+      <BackdropBar />
+      <DiningDressing />
       <Waiter />
       {/* ceiling wash warms as the room moves up — gold by the flagship */}
       <pointLight position={[0, 4.2, -8.2]} color={d.wash} intensity={d.washI} distance={14} />

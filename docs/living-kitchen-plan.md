@@ -443,6 +443,9 @@ Each names its owner and what would actually close it.
    perceived distance between us and the chefs than anything added behind them.
    Recorded here rather than edited into Dev 2's scope above, so their spec
    isn't changed out from under them.
+   **Production spec: [backdrop-kit-brief.md](backdrop-kit-brief.md)** (7 Dec —
+   prop kit with prompts, sponsor split, budgets, and the before/after probe
+   protocol).
 3. **The audio floor, heard by a person — owner: the owner.** New events land
    meter-conservative because nobody has listened. A meter can say a cue is loud
    enough; it cannot say it is the right cue.

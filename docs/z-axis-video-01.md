@@ -4,7 +4,26 @@ Film 01 of the campaign — it spends one of ten contest slots, booked as slot 0
 in the [ledger](devlog/build-in-public.md). TikTok first. Catastrophe format,
 not making-of: this film's job is reach, and the pipeline story gets its own
 slots later. Terms and platform rationale:
-[research/z-axis.md](research/z-axis.md).
+[research/z-axis.md](research/z-axis.md); series allocation and the other
+episodes: [z-axis-series.md](z-axis-series.md).
+
+## Build status — v2 cut exists (7 Dec)
+
+`film/zaxis-video-01/v2/out/zaxis-01-v2.mp4` — 23.0 s, 1080×1920, 30 fps,
+full mix. Beat map, craft notes and the source-truth finding are in
+[film/zaxis-video-01/NOTES.md](../film/zaxis-video-01/NOTES.md). Two things
+this doc's shot list got wrong, now corrected by the footage:
+
+- The existing chaos capture holds only ~4.2 s of gameplay; the walkouts are
+  evidenced by the log line ("PETRA WALKED. DIMITRI WALKED. / Scream #14.
+  It's working less."), never by footage. A held frame on that log replaces
+  the planned walkout shot.
+- The in-game review card already says "The chef has been asked to leave his
+  own restaurant." — the series line is the game's, not an invented caption.
+  The cut still re-types it on a clean end-card so it can be brand furniture.
+
+The v2 cut proves the edit language end-to-end. The re-shoot
+([capture brief](z-axis-capture-brief.md)) replaces the gameplay band only.
 
 ## The one sentence
 
@@ -59,6 +78,23 @@ Three conclusions that change the brief:
   sting on the receipt. Trending audio is worth testing on slot 02 — slot 01
   needs the audio to carry the joke.
 
+## Three deliveries, one master
+
+One capture feeds three platform posts (research: 7 Dec, in
+[z-axis-series.md](z-axis-series.md)). The master below is the TikTok and
+Shorts film; X gets its own 14–15 s re-cut.
+
+| | TikTok (A) | YouTube Shorts (B) | X (D) |
+|---|---|---|---|
+| Length | 24–26 s master, loop seam at the rail | same master | 14–15 s re-cut: rail + overlay (0–1.5), scream/flinch/apron (1.5–4), two more walkouts (4–8.5), receipt (8.5–11.5), AI overlay (11.5–14); drop shot 5 |
+| First frame | packed rail + overlay "I screamed once. Three cooks quit." | same | same, held 1.5 s max |
+| Copy | caption below, ≤5 tags, `#ad` in caption + branded-content toggle | title "Chef game where your staff can quit mid-service (AI-generated cooks)"; description 2 lines + link; pinned comment; paid-promotion box | "my chef game, 15 seconds: your staff can quit mid-service, and the receipt fires you." + tags; link in first reply; receipt line repeated in caption (card may be illegible in-feed) |
+| Order | first | +48 h | Saturday, `#screenshotsaturday` |
+
+The receipt is the loop seam on TikTok and Shorts (last frame → packed rail),
+so don't trim the tail below 24 s. X doesn't loop and doesn't need the calm —
+that beat is what makes X viewers think the video has frozen.
+
 ## Shot list (re-timed to sabre, 2 Dec — ensemble cut)
 
 Contractor captures gameplay only: [z-axis-capture-brief.md](z-axis-capture-brief.md)
@@ -69,10 +105,20 @@ Contractor captures gameplay only: [z-axis-capture-brief.md](z-axis-capture-brie
 | 1 | 0.0 | 2.0 | ticket rail packed, printer chattering and stopping dead (thumbnail frame) | capture |
 | 2 | 2.0 | 6.0 | SCREAM pressed → nearest cook **flinches**; apron rip, throws it down, walks out | capture, 3+ takes |
 | 3 | 6.0 | 12.0 | second + third cooks walk; tickets still printing | capture |
-| 4 | 12.0 | 18.0 | empty stations, calm dining room, intercut brigade reaction faces (Petra, Anwar, commis, porter, Dimitri take as 1–2 s beat) | capture + stills |
+| 4 | 12.0 | 18.0 | empty stations, calm dining room, intercut brigade reaction faces (Petra, Anwar, commis, porter, Dimitri take as 1–2 s beat; each still gets a name card) | capture + stills |
 | 5 | 18.0 | 20.0 | empty pass held, bed ducked to near-silence | capture (steady, no move) |
 | 6 | 20.0 | 22.5 | receipt card slides in and slams on the s22 music peak: "The chef has been asked to leave his own restaurant." | capture, slow push |
 | 7 | 22.5 | 25.0 | overlay: "every cook here is AI-generated. so is the apron rip." hold, loop back to shot 1 | overlay + reuse |
+
+Two edit overlays carry the stakes, both added in the cut:
+
+- **Service clock** — small print-style timestamp in a corner, 19:01 at the
+  first scream → 19:22 fired. The clip reads as evidence, not a demo.
+- **Name cards** on the shot-4 stills — "Petra · grill · 6 years · out
+  19:04". The relationship is the joke; anonymous faces are not.
+
+The receipt is the series' end-card: same print card every episode, different
+line, so it becomes the brand by post three. Do not restyle it per clip.
 
 Shot 7 is the Meshy claim and it must be **true on screen**: shots 2–3 are the
 generated characters playing generated clips, so the claim is demonstrated
@@ -176,6 +222,113 @@ quarter of a 9:16 frame — the rest becomes blur. The re-shoot should frame the
 pass and the stations **for 9:16**: zoom the game camera in (the director
 camera can hold a shot), capture 1080×1920 or a 1080-wide crop, and let the
 rail read as texture in the top third instead of the subject.
+
+## Build status — v3 vertical-native cut (7 Dec, revised)
+
+`film/zaxis-video-01/v3/out/zaxis-01-v3.mp4` — 18.2 s, 1080×1920 @ 60 fps,
+captured from our own build (`?capture=1.5`, dev-only camera override,
+canvas.captureStream at 60 fps). Four angle takes of one deterministic
+scream cascade: cook-c hook → wide cascade → petra walkout close → exit
+master (apron rip, walk past camera) → wide aftermath → receipt verdict.
+Overlay copy is verbatim game feed text; the DOM HUD is not capturable, so
+clocks/slips/stamps are re-created print UI. One staged condition, logged in
+`film/zaxis-video-01/NOTES.md`: ANWAR's morale floor before scream 9 (arcade
+night 2 has no keepsake). The old assumption that the night-1 clip showed
+the current art is dead: the shipped build is bright illustrated flat colour.
+
+## v5 WIP publish copy (posted 8 Dec, @thisyearnofear)
+
+Owner-approved cut, posted to X on 8 Dec:
+https://x.com/thisyearnofear/status/2130094178625536269
+
+Clip: `docs/devlog/media/zaxis-01-v5-wip.mp4` (8.1 MB, 18.2 s, 1080×1920@60).
+Published copy, verbatim:
+
+```
+One scream. Petra's glare freezes mid-chop. Dimitri's mustache trembles, then
+his apron drops. The lamb burns while the pass holds its breath — you can
+smell the service dying. WIP cut of Mise en Mosh:
+https://opengame.io/g/9i7mjkmdx4 @MeshyAI @elevenlabs @opengamio
+#ZAxisAwards #ad
+```
+
+Tags are the relevant parties: @MeshyAI (event host + Best Use of Meshy),
+@elevenlabs (SFX + jam sponsor track), @opengamio (jam host). Two walkouts is
+what the cut shows (Petra, Dimitri) — do not say three.
+
+Still to do, owner-side: ~~paste the post URL into the entry's Build in Public
+step~~ — **decision 8 Dec: not registered.** The submission page's Build in
+Public rules require a *new* video of **at least 40 s** with voice-over or
+on-screen captions, tagged `#ZAxisAwards` + `@MeshyAI`, plus a one-time
+account connection per platform; the 18.2 s post cannot qualify, and
+registering a non-compliant post invites rejection during review. Step 4 was
+left empty (optional), so slots 08–10 stay free for a compliant ≥40 s cut.
+
+## Entry submitted (8 Dec 2026)
+
+Entry `01a253a4-f23d-72d7-8497-3ee347040552` — "Mise en Mosh", Gaming,
+United Kingdom, solo — reads **SUBMITTED** on meshy.ai (review, then
+Gallery on approval; editable until 24 Jan 2027).
+
+What the entry carries:
+
+- **Demo video** — `film/zaxis-entry-demo/out/zaxis-entry-demo.mp4`, 24.6 s,
+  1080×1920@60, h264+aac: wide opener (3–6 s of the v5 wide take) → the v5
+  story cut → slow push on the vertical end card ("PLAY FREE —
+  OPENGAME.IO"). Uploaded to YouTube as **unlisted** (OnchainAIGuy channel,
+  checks complete, no issues): https://youtube.com/shorts/WJ9cBDG-Pt8
+  (video id `WJ9cBDG-Pt8`). Mix in `film/zaxis-entry-demo/mix-norm.wav`.
+- **8 stills** — probe takes wide/pass/line/cook-c/petra/exit, plus
+  `docs/devlog/media/service-props.png` and `brigade-cards.png`.
+- **Best Use of Meshy** — 3D model · texture · rig · animation; one
+  screenshot pair (Meshy viewport of Petra's textured mesh →
+  `probe/petra.png` in-game at the range); the workflow text (pipeline doc
+  condensed); link to the X WIP post.
+- **Other tools** — ElevenLabs, Hyper3D Rodin, Recraft, fal, Adobe Firefly,
+  Qoder.
+- **Experience link** — https://opengame.io/g/9i7mjkmdx4 (deploy
+  `a98308bb`, live 8 Dec).
+- **Step 4 Build in Public** — empty on purpose (see above).
+
+### Strengthening pass, same day (saved as draft)
+
+Status read `IN REVIEW`; the edits were saved as a draft and batched with the
+video (a resubmit removes the entry from the Gallery until the new version
+is approved).
+
+- **Second video, 16:9** —
+  `film/zaxis-video-01/v5/out/land-16x9-demo.mp4`: 100.3 s, 1920×1080@30,
+  captions burned in, making-of + gameplay. Built by
+  `tools/build-land-16x9.sh` from two landscape takes
+  (`raw/land-service-wide.mp4`, `raw/land-walkouts.mp4`) and four Meshy UI
+  stills; text in `tools/land-16x9.ass`.
+- **Images 8 → 15** — landscape hero/pass/line, cloche close-up, walkout
+  frame, Meshy motion library, cloche task wireframe.
+- **Pairs 1 → 3** — Petra mesh → in-game (original); motion library →
+  walkout; cloche wireframe → cloche on the pass.
+- **Workflow** — rewritten numbers-first (5 bodies + rigs, 5 motion tasks /
+  50 credits, 6 props / 30 credits, 60–90 KB GLBs, ~0.4 MB prop set).
+
+### Uploaded and resubmitted (9 Dec)
+
+Owner approved the music spend on condition the video stays **unlisted** and
+says plainly that it is a WIP.
+
+- **WIP cards burned in** — title: "WORK IN PROGRESS — UPDATED BUILD + MORE
+  MOTION WITHIN 10 DAYS"; end: "WIP preview · updated cut with more motion
+  within 10 days".
+- **Music bed** — `music/fal-land-underscore-105s.wav` (fal stable-audio-25,
+  105 s; `music/gen3.py` + `jobs3.json`). Muxed at `loudnorm I=-18 TP=-1.5`
+  with 1.2 s / 3.4 s fades → **-18.1 LUFS, -1.7 dBTP**. The build script now
+  writes `out/land-16x9-silent.mp4`; the muxed master stays
+  `out/land-16x9-demo.mp4` (100.27 s, 35.0 MB).
+- **Uploaded unlisted** — https://youtu.be/FP4H-pvA_FI (OnchainAIGuy),
+  title "Mise en Mosh — WIP making-of + gameplay (Meshy Z-Axis Awards)";
+  description states it is a WIP preview to be replaced within 10 days.
+  Not made for kids; copyright check clean.
+- **Entry updated** — second video attached (`2 of 5 videos`), draft saved,
+  then **resubmitted in one batch**. Meshy reads "Your entry is in" and the
+  entry sits off the Gallery until re-approved.
 
 ## Acceptance before posting
 

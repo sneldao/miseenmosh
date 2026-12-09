@@ -44,5 +44,90 @@
     "BrigadeCook/PetraCook: Walkout + Flinch are LoopOnce actions; walkout holds the slide 2.3s for the apron rip, flinch triggers on cook.spikes.strainAt during idle"
   ],
   "seam_probe": "9/9 windows loop without a pop; Prep seams are 0.8-0.9% of max in-loop step",
-  "balance_after": "1065 credits (915 monthly + 150 permanent)"
+  "balance_after": "1065 credits (915 monthly + 150 permanent)",
+  "batch2": {
+    "generated": "2026-12-09",
+    "account": "second meshy account, Text to Motion via the web session (kimodo)",
+    "mode": "swift",
+    "format": "bvh (30 fps, centimetres, T-pose neutral, Root+Hips 6ch)",
+    "cost_credits_each": 3,
+    "cost_credits_total": 15,
+    "tasks": {
+      "smug": {
+        "task_id": "01a2585e-1d94-70c3-8a42-e7c5d13b64ce",
+        "duration_s": 3,
+        "clip": "smug-clip.bvh -> Smug in hold/dimitri/anwar runtime GLBs"
+      },
+      "smash": {
+        "task_id": "01a2586b-fa7d-7230-9468-67a367c0a5f1",
+        "duration_s": 3,
+        "clip": "smash-clip.bvh -> Smash in hold/dimitri/anwar runtime GLBs"
+      },
+      "critic": {
+        "task_id": "01a25870-c324-7142-a854-181f3551e507",
+        "duration_s": 3,
+        "clip": "critic-clip.bvh -> Critic (porter's bow) in porter-pilot/runtime-porter.glb"
+      },
+      "relief": {
+        "task_id": "01a25879-30df-7174-93be-50ffcf17b925",
+        "duration_s": 3,
+        "clip": "relief-clip.bvh -> Relief in hold/dimitri/anwar runtime GLBs"
+      },
+      "panic": {
+        "task_id": "01a2587a-519f-7573-ae41-ebb3947fbf2b",
+        "duration_s": 3,
+        "clip": "panic-clip.bvh -> Panic in hold/dimitri/anwar runtime GLBs"
+      }
+    },
+    "pipeline": [
+      "retarget-bvh.mjs: BVH worlds -> mixamorig worlds (both neutral T-pose), local = inverse(parentWorld) * tgtWorld; rest taken from the GLB's authored node TRS because skeleton.pose() is stale on the meshopt runtime variants; hips = restLocal + world delta scaled by restHipY/frame0HipY; 30 fps bake, 52 quaternion tracks + hips position",
+      "bake-prep-clip.mjs: appends each retargeted clip to its runtime GLB",
+      "PetraCook/BrigadeCook: Smug fires on a sendback plate event, Smash on a smash event, Relief/Panic on reliefAt/panicAt spike stamps; all LoopOnce, crossfaded over the idle loop; Smug and Relief queue for the next stable idle window (>=0.4 s) because a send-back re-fires the ticket in the same tick",
+      "PorterRunner: Critic (a greeting bow) queues on criticSpotted and plays at standby, once"
+    ],
+    "seam_probe": "bind audit per clip: hand/head excursions finite (Smug maxL 0.26 m, Smash 0.33/0.19, Relief maxR 0.65, Panic 0.27/0.32 maxH 0.11, Critic 0.32/0.21)"
+  },
+  "batch1_swift": {
+    "generated": "2026-12-09",
+    "account": "second meshy account, Text to Motion via the web session (kimodo)",
+    "mode": "swift",
+    "format": "bvh (30 fps, centimetres, T-pose neutral)",
+    "cost_credits_each": 3,
+    "cost_credits_total": 18,
+    "note": "replaces the restricted batch-1 (prime/hy-motion) takes; the 4 s prep-grill take 01a25a6e-74c3-7749-92a8-17b4622abc77 was a mis-set slider first attempt and is unused",
+    "tasks": {
+      "prep-grill": {
+        "task_id": "01a25a71-37f8-7505-8a25-c84af8cd0c2b",
+        "duration_s": 6,
+        "clip": "swift/prep-grill.bvh -> PetraPrep in petra-pilot/runtime-hold.glb"
+      },
+      "prep-saute": {
+        "task_id": "01a25a73-0b06-76db-b0e1-72088d96495d",
+        "duration_s": 6,
+        "clip": "swift/prep-saute.bvh -> DimitriPrep in dimitri-pilot/runtime-dimitri.glb"
+      },
+      "prep-pastry": {
+        "task_id": "01a25a73-14e9-70d0-8744-15867f44f5f7",
+        "duration_s": 6,
+        "clip": "swift/prep-pastry.bvh -> AnwarPrep in anwar-pilot/runtime-anwar.glb"
+      },
+      "walkout": {
+        "task_id": "01a25a73-1e14-73a9-be82-f2f27bd1839e",
+        "duration_s": 4.5,
+        "clip": "swift/walkout.bvh -> Walkout in all three runtime GLBs"
+      },
+      "flinch": {
+        "task_id": "01a25a73-27b0-77d1-838e-13114506a3d5",
+        "duration_s": 2,
+        "clip": "swift/flinch.bvh -> Flinch in all three runtime GLBs"
+      }
+    },
+    "pipeline": [
+      "retarget-bvh.mjs: same BVH->mixamorig transfer as batch 2, then bake-prep-clip.mjs now replaces an existing animation block in place (orphaned accessors stay in the BIN chunk, ~75-200 KB per bake)",
+      "clips keep their original names (PetraPrep/DimitriPrep/AnwarPrep/Walkout/Flinch) so firing logic is unchanged",
+      "verification on the remote build (Daytona): flinch fired on a held scream in night-2 service (all three cooks recoil with hands up, settle inside ~2 s, STRAINED banners at each station); Walkout played as two cooks walked out after morale collapse"
+    ],
+    "seam_probe": "bind excursions vs authored rest (max hand/head displacement): PetraPrep maxL 0.75 maxR 0.68 maxH 0.11; DimitriPrep 0.57/0.57/0.08; AnwarPrep 0.81/0.71/0.09; Walkout ~0.80 per side; Flinch maxL 0.48-0.51 maxR 0.61-0.62 maxH 0.14-0.20 (all gesture-scale, no bind blowouts)"
+  },
+  "uk_compliance_note": "Resolved 2026-12-09: batch 1 was regenerated on Motion Swift (kimodo, no regional restriction) and rebaked into the runtime GLBs; the restricted prime/hy-motion takes are no longer shipped. Batch 2 also runs on kimodo."
 }

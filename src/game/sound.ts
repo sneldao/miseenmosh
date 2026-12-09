@@ -153,7 +153,9 @@ export type Sfx =
   | "splash"
   | "knife"
   | "chop"
-  | "boardTap";
+  | "boardTap"
+  | "doorbell"
+  | "pen";
 
 export interface SfxOpts {
   /** -1 (far left, grill) .. +1 (far right, pastry) */
@@ -189,6 +191,8 @@ const BAKED_SFX: Partial<Record<Sfx, string>> = {
   knife: "audio/sfx/knife.mp3",
   chop: "audio/sfx/chop.mp3",
   boardTap: "audio/sfx/boardTap.mp3",
+  doorbell: "audio/sfx/doorbell.mp3",
+  pen: "audio/sfx/pen.mp3",
 };
 
 /** Per-kind trims against the normalized takes — first pass by meter, ears
@@ -374,6 +378,19 @@ export function sfx(kind: Sfx, opts: SfxOpts = {}) {
       osc("sine", 340, 210, t, 0.045, 0.18, bus);
       noise(t, 0.02, 0.12, 1500, bus);
       break;
+    case "doorbell":
+      // small brass bell over the door — bright double chime
+      osc("sine", 2093, 2093, t, 0.18, 0.22, bus);
+      osc("sine", 1568, 1568, t + 0.14, 0.26, 0.2, bus);
+      osc("sine", 3140, 3140, t + 0.14, 0.14, 0.06, bus);
+      break;
+    case "pen":
+      // notebook scratching — short dry noise bursts
+      noise(t, 0.07, 0.3, 2800, bus);
+      noise(t + 0.11, 0.05, 0.22, 2800, bus);
+      noise(t + 0.21, 0.09, 0.26, 2400, bus);
+      noise(t + 0.38, 0.06, 0.2, 2800, bus);
+      break;
   }
 }
 
@@ -544,6 +561,50 @@ export function startAmbience() {
   // rumble that lives under everything the whole service
   const { g: simmer } = loopNoise(140, 800);
   beds = { sizzle, murmur, drone, droneOsc, simmer, live: false };
+}
+
+// ---------------------------------------------------------------------------
+// The comedown: a baked lofi bed (Adobe Firefly music, calm/peaceful/lofi/
+// meditation, see assets provenance) that belongs to the review card only.
+// The band plays the service; the comedown plays the morning after. Same
+// lazy-load discipline as the baked one-shots — absent file, silent game.
+// ---------------------------------------------------------------------------
+
+let comedownGain: GainNode | null = null;
+let comedownLoading = false;
+let comedownReady = false;
+
+function ensureComedown() {
+  if (!ctx || !ambienceBus || comedownLoading || comedownReady) return;
+  comedownLoading = true;
+  fetch("audio/comedown.mp3")
+    .then((r) => {
+      if (!r.ok) throw new Error(`comedown ${r.status}`);
+      return r.arrayBuffer();
+    })
+    .then((ab) => ctx!.decodeAudioData(ab))
+    .then((buf) => {
+      if (!ctx || !ambienceBus) return;
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+      comedownGain = ctx.createGain();
+      comedownGain.gain.value = 0;
+      src.connect(comedownGain).connect(ambienceBus);
+      src.start();
+      comedownReady = true;
+    })
+    .catch(() => {
+      /* no bed — the synth motif still carries the review */
+    });
+}
+
+/** 0 = silence, 1 = the review card's floor. Glides, never clicks. */
+export function updateComedown(level: number) {
+  if (!ctx || ctx.state !== "running") return;
+  if (level > 0 && !comedownReady) ensureComedown();
+  if (!comedownGain) return;
+  comedownGain.gain.setTargetAtTime(level * 0.34, ctx.currentTime, 1.2);
 }
 
 export interface BedLevels {

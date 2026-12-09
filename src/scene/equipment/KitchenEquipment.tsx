@@ -12,7 +12,7 @@
 
 import { Suspense, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { CanvasTexture, Group, Mesh, MeshStandardMaterial, SRGBColorSpace } from "three";
+import { CanvasTexture, Group, SRGBColorSpace } from "three";
 import { useGame } from "../../game/state";
 import { sfx } from "../../game/sound";
 import { COPPER, INK, LINE_SHIFT, MUSTARD, PETROL, signTexture, useReducedMotion } from "../artDirection";
@@ -27,73 +27,26 @@ const STEEL = "#8f979c";
 const STEEL_DARK = "#4a4d52";
 const TUB = "#6f7a74";
 
-/** The pastry oven stands in the gap between sauce and pastry — its
- *  door glows amber while a soufflé is actually plating, so the room
- *  reacts to real game state, not a loop. */
+/** The pastry oven stands in the gap between sauce and pastry — its vent
+ *  steam thickens while a soufflé is actually plating, so the room reacts
+ *  to real game state, not a loop. (The old procedural door had an amber
+ *  pane; the generated range has no window and its lower face sits behind
+ *  the station bench from every camera that matters, so the steam carries
+ *  the cue now.) */
 function Oven() {
   const souffle = useGame((s) =>
     s.tickets.some((t) => t.station === 2 && t.state === "plating" && t.dish === "Soufflé (weeping)")
   );
-  const glow = useRef<Mesh>(null);
-  useFrame((_, dt) => {
-    const m = glow.current?.material as MeshStandardMaterial | undefined;
-    if (!m) return;
-    const target = souffle ? 2.4 : 0.12;
-    m.emissiveIntensity += (target - m.emissiveIntensity) * Math.min(1, dt * 6);
-  });
   return (
     <group position={[1.75, 0, -4.4]}>
+      {/* real generated range: baked PBR professional stove replaces the
+          procedural carcass */}
+      <PropBoundary fallback={null}>
+        <Suspense fallback={null}>
+          <RodinProp url={modelUrl("range.glb")} size={1.6} position={[0, 0, 0]} />
+        </Suspense>
+      </PropBoundary>
       <StaticMerge>
-      {/* carcass */}
-      {[0.32, -0.32].map((px, i) => (
-        <mesh key={i} position={[px, 0.05, 0.22]}>
-          <cylinderGeometry args={[0.025, 0.03, 0.1, 8]} />
-          <meshStandardMaterial color={INK} roughness={0.7} />
-        </mesh>
-      ))}
-      <mesh position={[0, 0.78, 0]} castShadow receiveShadow>
-        <boxGeometry args={[0.86, 1.46, 0.6]} />
-        <meshStandardMaterial color={STEEL} metalness={0.6} roughness={0.45} />
-      </mesh>
-      {/* backguard with the knob row */}
-      <mesh position={[0, 1.62, -0.24]}>
-        <boxGeometry args={[0.86, 0.32, 0.08]} />
-        <meshStandardMaterial color={STEEL_DARK} metalness={0.55} roughness={0.5} />
-      </mesh>
-      {[-0.24, -0.08, 0.08, 0.24].map((px, i) => (
-        <mesh key={i} position={[px, 1.64, -0.19]} rotation={[Math.PI / 2, 0, 0]}>
-          <cylinderGeometry args={[0.028, 0.028, 0.03, 10]} />
-          <meshStandardMaterial color={INK} roughness={0.6} />
-        </mesh>
-      ))}
-      {/* two burners on top — the oven works as a range too */}
-      {[-0.2, 0.2].map((px, i) => (
-        <mesh key={i} position={[px, 1.52, 0.05]} rotation={[-Math.PI / 2, 0, 0]}>
-          <ringGeometry args={[0.09, 0.13, 18]} />
-          <meshStandardMaterial color={INK} metalness={0.5} roughness={0.55} />
-        </mesh>
-      ))}
-      {/* the door: dark glass with the fire inside it */}
-      <mesh position={[0, 0.72, 0.302]}>
-        <planeGeometry args={[0.68, 0.78]} />
-        <meshStandardMaterial color="#171512" roughness={0.3} metalness={0.2} />
-      </mesh>
-      <mesh ref={glow} position={[0, 0.72, 0.306]} userData={{ staticMerge: false }}>
-        <planeGeometry args={[0.56, 0.6]} />
-        <meshStandardMaterial color="#3a2410" emissive="#ff9a3a" emissiveIntensity={0.12} />
-      </mesh>
-      {/* rack silhouettes over the glow */}
-      {[0.58, 0.72, 0.86].map((py, i) => (
-        <mesh key={i} position={[0, py, 0.31]}>
-          <planeGeometry args={[0.56, 0.014]} />
-          <meshStandardMaterial color="#141110" roughness={0.8} />
-        </mesh>
-      ))}
-      {/* copper door handle */}
-      <mesh position={[0, 1.22, 0.33]} rotation={[0, 0, Math.PI / 2]}>
-        <cylinderGeometry args={[0.018, 0.018, 0.6, 8]} />
-        <meshStandardMaterial color={COPPER} metalness={0.7} roughness={0.35} />
-      </mesh>
       {/* vent steam off the top rear — its budget share */}
       <group userData={{ staticMerge: false }}>
         <SteamField count={STEAM.ovenVent} position={[0.28, 1.56, -0.18]} rise={0.5} drift={0.06} size={0.08} level={souffle ? 1 : 0.3} opacity={0.2} />

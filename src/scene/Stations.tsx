@@ -119,13 +119,13 @@ function GarlicBraid({ x, y, z }: { x: number; y: number; z: number }) {
   return (
     <group position={[x, y, z]}>
       <mesh>
-        <cylinderGeometry args={[0.006, 0.006, 0.3, 5]} />
-        <meshStandardMaterial color="#8a7a58" roughness={0.9} />
+        <cylinderGeometry args={[0.007, 0.007, 0.32, 5]} />
+        <meshStandardMaterial color="#5a4a32" roughness={0.9} />
       </mesh>
-      {[0, 1, 2].map((i) => (
-        <mesh key={i} position={[i % 2 ? 0.03 : -0.03, -0.1 - i * 0.075, 0]} scale={[1, 1.15, 1]}>
-          <sphereGeometry args={[0.045, 9, 8]} />
-          <meshStandardMaterial color="#efe6d0" roughness={0.8} />
+      {[0, 1, 2, 3].map((i) => (
+        <mesh key={i} position={[i % 2 ? 0.022 : -0.022, -0.075 - i * 0.058, 0]} scale={[1, 1.15, 1]}>
+          <sphereGeometry args={[0.04, 9, 8]} />
+          <meshStandardMaterial color="#e8dcc0" roughness={0.8} />
         </mesh>
       ))}
     </group>

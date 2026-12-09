@@ -1,7 +1,7 @@
 import { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useGame } from "../game/state";
-import { updateAmbience, updateMusic } from "../game/sound";
+import { updateAmbience, updateComedown, updateMusic } from "../game/sound";
 
 /**
  * The room's ears. No meshes — just listens to the service a few times
@@ -42,6 +42,8 @@ export default function Ambience() {
     );
     // the house band plays the room: fuller rail, fuller sound
     updateMusic(Math.min(1, live / 9), audible);
+    // the comedown owns the review card — the band's shift is over
+    updateComedown(s.phase === "review" || s.phase === "ending" ? 1 : 0);
   });
   return null;
 }

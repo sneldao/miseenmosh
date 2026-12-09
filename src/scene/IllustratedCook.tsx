@@ -130,9 +130,16 @@ export function PortraitHead({ cookId }: { cookId: number }) {
   const spec = PORTRAITS[Math.min(cookId, PORTRAITS.length - 1)];
   const tex = useTexture(PORTRAIT_SRC[Math.min(cookId, PORTRAIT_SRC.length - 1)]);
   tex.colorSpace = SRGBColorSpace;
-  const { extruded, face } = useMemo(() => {
+  const { extruded, face, skull } = useMemo(() => {
     const [left, top, right, bottom] = spec.bounds;
     const k = spec.height / (bottom - top);
+    // cranium behind the printed plate: the cutout alone is a sheet — during
+    // the walkout turn it goes edge-on and the cook loses their head
+    const skull = {
+      rx: (right - left) * k * 0.34,
+      ry: (bottom - top) * k * 0.42,
+      y: (bottom - top) * k * 0.56,
+    };
     const shape = new Shape(
       spec.outline.map(([sx, sy]) => new Vector2((sx - spec.anchorX) * k, (bottom - sy) * k))
     );
@@ -154,10 +161,15 @@ export function PortraitHead({ cookId }: { cookId: number }) {
       );
     }
     uv.needsUpdate = true;
-    return { extruded, face };
+    return { extruded, face, skull };
   }, [spec]);
   return (
     <group>
+      {/* cranium shell so the head reads from every angle */}
+      <mesh position={[0, skull.y, 0.05]} scale={[skull.rx / 0.5, skull.ry / 0.5, 0.12]} castShadow>
+        <sphereGeometry args={[0.5, 14, 12]} />
+        <meshStandardMaterial color={INK} roughness={0.85} />
+      </mesh>
       {/* thin backing keeps the print plane at .113 — the 10cm slab read
           as a black helmet in close-up; front cap+bevel ends at .112 */}
       <mesh geometry={extruded} castShadow position={[0, 0, 0.09]}>
@@ -203,17 +215,17 @@ function Arm({
           <meshStandardMaterial color={shape.shirt} roughness={0.88} map={clothTexture()} />
         </mesh>
         <mesh position={[0, -0.23, 0]}>
-          <cylinderGeometry args={[0.055, 0.055, 0.05, 10]} />
-          <meshStandardMaterial color="#f0e8d8" roughness={0.9} />
+          <cylinderGeometry args={[0.052, 0.052, 0.05, 10]} />
+          <meshStandardMaterial color="#e3d5b6" roughness={0.9} />
         </mesh>
         {/* mitten hand */}
         <group ref={refs.hand} position={[0, -0.32, 0.01]}>
           <mesh castShadow>
-            <sphereGeometry args={[0.06, 10, 10]} />
+            <sphereGeometry args={[0.055, 10, 10]} />
             <meshStandardMaterial color={shape.skin} roughness={0.8} />
           </mesh>
-          <mesh position={[side * 0.05, -0.01, 0.02]} rotation={[0, 0, side * 0.8]}>
-            <capsuleGeometry args={[0.018, 0.04, 4, 6]} />
+          <mesh position={[side * 0.045, -0.01, 0.02]} rotation={[0, 0, side * 0.55]}>
+            <capsuleGeometry args={[0.016, 0.036, 4, 6]} />
             <meshStandardMaterial color={shape.skin} roughness={0.8} />
           </mesh>
           {tool === "tongs" && side === 1 && (
