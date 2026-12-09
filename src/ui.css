@@ -164,6 +164,18 @@
 .btn:hover {
   background: #3d2010;
 }
+/* touch has no hover: the press itself must answer, and the browser must not
+   spend 300 ms waiting for a double-tap zoom or turn a slightly-drifting tap
+   into a scroll that swallows the click */
+button,
+summary {
+  touch-action: manipulation;
+}
+button.btn:active:not(:disabled) {
+  background: #4f2a12;
+  border-color: #e08a2a;
+  transform: translateY(1px);
+}
 
 /* ---- ticket rail ---- */
 .order-rail {
@@ -925,6 +937,7 @@ button.ticket {
   box-sizing: border-box;
   max-height: calc(100dvh - 2rem);
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: clamp(1rem, 3vh, 2rem);
   clip-path: none; /* the perforated edge clips scrolled content — plain ticket here */
 }
@@ -1224,6 +1237,7 @@ button.ticket {
   max-width: 26rem;
   max-height: 82vh;
   overflow-y: auto;
+  overscroll-behavior: contain;
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7);
 }
 .ghead {
@@ -1309,10 +1323,13 @@ button.ticket {
   display: flex;
   align-items: center;
   justify-content: center;
+  padding: 2rem;
+  text-align: center;
   background: rgba(13, 11, 9, 0.72);
   font-size: 1.2rem;
   letter-spacing: 0.25em;
   color: #ffd9a0;
+  cursor: pointer;
 }
 
 /* ---- pass actions ---- */
@@ -1739,6 +1756,7 @@ button.ticket {
   max-width: 92vw;
   max-height: 92vh;
   overflow-y: auto;
+  overscroll-behavior: contain;
   background: linear-gradient(165deg, #efe3cb, #e2d0ac);
   border: 1px solid #a8874f;
   border-radius: 4px;
@@ -2032,6 +2050,7 @@ button.ticket {
 .title-card {
   position: relative;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 1.2rem 0;
 }
 
@@ -3320,4 +3339,59 @@ button.ticket:disabled:hover {
 .lbtn.chef-eats {
   border-color: #c9a44a;
   color: #ffd9a0;
+}
+
+/* ---- touch pointers: no hover, no keyboard, no 300 ms tap delay ---- */
+@media (hover: none) {
+  /* entrance animations start controls at opacity 0 for up to a second; on a
+     phone that reads as dead buttons, so cards land instantly and live */
+  .brief,
+  .brief > * {
+    animation: none;
+  }
+  /* information that lived one hover away is shown outright */
+  .lot .ldesc {
+    -webkit-line-clamp: unset;
+  }
+  .lot .lnote {
+    display: inline;
+  }
+  .confess-card .cline {
+    -webkit-line-clamp: unset;
+  }
+}
+@media (pointer: coarse) {
+  .btn,
+  .review .btn,
+  .gcard .btn,
+  .brief .btn,
+  .pass-panel .btn,
+  .pass-actions .btn {
+    min-height: 44px;
+  }
+  .house-actions .btn {
+    min-height: 40px;
+  }
+}
+
+/* phones: the modal's own action row is pinned to the visible bottom —
+   a 390-wide screen scrolled the CTA past the fold and players tapped dead
+   paper. Sticky, not fixed, so it scrolls away with the card on longer lists. */
+@media (max-width: 760px) {
+  .brief .qbtns {
+    position: sticky;
+    bottom: -1px;
+    z-index: 1;
+    margin-top: 0.6rem;
+    padding: 0.7rem 0 0.35rem;
+    background: linear-gradient(180deg, rgba(231, 215, 180, 0), #e7d7b4 30%);
+  }
+  .review .rbtns.main-action {
+    position: sticky;
+    bottom: -1px;
+    z-index: 1;
+    margin-top: 0.6rem;
+    padding: 0.7rem 0 0.35rem;
+    background: linear-gradient(180deg, rgba(244, 234, 210, 0), #f4ead2 30%);
+  }
 }

@@ -2717,6 +2717,7 @@ export default function HUD() {
   const paused = useGame((s) => s.paused);
   const openingStep = useGame((s) => s.openingStep);
   const toggleGlossary = useGame((s) => s.toggleGlossary);
+  const togglePause = useGame((s) => s.togglePause);
   const firstPerson = useGame((s) => s.firstPerson);
   const aim = useGame((s) => s.aim);
   const locked = usePointerLocked();
@@ -3269,7 +3270,25 @@ export default function HUD() {
           <Chorus />
           <Stamp />
           <Milestone />
-          {paused && <div className="paused">PAUSED — P to resume</div>}
+          {paused && (
+            <div
+              className="paused"
+              role="button"
+              tabIndex={0}
+              aria-label="Resume service"
+              // the host can pause on focus loss, and a phone has no P key —
+              // without a tap target the overlay swallows every press
+              onClick={() => togglePause()}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  togglePause();
+                }
+              }}
+            >
+              PAUSED — TAP OR PRESS P TO RESUME
+            </div>
+          )}
         </>
       )}
       {phase === "review" && <ReviewCard />}
