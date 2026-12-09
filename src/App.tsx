@@ -25,6 +25,15 @@ const Telemetry =
     ? lazy(() => import("./scene/Telemetry"))
     : null;
 const DebugDirector = lazy(() => import("./hud/DebugDirector"));
+const CastViewer = lazy(() => import("./scene/CastViewer"));
+
+function castMode(): boolean {
+  try {
+    return new URLSearchParams(location.search).get("debug") === "cast";
+  } catch {
+    return false;
+  }
+}
 
 function dismissBootShell() {
   try {
@@ -162,6 +171,7 @@ function DebugProps() {
 export default function App() {
   const [gl] = useState(webglAvailable);
   const [fixedCaptureDpr] = useState(captureDpr);
+  const [cast] = useState(castMode);
   const night = useGame((s) => s.career.night);
   useEffect(() => {
     dismissBootShell();
@@ -188,6 +198,17 @@ export default function App() {
           </button>
         </div>
       </div>
+    );
+  }
+
+  if (cast) {
+    dismissBootShell();
+    return (
+      <FrameBoundary>
+        <Suspense fallback={null}>
+          <CastViewer />
+        </Suspense>
+      </FrameBoundary>
     );
   }
 

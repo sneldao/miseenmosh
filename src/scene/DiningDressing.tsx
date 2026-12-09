@@ -1,6 +1,14 @@
 import { useEffect, useMemo } from "react";
-import { BufferAttribute, BufferGeometry, CapsuleGeometry, Color, ConeGeometry, CylinderGeometry, SphereGeometry } from "three";
+import { BufferAttribute, BufferGeometry, Color, ConeGeometry, CylinderGeometry } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import {
+  buildCrewHead,
+  buildCrewMass,
+  crewClothMat,
+  crewFaceMat,
+  facePlaneGeo,
+  type CrewLook,
+} from "./crewkit";
 
 /**
  * The dining row's furniture — Batch 1 of docs/backdrop-kit-brief.md:
@@ -8,10 +16,17 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
  * five read as busts over the sill; these give the plane in front of them
  * furniture silhouettes and a vertical rhythm, so the row reads as a room.
  *
- * Everything is merged into two vertex-coloured geometries (furniture, people)
- * so the whole dressing costs two draws. Placement rule from the brief: nothing
- * sits on a guest's click ray (tested from the pass camera) and nothing enters
- * the waiter lane at z −8.7.
+ * The standing pair used to be capsule pins with ball heads — dead centre in
+ * the play frame, the most-forward bodies after the cooks, and the first thing
+ * the eye found when it doubted the room. They are now paper-cast suited
+ * figures from the same kit as the brigade (crewkit.ts): shaped jacket, lapels
+ * and shirt front, printed face card, and — for the teal one — a coupe in his
+ * raised hand.
+ *
+ * Everything is merged into three geometries (furniture, bodies, face cards)
+ * so the whole dressing costs three draws. Placement rule from the brief:
+ * nothing sits on a guest's click ray (tested from the pass camera) and
+ * nothing enters the waiter lane at z −8.7.
  */
 
 const SCALE = 1.12;
@@ -21,7 +36,6 @@ function part(
   color: string,
   at: [number, number, number],
   rot?: [number, number, number],
-  scale = 1,
 ): BufferGeometry {
   const g = geo.clone();
   if (rot) {
@@ -29,7 +43,6 @@ function part(
     if (rot[1]) g.rotateY(rot[1]);
     if (rot[2]) g.rotateZ(rot[2]);
   }
-  if (scale !== 1) g.scale(scale, scale, scale);
   g.translate(at[0], at[1], at[2]);
   const c = new Color(color);
   const n = g.attributes.position.count;
@@ -81,51 +94,94 @@ function furnitureGeometry(): BufferGeometry {
   return mergeGeometries(parts)!;
 }
 
-function guestBody(coat: string, skin: string, hair: string, drink: boolean): BufferGeometry[] {
-  const parts: BufferGeometry[] = [
-    part(new CapsuleGeometry(0.16, 0.42, 6, 10), coat, [0, 1.02, 0]),
-    part(new SphereGeometry(0.21, 10, 8), coat, [0, 1.34, 0], [0, 0, 0]), // shoulders
-    part(new CapsuleGeometry(0.042, 0.3, 4, 8), coat, [-0.25, 1.14, 0.02], [0, 0, 0.16]),
-    part(new SphereGeometry(0.105, 14, 14), skin, [0, 1.52, 0]),
-    part(new SphereGeometry(0.105, 12, 10), hair, [0, 1.545, -0.015], [0.25, 0, 0], 0.98),
-  ];
-  if (drink) {
-    // right arm bent, coupe at chest height
-    parts.push(part(new CapsuleGeometry(0.042, 0.26, 4, 8), coat, [0.24, 1.2, 0.16], [-1.0, 0, -0.1]));
-    parts.push(part(new SphereGeometry(0.038, 8, 8), skin, [0.24, 1.12, 0.3]));
-    parts.push(part(new ConeGeometry(0.05, 0.08, 10, 1, true), "#e9e7da", [0.24, 1.22, 0.33], [Math.PI, 0, 0]));
-    parts.push(part(new CylinderGeometry(0.006, 0.006, 0.09, 6), "#e9e7da", [0.24, 1.135, 0.33]));
-  } else {
-    parts.push(part(new CapsuleGeometry(0.042, 0.3, 4, 8), coat, [0.25, 1.14, 0.02], [0, 0, -0.16]));
-  }
-  return parts;
+interface StandingGuest {
+  x: number;
+  z: number;
+  rot: number;
+  /** head turned off the body's axis, so the pair are not two posts */
+  headYaw: number;
+  coat: string;
+  trouser: string;
+  hair: CrewLook["hair"];
+  hairColor: string;
+  drink: boolean;
+  face: number;
+  height: number;
+  build: number;
 }
 
-const STANDING: { x: number; z: number; rot: number; coat: string; skin: string; hair: string; drink: boolean }[] = [
-  { x: -2.35, z: -6.2, rot: 0.5, coat: "#33505f", skin: "#cf9d7c", hair: "#241a18", drink: true },
-  { x: 3.62, z: -6.3, rot: -0.5, coat: "#6e2f3a", skin: "#c08a62", hair: "#4a3424", drink: false },
+const STANDING: StandingGuest[] = [
+  // the teal suit with the coupe — half turned toward his companion
+  {
+    x: -2.35, z: -6.2, rot: 0.5, headYaw: -0.32,
+    coat: "#33505f", trouser: "#26282b", hair: "crop", hairColor: "#241a18",
+    drink: true, face: 6, height: 1.70, build: 1.0,
+  },
+  // the maroon suit, standing off and watching the room
+  {
+    x: 3.62, z: -6.3, rot: -0.5, headYaw: 0.38,
+    coat: "#6e2f3a", trouser: "#241f1c", hair: "bun", hairColor: "#4a3424",
+    drink: false, face: 3, height: 1.66, build: 1.05,
+  },
 ];
 
-function peopleGeometry(): BufferGeometry {
-  const parts: BufferGeometry[] = [];
+function peopleGeometry(): { bodies: BufferGeometry; faces: BufferGeometry } {
+  const bodies: BufferGeometry[] = [];
+  const faces: BufferGeometry[] = [];
   for (const g of STANDING) {
-    for (const geo of guestBody(g.coat, g.skin, g.hair, g.drink)) {
-      geo.scale(SCALE, SCALE, SCALE);
-      geo.rotateY(g.rot);
-      geo.translate(g.x, 0, g.z);
-      parts.push(geo);
+    const look: CrewLook = {
+      height: g.height, build: g.build, shirt: g.coat, trouser: g.trouser,
+      hair: g.hair, hairColor: g.hairColor, cut: "suit", face: g.face,
+    };
+    const s = g.height / 1.72;
+    const headPivot = 1.46 * s;
+    const parts: BufferGeometry[] = [
+      buildCrewMass(look, { arms: g.drink ? "drink" : "rest" }),
+    ];
+
+    const headGeo = buildCrewHead(look, s);
+    headGeo.translate(0, -headPivot, 0);
+    headGeo.rotateY(g.headYaw);
+    headGeo.translate(0, headPivot, 0);
+    parts.push(headGeo);
+
+    if (g.drink) {
+      // a coupe riding the raised hand (the drink arm is baked +x)
+      const hx = 0.265 * s;
+      const hz = 0.33 * s;
+      parts.push(part(new ConeGeometry(0.052, 0.075, 10, 1, true), "#e9e7da", [hx, 1.13 * s, hz], [Math.PI, 0, 0]));
+      parts.push(part(new CylinderGeometry(0.006, 0.006, 0.09, 6), "#e9e7da", [hx, 1.075 * s, hz]));
+      parts.push(part(new CylinderGeometry(0.028, 0.032, 0.008, 10), "#e9e7da", [hx, 1.03 * s, hz]));
     }
+
+    const face = facePlaneGeo(g.face);
+    face.translate(0, 0.075 * s, 0.118 * s);
+    face.rotateY(g.headYaw);
+
+    for (const p of parts) {
+      p.scale(SCALE, SCALE, SCALE);
+      p.rotateY(g.rot);
+      p.translate(g.x, 0, g.z);
+      bodies.push(p);
+    }
+    face.scale(SCALE, SCALE, SCALE);
+    face.rotateY(g.rot);
+    face.translate(g.x, 0, g.z);
+    faces.push(face);
   }
-  return mergeGeometries(parts)!;
+  return { bodies: mergeGeometries(bodies)!, faces: mergeGeometries(faces)! };
 }
 
 export default function DiningDressing() {
   const furniture = useMemo(() => furnitureGeometry(), []);
   const people = useMemo(() => peopleGeometry(), []);
+  const cloth = crewClothMat();
+  const face = crewFaceMat();
   useEffect(
     () => () => {
       furniture.dispose();
-      people.dispose();
+      people.bodies.dispose();
+      people.faces.dispose();
     },
     [furniture, people],
   );
@@ -134,9 +190,8 @@ export default function DiningDressing() {
       <mesh geometry={furniture}>
         <meshStandardMaterial vertexColors roughness={0.75} metalness={0.05} />
       </mesh>
-      <mesh geometry={people}>
-        <meshStandardMaterial vertexColors roughness={0.85} metalness={0.05} />
-      </mesh>
+      <mesh geometry={people.bodies} material={cloth} />
+      <mesh geometry={people.faces} material={face} />
     </group>
   );
 }

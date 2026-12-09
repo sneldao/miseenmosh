@@ -3,7 +3,7 @@ import { useFrame } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import { useGame } from "../game/state";
 import { useReducedMotion } from "./artDirection";
-import { AnimationAction, AnimationMixer, Bone, Group, LoopRepeat, Mesh, MeshStandardMaterial, SkinnedMesh } from "three";
+import { AnimationAction, AnimationMixer, Bone, BufferGeometry, Group, LoopRepeat, Mesh, MeshStandardMaterial, SkinnedMesh } from "three";
 import CharacterGLB from "./CharacterGLB";
 import RodinProp from "./RodinProp";
 import PropBoundary from "./PropBoundary";
@@ -11,6 +11,15 @@ import { modelUrl } from "./modelUrl";
 import StaticMerge from "./StaticMerge";
 import BackdropBar from "./BackdropBar";
 import DiningDressing from "./DiningDressing";
+import {
+  buildCrewArm,
+  buildCrewHead,
+  buildCrewMass,
+  crewClothMat,
+  crewFaceMat,
+  facePlaneGeo,
+  type CrewLook,
+} from "./crewkit";
 
 /** Eveningwear: warm and cool so guests never read as brigade whites. */
 const COATS = ["#6e2f3a", "#33505f", "#6d5a2c", "#463463", "#2d5346"];
@@ -27,10 +36,43 @@ const SHAPES = [
   { shoulder: 0.42, torsoR: 0.2, torsoL: 0.26, head: 0.1, hairH: 0.55, armR: 0.05, hat: false },
 ];
 
+/**
+ * The second chair's body, built once per look from the paper-cast kit. It
+ * used to be three capsules and a ball head — the least-bad way to fill the
+ * chair while the seated five were busts, but at the pair tables it stands a
+ * metre from a Rodin guest and read as a mannequin. Cached by coat so a
+ * remount costs nothing: eight possible patrons, two builds.
+ */
+interface CompanionParts {
+  mass: BufferGeometry;
+  head: BufferGeometry;
+  face: BufferGeometry;
+  arm: BufferGeometry;
+}
+const companionCache = new Map<string, CompanionParts>();
+function companionParts(coat: string, grey: boolean): CompanionParts {
+  const key = `${coat}:${grey ? 1 : 0}`;
+  let parts = companionCache.get(key);
+  if (!parts) {
+    const look: CrewLook = {
+      height: 1.72, build: 1.0, shirt: coat, trouser: "#241d18",
+      hair: "crop", hairColor: grey ? "#b8b0a4" : "#241a18",
+      cut: "suit", face: grey ? 2 : 5,
+    };
+    const mass = buildCrewMass(look, { legs: false, torsoY: 0.62 });
+    const head = buildCrewHead(look, 1);
+    head.translate(0, 1.18, 0);
+    const face = facePlaneGeo(look.face);
+    face.translate(0, 1.255, 0.118);
+    parts = { mass, head, face, arm: buildCrewArm(look, 1) };
+    companionCache.set(key, parts);
+  }
+  return parts;
+}
+
 /** Guests beyond the pass-through window. The tell: the guest raises a
  *  phone and flashes — the critic does it often, civilians rarely.
- *  Click a guest to flag them (one shot). */
-function Guest({
+ *  Click a guest to flag them (one shot). */function Guest({
   id,
   x,
   z,
@@ -181,7 +223,7 @@ function Guest({
   // plays on the COUPLE_FIGHT beats at whatever table they've taken
   const paired = g.kind === "couple" || g.kind === "regulars";
   const coat2 = COATS[(id + 2) % COATS.length];
-  const shape2 = SHAPES[(id + 3) % SHAPES.length];
+  const cp = paired ? companionParts(coat2, g.kind === "regulars") : null;
   return (
     <group
       position={[x, y, z]}
@@ -280,40 +322,26 @@ function Guest({
 
       {/* the second chair — pair tables get a body with its own idle
           life; gestures ride this guest's tell clock in useFrame */}
-      {paired && (
+      {paired && cp && (
         <group ref={companion} position={[-0.62, 0, -0.14]} scale={scale * 1.32}>
-          <mesh position={[0, 0.95, 0]} castShadow>
-            <boxGeometry args={[shape2.shoulder, 0.16, 0.28]} />
-            <meshStandardMaterial color={coat2} emissive="#0d0b12" roughness={0.9} />
-          </mesh>
-          <mesh position={[0, 0.78, 0]}>
-            <capsuleGeometry args={[shape2.torsoR, shape2.torsoL, 6, 10]} />
-            <meshStandardMaterial color={coat2} emissive="#0d0b12" roughness={0.9} />
-          </mesh>
+          <mesh geometry={cp.mass} material={crewClothMat()} castShadow />
+          <mesh geometry={cp.head} material={crewClothMat()} />
+          <mesh geometry={cp.face} material={crewFaceMat()} />
           {/* the reach arm — the one that passes the salt */}
-          <group ref={saltArm} position={[0.24, 0.72, 0.14]} rotation={[0.7, 0, 0]}>
-            <mesh position={[0, -0.12, 0]}>
-              <capsuleGeometry args={[0.045, 0.24, 4, 8]} />
-              <meshStandardMaterial color={coat2} emissive="#0d0b12" roughness={0.9} />
-            </mesh>
-            <mesh position={[0, -0.28, 0.04]}>
+          <group ref={saltArm} position={[0.24, 1.01, 0.06]} rotation={[0.7, 0, 0]}>
+            <mesh geometry={cp.arm} material={crewClothMat()} />
+            <mesh position={[0, -0.56, 0.03]}>
               <cylinderGeometry args={[0.018, 0.022, 0.06, 8]} />
               <meshStandardMaterial color="#c9ccd2" metalness={0.6} roughness={0.4} />
             </mesh>
           </group>
-          <mesh position={[-0.24, 0.72, 0.14]} rotation={[0.7, 0, -0.16]}>
-            <capsuleGeometry args={[0.045, 0.24, 4, 8]} />
-            <meshStandardMaterial color={coat2} emissive="#0d0b12" roughness={0.9} />
-          </mesh>
-          <mesh position={[0, 1.18, 0]}>
-            <sphereGeometry args={[shape2.head, 14, 14]} />
-            <meshStandardMaterial color="#c08a62" emissive="#2a1c16" roughness={0.8} />
-          </mesh>
-          {/* hair — the regulars went grey in this room */}
-          <mesh position={[0, 1.24, -0.02]}>
-            <sphereGeometry args={[shape2.head * 0.97, 12, 10, 0, Math.PI * 2, 0, Math.PI * shape2.hairH]} />
-            <meshStandardMaterial color={g.kind === "regulars" ? "#b8b0a4" : "#241a18"} roughness={0.95} />
-          </mesh>
+          {/* the resting arm */}
+          <mesh
+            geometry={cp.arm}
+            material={crewClothMat()}
+            position={[-0.24, 1.01, 0.06]}
+            rotation={[0.55, 0, -0.12]}
+          />
         </group>
       )}
 

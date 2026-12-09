@@ -8,6 +8,13 @@
  * strip the restage opened up behind the line — the pot-wash bay on the left
  * flank, the prep bench behind the plates, the crate corner on the right.
  *
+ * These six were the last capsule mannequins in the room, and standing 2 m
+ * from a fully illustrated cook they read as unfinished dolls: bowling-pin
+ * torsos, ball heads, mitten hands. They now use the paper-cast kit
+ * (crewkit.ts) — shaped torso, apron with crossed ties, booted legs, rolled
+ * cuffs over bare forearms, and a printed face cut onto each head — the same
+ * grammar as the heroes, procedurally, at no asset cost.
+ *
  * Rules, all of them consequences of where these bodies stand:
  *
  *  1. Amplitude is set by distance, not by taste. A figure at 7 m is 0.0022
@@ -25,48 +32,36 @@
  *     service clock waits on the player. The one exception is the pass bell:
  *     a body looking up when a plate leaves the pass costs one number and buys
  *     a room that notices the player.
- *  4. Three meshes and a prop per body, not eleven. Each figure's static mass
- *     is merged into one vertex-coloured geometry (one draw call), the head
- *     and the two arms stay separate because they move, and nothing here casts
- *     a shadow — these bodies stand behind the line, where their shadows would
- *     land on the backs of counters and cost 40 more draws a frame to not be
- *     seen.
+ *  4. Five meshes and a prop per body. Each figure's static mass is merged into
+ *     one vertex-coloured geometry (one draw call) on one shared cloth
+ *     material; the head, face card and the two arms stay separate because
+ *     they move, and nothing here casts a shadow — these bodies stand behind
+ *     the line, where their shadows would land on the backs of counters and
+ *     cost 40 more draws a frame to not be seen.
  */
 
 import { useCallback, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import {
-  BufferAttribute,
-  BufferGeometry,
-  Color,
   CylinderGeometry,
   Group,
   MeshStandardMaterial,
-  SphereGeometry,
-  BoxGeometry,
-  CapsuleGeometry,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { useGame } from "../game/state";
-import { CREAM, INK, useReducedMotion } from "./artDirection";
+import { useReducedMotion } from "./artDirection";
 import { hash01 } from "./idleLoops";
-
-const SKIN = ["#c99772", "#a9754f", "#8a5a3c", "#d8a882"];
+import {
+  buildCrewArm,
+  buildCrewHead,
+  buildCrewMass,
+  crewClothMat,
+  crewFaceMat,
+  facePlaneGeo,
+  type CrewLook,
+} from "./crewkit";
 
 type Kind = "wash" | "stock" | "crate" | "carry";
-
-/** One body's look. Silhouette does the work at 6–8 m: a cap or a bun, a
- *  stocky build against a thin one, sleeves rolled or not, and an apron that
- *  crosses at the back. Colour alone reads as a palette; shape reads as people. */
-interface Look {
-  height: number;
-  build: number;
-  shirt: string;
-  apron: string;
-  trouser: string;
-  hair: "cap" | "bun" | "crop" | "bandana";
-  rolledSleeves: boolean;
-}
 
 interface WorkerSpec {
   kind: Kind;
@@ -76,7 +71,7 @@ interface WorkerSpec {
    *  it working with its back to the room — which is how you stand at a sink. */
   yaw: number;
   seed: number;
-  look: Look;
+  look: CrewLook;
 }
 
 /**
@@ -95,134 +90,72 @@ const WORKERS: WorkerSpec[] = [
   // stands in front of it facing it: back to the room, hands in the basin.
   {
     kind: "wash", x: -6.0, z: -3.55, yaw: Math.PI, seed: 11,
-    look: { height: 1.64, build: 1.16, shirt: "#cdd6cf", apron: "#8f9c92", trouser: "#2f3338", hair: "cap", rolledSleeves: true },
+    look: {
+      height: 1.64, build: 1.16, shirt: "#cdd6cf", apron: "#8f9c92", trouser: "#2f3338",
+      hair: "cap", hairColor: "#4a3a2e", hatColor: "#e8dfca", rolled: true, towel: true, face: 0,
+    },
   },
   // the gap left of centre, at the back bench — carrying a stack of pans in
   // profile, which is the one silhouette the three cooks never make
   {
     kind: "carry", x: -2.6, z: -4.2, yaw: 1.4, seed: 41,
-    look: { height: 1.78, build: 0.94, shirt: "#dccfb2", apron: "#3f5f63", trouser: "#33302c", hair: "bun", rolledSleeves: false },
+    look: {
+      height: 1.78, build: 0.94, shirt: "#dccfb2", apron: "#3f5f63", trouser: "#33302c",
+      hair: "bun", hairColor: "#3d2f24", rolled: false, face: 1,
+    },
   },
   // the back-bar shelf on the right: reach up, set a bottle down, straighten.
   // The shelf is real geometry, so these hands have something to work on.
   {
     kind: "stock", x: 3.3, z: -3.55, yaw: Math.PI - 0.15, seed: 67,
-    look: { height: 1.70, build: 1.0, shirt: "#e3d7bd", apron: "#9aa2a8", trouser: "#2b2e33", hair: "bandana", rolledSleeves: true },
+    look: {
+      height: 1.70, build: 1.0, shirt: "#e3d7bd", apron: "#9aa2a8", trouser: "#2b2e33",
+      hair: "bandana", hairColor: "#3c4d3e", rolled: true, face: 4,
+    },
   },
   // the crate corner, right flank — slow lift, set down, straighten
   {
     kind: "crate", x: 6.05, z: -3.25, yaw: -0.6, seed: 37,
-    look: { height: 1.84, build: 1.1, shirt: "#c9c3b4", apron: "#7c6a52", trouser: "#33302a", hair: "crop", rolledSleeves: false },
+    look: {
+      height: 1.84, build: 1.1, shirt: "#c9c3b4", apron: "#7c6a52", trouser: "#33302a",
+      hair: "cap", hairColor: "#6b4a30", rolled: false, face: 2,
+    },
   },
 ];
 
-/** one geometry part, colour baked into vertex colours so a whole body is one
- *  draw call instead of eleven */
-function part(
-  geo: BufferGeometry,
-  color: string,
-  at: [number, number, number],
-  rot?: [number, number, number],
-): BufferGeometry {
-  const g = geo.clone();
-  if (rot) {
-    if (rot[0]) g.rotateX(rot[0]);
-    if (rot[1]) g.rotateY(rot[1]);
-    if (rot[2]) g.rotateZ(rot[2]);
-  }
-  g.translate(at[0], at[1], at[2]);
-  const c = new Color(color);
-  const count = g.attributes.position.count;
-  const colors = new Float32Array(count * 3);
-  for (let i = 0; i < count; i++) {
-    colors[i * 3] = c.r;
-    colors[i * 3 + 1] = c.g;
-    colors[i * 3 + 2] = c.b;
-  }
-  g.setAttribute("color", new BufferAttribute(colors, 3));
-  return g;
+/** one body carrying something across the back strip */
+interface WalkerSpec {
+  /** metres of half-sweep */
+  reach: number;
+  /** radians per second; sign is direction of travel */
+  rate: number;
+  /** starting phase, so they do not launch together */
+  offset: number;
+  z: number;
+  seed: number;
+  look: CrewLook;
+  /** what is in their hands — the silhouette has to differ from a cook's */
+  load: "tub" | "plates" | "none";
 }
 
-const CAPSULE = (r: number, len: number) => new CapsuleGeometry(r, len, 4, 10);
-const BOX = (w: number, h: number, d: number) => new BoxGeometry(w, h, d);
-const SPHERE = (r: number) => new SphereGeometry(r, 14, 12);
-const CYL = (rt: number, rb: number, h: number, seg = 12) => new CylinderGeometry(rt, rb, h, seg);
-
-const HAIR: Record<Look["hair"], string> = {
-  cap: "#efe6d2",
-  bun: "#4a3a2e",
-  crop: "#2e2620",
-  bandana: "#b8483c",
-};
-
-/** The static mass of one body: legs, torso, apron with its crossed ties,
- *  collar, hair. Arms and head are built separately because they move. */
-function buildBody(look: Look, withLegs = true): BufferGeometry {
-  const s = look.height / 1.72;
-  const b = look.build;
-  const legs = [-0.11 * b, 0.11 * b].map((x) =>
-    part(CAPSULE(0.085, 0.5), look.trouser, [x, 0.42, 0]),
-  );
-  const torso = part(CAPSULE(0.2 * b, 0.42), look.shirt, [0, 0.98, 0]);
-  const chest = part(BOX(0.34 * b, 0.2, 0.26 * b), look.shirt, [0, 1.14, 0]);
-  const apronPanel = part(BOX(0.32 * b, 0.52, 0.02), look.apron, [0, 0.9, 0.16]);
-  const apronSkirt = part(BOX(0.3 * b, 0.3, 0.022), look.apron, [0, 0.6, 0.15]);
-  // the cross on the back is what makes a uniform read from behind
-  const strapA = part(BOX(0.035, 0.42, 0.02), look.apron, [0.07, 1.12, -0.15], [0, 0, 0.34]);
-  const strapB = part(BOX(0.035, 0.42, 0.02), look.apron, [-0.07, 1.12, -0.15], [0, 0, -0.34]);
-  const waistTie = part(BOX(0.3 * b, 0.038, 0.03), look.apron, [0, 0.86, -0.16]);
-  const collar = part(CYL(0.075, 0.075, 0.04, 10), CREAM, [0, 1.31, 0]);
-  const hair =
-    look.hair === "cap"
-      ? part(CYL(0.115, 0.125, 0.095, 12), HAIR.cap, [0, 1.52, -0.005])
-      : look.hair === "bandana"
-        ? part(CYL(0.122, 0.126, 0.055, 12), HAIR.bandana, [0, 1.51, -0.005])
-        : look.hair === "bun"
-          ? mergeGeometries([
-              part(SPHERE(0.125), HAIR.bun, [0, 1.47, -0.01]),
-              part(SPHERE(0.062), HAIR.bun, [0, 1.47, -0.13]),
-            ])!
-          : part(SPHERE(0.122), HAIR.crop, [0, 1.47, -0.01]);
-  const merged = mergeGeometries(
-    withLegs
-      ? [legs[0], legs[1], torso, chest, apronPanel, apronSkirt, strapA, strapB, waistTie, collar, hair]
-      : [torso, chest, apronPanel, apronSkirt, strapA, strapB, waistTie, collar, hair],
-  )!;
-  merged.scale(s, s, s);
-  return merged;
-}
-
-/** A body that walks: torso and head in one merged mass (a walker is crossing
- *  the room with intent, so it does not scan — the whole body turns instead),
- *  and legs left off entirely. Legs are not a saving so much as a measurement:
- *  the station counters hide the lane below y ≈ 0.70, so a leg swinging under
- *  there is four draws a frame spent on pixels nobody owns. */
-function buildWalkerMass(look: Look, seed: number): BufferGeometry {
-  const s = look.height / 1.72;
-  const torso = buildBody(look, false);
-  const head = part(SPHERE(0.125), SKIN[(seed >> 2) % SKIN.length], [0, 1.37, 0]);
-  head.scale(s, s, s);
-  return mergeGeometries([torso, head])!;
-}
-
-/** one arm as a shoulder pivot so its whole swing is one rotation */
-function buildArm(look: Look, skin: string): BufferGeometry {
-  const s = look.height / 1.72;
-  const sleeve = look.rolledSleeves ? 0.11 : 0.2;
-  const upper = part(CAPSULE(0.058, sleeve), look.shirt, [0, -0.1, 0]);
-  const fore = part(CAPSULE(0.05, 0.16), skin, [0, -0.34 + (look.rolledSleeves ? 0.03 : 0), 0]);
-  const hand = part(SPHERE(0.046), skin, [0, -0.45, 0]);
-  const merged = mergeGeometries([upper, fore, hand])!;
-  merged.scale(s, s, s);
-  return merged;
-}
-
-function buildHead(look: Look, seed: number): BufferGeometry {
-  const s = look.height / 1.72;
-  const head = part(SPHERE(0.125), SKIN[(seed >> 2) % SKIN.length], [0, 0, 0]);
-  head.scale(s, s, s);
-  return head;
-}
+const WALKERS: WalkerSpec[] = [
+  {
+    reach: 4.15, rate: 0.222, offset: 0.4, z: -4.58, seed: 23,
+    look: {
+      height: 1.66, build: 0.92, shirt: "#e7dcc4", apron: "#3f4d55", trouser: "#2b2f34",
+      hair: "bun", hairColor: "#4a3a2e", rolled: true, face: 5,
+    },
+    load: "tub",
+  },
+  {
+    reach: 3.9, rate: -0.163, offset: 2.1, z: -4.58, seed: 59,
+    look: {
+      height: 1.80, build: 1.12, shirt: "#cbbfa6", apron: "#6d5a3f", trouser: "#302c28",
+      hair: "bandana", hairColor: "#b8483c", rolled: false, face: 7,
+    },
+    load: "plates",
+  },
+];
 
 /** the whole background crew: four working in place, two crossing the room,
  *  six cadences and no shared clock */
@@ -241,11 +174,14 @@ export default function BackgroundCrew() {
 
 function Worker({ spec }: { spec: WorkerSpec }) {
   const reduced = useReducedMotion();
-  const bodyGeo = useMemo(() => buildBody(spec.look), [spec.look]);
-  const skin = useMemo(() => SKIN[(spec.seed >> 2) % SKIN.length], [spec.seed]);
-  const armGeo = useMemo(() => buildArm(spec.look, skin), [spec.look, skin]);
-  const headGeo = useMemo(() => buildHead(spec.look, spec.seed), [spec.look, spec.seed]);
-  const cloth = useMemo(() => new MeshStandardMaterial({ vertexColors: true, roughness: 0.92 }), []);
+  const s = spec.look.height / 1.72;
+  const b = spec.look.build;
+  const bodyGeo = useMemo(() => buildCrewMass(spec.look), [spec.look]);
+  const armGeo = useMemo(() => buildCrewArm(spec.look, s), [spec.look, s]);
+  const headGeo = useMemo(() => buildCrewHead(spec.look, s), [spec.look, s]);
+  const faceGeo = useMemo(() => facePlaneGeo(spec.look.face), [spec.look.face]);
+  const cloth = crewClothMat();
+  const face = crewFaceMat();
 
   const root = useRef<Group>(null);
   const head = useRef<Group>(null);
@@ -358,13 +294,14 @@ function Worker({ spec }: { spec: WorkerSpec }) {
   return (
     <group ref={root} position={[spec.x, 0, spec.z]} rotation={[0, spec.yaw, 0]}>
       <mesh geometry={bodyGeo} material={cloth} />
-      <group ref={head} position={[0, 1.42 * (spec.look.height / 1.72), 0]}>
+      <group ref={head} position={[0, 1.46 * s, 0]}>
         <mesh geometry={headGeo} material={cloth} />
+        <mesh geometry={faceGeo} material={face} position={[0, 0.075 * s, 0.118 * s]} />
       </group>
-      <group ref={setArmL} position={[-0.235 * spec.look.build, 1.16, 0]}>
+      <group ref={setArmL} position={[-0.25 * b * s, 1.29 * s, 0]}>
         <mesh geometry={armGeo} material={cloth} />
       </group>
-      <group ref={setArmR} position={[0.235 * spec.look.build, 1.16, 0]}>
+      <group ref={setArmR} position={[0.25 * b * s, 1.29 * s, 0]}>
         <mesh geometry={armGeo} material={cloth} />
       </group>
       {spec.kind === "crate" && (
@@ -398,9 +335,6 @@ function Worker({ spec }: { spec: WorkerSpec }) {
   );
 }
 
-/** Kept for the mood/glyph work: a body's colours are its only identity here,
- *  so the palette lives in one place. */
-
 /**
  * The two bodies that cross the room.
  *
@@ -423,40 +357,22 @@ function Worker({ spec }: { spec: WorkerSpec }) {
  * the same way. Feet are omitted: the counters hide the lane below y ≈ 0.70,
  * measured, so a leg is 6 draws a frame on pixels nobody owns.
  */
-interface WalkerSpec {
-  /** metres of half-sweep */
-  reach: number;
-  /** radians per second; sign is direction of travel */
-  rate: number;
-  /** starting phase, so they do not launch together */
-  offset: number;
-  z: number;
-  seed: number;
-  look: Look;
-  /** what is in their hands — the silhouette has to differ from a cook's */
-  load: "tub" | "plates" | "none";
-}
-
-const WALKERS: WalkerSpec[] = [
-  {
-    reach: 4.15, rate: 0.222, offset: 0.4, z: -4.58, seed: 23,
-    look: { height: 1.66, build: 0.92, shirt: "#e7dcc4", apron: "#3f4d55", trouser: "#2b2f34", hair: "bun", rolledSleeves: true },
-    load: "tub",
-  },
-  {
-    reach: 3.9, rate: -0.163, offset: 2.1, z: -4.58, seed: 59,
-    look: { height: 1.80, build: 1.12, shirt: "#cbbfa6", apron: "#6d5a3f", trouser: "#302c28", hair: "bandana", rolledSleeves: false },
-    load: "plates",
-  },
-];
-
-/** one body carrying something across the back strip */
 function Walker({ spec }: { spec: WalkerSpec }) {
   const reduced = useReducedMotion();
-  const mass = useMemo(() => buildWalkerMass(spec.look, spec.seed), [spec.look, spec.seed]);
-  const skin = useMemo(() => SKIN[(spec.seed >> 2) % SKIN.length], [spec.seed]);
-  const armGeo = useMemo(() => buildArm(spec.look, skin), [spec.look, skin]);
-  const cloth = useMemo(() => new MeshStandardMaterial({ vertexColors: true, roughness: 0.92 }), []);
+  const s = spec.look.height / 1.72;
+  const b = spec.look.build;
+  // a walker is crossing the room with intent, so it does not scan — the whole
+  // body turns instead, and skull + hair merge into the walking mass
+  const mass = useMemo(() => {
+    const body = buildCrewMass(spec.look, { legs: false });
+    const head = buildCrewHead(spec.look, s);
+    head.translate(0, 1.46 * s, 0);
+    return mergeGeometries([body, head])!;
+  }, [spec.look, s]);
+  const armGeo = useMemo(() => buildCrewArm(spec.look, s), [spec.look, s]);
+  const faceGeo = useMemo(() => facePlaneGeo(spec.look.face), [spec.look.face]);
+  const cloth = crewClothMat();
+  const face = crewFaceMat();
   // the plate stack is one merged geometry, not three draws: three discs at
   // 8 m are one object, and they should cost one object
   const stack = useMemo(
@@ -483,12 +399,11 @@ function Walker({ spec }: { spec: WalkerSpec }) {
   const yaw = useRef(spec.rate > 0 ? Math.PI / 2 : -Math.PI / 2);
   const setArmR = useCallback((g: Group | null) => { armR.current = g; }, []);
   const setArmL = useCallback((g: Group | null) => { armL.current = g; }, []);
-  const s = spec.look.height / 1.72;
 
   useFrame((_, dt) => {
     const g = root.current;
-    const b = body.current;
-    if (!g || !b) return;
+    const bd = body.current;
+    if (!g || !bd) return;
     const st = useGame.getState();
     if (!st.paused && st.phase !== "title" && st.phase !== "review" && !reduced) {
       life.current += Math.min(dt, 0.05);
@@ -509,7 +424,7 @@ function Walker({ spec }: { spec: WalkerSpec }) {
     while (d > Math.PI) d -= Math.PI * 2;
     while (d < -Math.PI) d += Math.PI * 2;
     yaw.current += d * (1 - Math.exp(-5 * dt));
-    b.rotation.y = yaw.current;
+    bd.rotation.y = yaw.current;
 
     // step phase from distance travelled, so the gait never slides
     const speed = Math.abs(vx);
@@ -517,8 +432,8 @@ function Walker({ spec }: { spec: WalkerSpec }) {
     const bounce = Math.abs(Math.sin(step)) * 0.026 * Math.min(1, speed * 1.4);
     g.position.y = bounce;
     // lean into the walk: more speed, more lean, and a roll on each step
-    b.rotation.x = 0.03 + Math.min(0.1, speed * 0.05);
-    b.rotation.z = Math.sin(step * 2) * 0.016 * Math.min(1, speed * 1.4);
+    bd.rotation.x = 0.03 + Math.min(0.1, speed * 0.05);
+    bd.rotation.z = Math.sin(step * 2) * 0.016 * Math.min(1, speed * 1.4);
 
     // the pass bell: a walker turns its head-and-shoulders toward the plate
     if (st.served !== lastServed.current) {
@@ -527,7 +442,7 @@ function Walker({ spec }: { spec: WalkerSpec }) {
     }
     const since = life.current - greetAt.current;
     const greet = !reduced && since >= 0 && since < 1.4 ? Math.sin((since / 1.4) * Math.PI) : 0;
-    b.rotation.y += greet * 0.5 * (x > 0 ? -1 : 1);
+    bd.rotation.y += greet * 0.5 * (x > 0 ? -1 : 1);
 
     const a1 = armR.current;
     const a2 = armL.current;
@@ -562,10 +477,11 @@ function Walker({ spec }: { spec: WalkerSpec }) {
     <group ref={root} position={[0, 0, spec.z]}>
       <group ref={body}>
         <mesh geometry={mass} material={cloth} />
-        <group ref={setArmL} position={[-0.235 * spec.look.build, 1.16 * s, 0]}>
+        <mesh geometry={faceGeo} material={face} position={[0, 1.535 * s, 0.118 * s]} />
+        <group ref={setArmL} position={[-0.25 * b * s, 1.29 * s, 0]}>
           <mesh geometry={armGeo} material={cloth} />
         </group>
-        <group ref={setArmR} position={[0.235 * spec.look.build, 1.16 * s, 0]}>
+        <group ref={setArmR} position={[0.25 * b * s, 1.29 * s, 0]}>
           <mesh geometry={armGeo} material={cloth} />
         </group>
         {spec.load === "tub" && (
@@ -587,5 +503,3 @@ function Walker({ spec }: { spec: WalkerSpec }) {
     </group>
   );
 }
-
-export const CREW_PALETTE = { SKIN, HAIR, INK };
