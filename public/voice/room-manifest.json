@@ -1,0 +1,22 @@
+{
+  "takes": {
+    "Andiamo!": "room-it-andiamo.mp3",
+    "Dai, dai, dai!": "room-it-dai.mp3",
+    "Cazzo!": "room-it-cazzo.mp3",
+    "Madonna mia…": "room-it-madonna.mp3",
+    "Brava. Brava.": "room-it-brava.mp3",
+    "Opa!": "room-el-opa.mp3",
+    "Éla re!": "room-el-ela.mp3",
+    "Kalá, kalá.": "room-el-kala.mp3",
+    "Sigá, sigá.": "room-el-siga.mp3",
+    "Yamas!": "room-el-yamas.mp3",
+    "Vamos, vamos!": "room-pt-vamos.mp3",
+    "Boa!": "room-pt-boa.mp3",
+    "Já está, chef.": "room-pt-jaesta.mp3",
+    "Calma, calma.": "room-pt-calma.mp3",
+    "Oui, chef!": "room-fr-oui.mp3",
+    "Magnifique!": "room-fr-magnifique.mp3",
+    "Bravo! Bravo!": "chatter-bravo.mp3"
+  },
+  "baked_by": "scripts/elevenlabs-room.mjs (Italian pass, Greek and Portuguese brigade, Parisian commis)"
+}

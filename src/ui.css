@@ -2887,6 +2887,89 @@ button.ccard {
   font-size: 0.78rem;
   font-weight: 700;
 }
+/* the arcade slice: three facts and a door. Everything else is the service. */
+.arcade-brief {
+  width: min(30rem, calc(100vw - 2rem));
+  padding: clamp(1.1rem, 3.5vh, 1.8rem);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.9rem;
+}
+.arcade-kicker {
+  font-size: 0.74rem;
+  letter-spacing: 0.24em;
+  color: #7a5518;
+}
+.arcade-chips {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.arcade-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.12rem;
+  min-width: 4.4rem;
+  padding: 0.48rem 0.7rem;
+  background: #2a1608;
+  color: #f2ead6;
+  border-radius: 2px;
+  box-shadow: 0 3px 0 #a8874f;
+}
+.arcade-chip b {
+  font-size: 1.22rem;
+  line-height: 1;
+  color: #e8c33a;
+}
+.arcade-chip span {
+  font-size: 0.58rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.arcade-chip.quiet {
+  background: transparent;
+  color: #7a6438;
+  box-shadow: none;
+  border: 1px dashed #a8874f;
+}
+.arcade-chip.quiet b {
+  color: #7a6438;
+}
+.arcade-cast {
+  display: flex;
+  gap: clamp(0.7rem, 4vw, 1.2rem);
+  justify-content: center;
+}
+.arcade-cook {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+  width: clamp(3.6rem, 16vw, 4.8rem);
+}
+.arcade-cook img {
+  height: clamp(3.2rem, 11vh, 5rem);
+  width: auto;
+}
+.arcade-cook span {
+  font-size: 0.6rem;
+  letter-spacing: 0.14em;
+  color: #5a4520;
+}
+.arcade-line {
+  font-size: 0.82rem;
+  font-style: italic;
+  color: #5a4520;
+  max-width: 24rem;
+  line-height: 1.45;
+}
+.arcade-brief .btn.serve.big {
+  width: min(20rem, 100%);
+}
 /* one beat open at a time: the strip itself is the progress indicator, so
    "how much is left" reads spatially instead of as a scroll */
 .beat-tabs {

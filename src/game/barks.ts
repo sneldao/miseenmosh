@@ -70,6 +70,34 @@ export const CHATTER_PRAISE = [
   "We're flying tonight, chef. We're actually flying.",
 ];
 
+// --- the mother tongue: voice-only, never feed text ---
+// Baked by scripts/elevenlabs-room.mjs; exact-text keys live in voice.ts's
+// CHATTER table. Petra is Italian, Dimitri Greek, Anwar Portuguese, and a
+// Parisian commis still answers to the old trade's French — a kitchen that
+// sounds like a kitchen, and celebrates in the language it dreams in.
+export const NATIVE_ROOM = [
+  "Andiamo!",
+  "Dai, dai, dai!",
+  "Madonna mia…",
+  "Éla re!",
+  "Kalá, kalá.",
+  "Sigá, sigá.",
+  "Vamos, vamos!",
+  "Boa!",
+  "Calma, calma.",
+  "Oui, chef!",
+];
+export const NATIVE_ANGRY = ["Cazzo!", "Madonna mia…"];
+export const NATIVE_TIP = ["Opa!", "Yamas!"];
+export const NATIVE_CLEAN = [
+  "Brava. Brava.",
+  "Boa!",
+  "Kalá, kalá.",
+  "Magnifique!",
+];
+export const NATIVE_REMAKE = ["Já está, chef.", "Sigá, sigá.", "Calma, calma."];
+export const BRAVO_TAKE = "Bravo! Bravo!";
+
 export const GUEST_HECKLES = [
   `Table {T}: "My compliments to the microwave."`,
   `Table {T}: "I've had better at a petrol station."`,

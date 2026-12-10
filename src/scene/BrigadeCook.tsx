@@ -288,6 +288,8 @@ export default function BrigadeCook({ x, cookId, gltf, config }: { x: number; co
   /** relief/panic spike stamps: new ones fire their one-shot reaction once */
   const lastRelief = useRef<number | null>(null);
   const lastPanic = useRef<number | null>(null);
+  /** the brigade's ×3 clap: each cook takes it once, then back to the bench */
+  const lastClap = useRef<number | null>(null);
   /** the newest state-driven reaction (plate verdict or spike), one at a time */
   const overlay = useRef<{ kind: "Smug" | "Smash" | "Relief" | "Panic"; at: number } | null>(null);
   /** reactions that land mid-ticket wait for the next idle window; a
@@ -414,6 +416,13 @@ export default function BrigadeCook({ x, cookId, gltf, config }: { x: number; co
       lastPanic.current = panicAt;
       overlay.current = { kind: "Panic", at: t };
     }
+    // the room's one happy stamp: a clean run gets a clap out of the bench
+    const clapAt = s.clapAt ?? 0;
+    if (lastClap.current === null) lastClap.current = clapAt;
+    else if (clapAt > lastClap.current) {
+      lastClap.current = clapAt;
+      if (!cook?.walkedOut) queued.current = { kind: "Smug", until: t + 12 };
+    }
 
     // --- walkout: the generated clip plays the apron rip at the station,
     // then the same wall-hugging exit as before under the Running clip
@@ -445,6 +454,23 @@ export default function BrigadeCook({ x, cookId, gltf, config }: { x: number; co
     g.position.x = x;
     g.position.z = -3.95;
     g.rotation.y = 0;
+    // the only time these bodies leave the floor: a small hop on the clap,
+    // frame-timed so it lands even while the service clock waits on the chef
+    const clapSince = s.clapAt ? (performance.now() - s.clapAt) / 1000 : 99;
+    g.position.y =
+      !reduced && clapSince < 2.0
+        ? Math.abs(Math.sin(clapSince * Math.PI * 3.2)) *
+          0.035 *
+          Math.exp(-clapSince * 2.4)
+        : 0;
+    // the hop is a clap; the roll is the dance — phase-offset per station so
+    // the bench moves as a room, not a chorus line
+    g.rotation.z =
+      !reduced && clapSince < 2.6
+        ? Math.sin(clapSince * Math.PI * 3.2 + (cook?.station ?? 0) * 1.1) *
+          0.05 *
+          Math.exp(-clapSince * 1.8)
+        : 0;
 
     // --- work vs idle: one whole performance per active ticket, sped to fit
     // the ticket's real plating duration — and between tickets the idle prep

@@ -1232,16 +1232,76 @@ function OpeningService() {
 function Briefing() {
   const career = useGame((s) => s.career);
   const cooks = useGame((s) => s.cooks);
+  const arcade = useGame((s) => s.arcade);
   // Night 1 has its own staged intro — the brigade, the contract, the house
-  // rule — before the doors. After that, an unread morning of confessionals
-  // auto-opens the book too — beats hidden in a closed book are beats nobody sees.
+  // rule — before the doors. The arcade slice is one service, so it earns
+  // one screen: art, three facts, one button. After night 1, an unread
+  // morning of confessionals auto-opens the book too — beats hidden in a
+  // closed book are beats nobody sees.
   const [bookOpen, setBookOpen] = useState(
     (career.bookSeenNight ?? 0) < career.night &&
       morningCards(career, cooks).length > 0,
   );
   if (career.night === 1) return <NightOneBrief />;
+  if (arcade) return <ArcadeBrief />;
   if (bookOpen) return <PrepBook onBack={() => setBookOpen(false)} />;
   return <QuickBrief onBook={() => setBookOpen(true)} />;
+}
+
+/** The 3-minute slice: the whole promise as a card you read in four seconds.
+ *  No book, no beats, no decisions — the service itself is the tutorial. */
+function ArcadeBrief() {
+  const startService = useGame((s) => s.startService);
+  const cooks = useGame((s) => s.cooks);
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => {
+      if (e.key !== "Enter") return;
+      if (
+        e.target instanceof Element &&
+        e.target.closest("button, summary, input, select, textarea, a")
+      )
+        return;
+      e.preventDefault();
+      startService();
+    };
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, [startService]);
+  return (
+    <div className="brief-wrap">
+      <div className="brief quick-brief arcade-brief">
+        <div className="arcade-kicker">ARCADE SLICE</div>
+        <div className="arcade-chips">
+          <span className="arcade-chip">
+            <b>150s</b>
+            <span>service</span>
+          </span>
+          <span className="arcade-chip">
+            <b>1</b>
+            <span>inspector</span>
+          </span>
+          <span className="arcade-chip quiet">
+            <b>0</b>
+            <span>saves</span>
+          </span>
+        </div>
+        <div className="arcade-cast" aria-hidden>
+          {cooks.map((c) => (
+            <span key={c.id} className="arcade-cook">
+              <img src={CAST_IMG[c.name] ?? castCommis} alt="" />
+              <span>{c.name}</span>
+            </span>
+          ))}
+        </div>
+        <div className="arcade-line">
+          Read the plate. Call it. Keep the brigade.
+        </div>
+        <button className="btn serve big" autoFocus onClick={startService}>
+          OPEN THE DOORS <span className="kbd">↵</span>
+        </button>
+      </div>
+    </div>
+  );
 }
 
 /** Night 1 cold open: one scrollable card, one button, no decisions.

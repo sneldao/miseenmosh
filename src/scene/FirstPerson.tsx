@@ -19,6 +19,7 @@ import {
   type Shot,
 } from "../game/cameraDirector";
 import { impulseAmp } from "../game/cameraImpulse";
+import { gestureAt, gestureWeight } from "../game/gestures";
 import FoodModel from "./FoodModel";
 import PlateCorrection from "./PlateCorrection";
 import { INK, LINE_SHIFT, PASS_Z, useReducedMotion } from "./artDirection";
@@ -72,6 +73,10 @@ export default function FirstPerson() {
   const { camera, scene, gl } = useThree();
   const hands = useRef<Group>(null);
   const plate = useRef<Group>(null);
+  const leftHand = useRef<Group>(null);
+  const rightHand = useRef<Group>(null);
+  /** ambient hand life: a slow counter that earns a fidget on its own */
+  const fidget = useRef({ t: 0, next: 38, at: 0 });
 
   const yaw = useRef(0);
   const pitch = useRef(0);
@@ -520,6 +525,106 @@ export default function FirstPerson() {
       h.rotateZ(reduced ? 0 : Math.sin(t * 1.7) * 0.006);
     }
 
+    // --- the chef's hands have a vocabulary: clap the run, slam the smash,
+    // point the fault, salute the tip. Timestamps come from the sim; when no
+    // verdict is fresh the hands keep themselves busy — knuckles, a wrist
+    // roll — without ever asking the player to trigger it.
+    const nowMs = performance.now();
+    if (h && !reduced) {
+      const sinceScream = s.screamAt ? nowMs - s.screamAt : 1e9;
+      if (sinceScream >= 0 && sinceScream < 1100) {
+        const sp = sinceScream / 1100;
+        const bang = Math.max(0, Math.sin(sp * Math.PI * 3)) * (1 - sp);
+        h.translateY(-0.04 * bang);
+        h.translateZ(0.02 * bang);
+      }
+      const handFree =
+        blend.current > 0.5 &&
+        !s.inspecting &&
+        !s.correction &&
+        !s.tickets.some((x) => x.state === "pass");
+      const gest = gestureAt(s, nowMs, handFree);
+      const f = fidget.current;
+      if (gest || !handFree || s.paused) {
+        f.t = 0;
+      } else {
+        f.t += d;
+        if (f.t > f.next) {
+          f.t = 0;
+          f.at = nowMs;
+          f.next = 34 + Math.random() * 30;
+        }
+      }
+      let fidgetP = f.at ? (nowMs - f.at) / 900 : 1;
+      if (fidgetP >= 1) {
+        f.at = 0;
+        fidgetP = 1;
+      }
+      const w = gest ? gestureWeight(gest.p) : 0;
+      // targets for the hand wrappers, in hands-group space
+      let lx = 0,
+        ly = 0,
+        lz = 0,
+        lrx = 0,
+        lrz = 0;
+      let rx = 0,
+        ry = 0,
+        rz = 0,
+        rrx = 0,
+        rrz = 0;
+      if (gest?.kind === "clap") {
+        const beat = Math.max(0, Math.sin(gest.p * Math.PI * 6));
+        lx = 0.15 * w;
+        rx = -0.15 * w;
+        ly = ry = 0.14 * w + beat * 0.012;
+        lz = rz = 0.05 * w;
+        lrx = rrx = -0.55 * w;
+        lrz = 0.4 * w;
+        rrz = -0.4 * w;
+      } else if (gest?.kind === "fist") {
+        ry = -0.17 * w;
+        rz = 0.1 * w;
+        rrx = -1.35 * w;
+        rrz = -0.1 * w;
+      } else if (gest?.kind === "point") {
+        rx = -0.07 * w;
+        ry = 0.15 * w;
+        rz = -0.18 * w;
+        rrx = -1.3 * w;
+      } else if (gest?.kind === "salute") {
+        ry = 0.17 * w;
+        rz = -0.02 * w;
+        rrx = -1.15 * w;
+        rrz = -0.2 * w;
+      } else if (fidgetP < 1) {
+        // idle: knuckles crack one hand at a time, then a wrist roll
+        const fw = gestureWeight(fidgetP) * 0.55;
+        const roll = Math.sin(fidgetP * Math.PI * 2);
+        lrx = roll * 0.3 * fw;
+        rrx = -roll * 0.22 * fw;
+        ly = 0.015 * fw;
+        ry = 0.015 * fw;
+      }
+      const gp = 1 - Math.exp(-16 * d);
+      const pose = (
+        node: Group | null,
+        px: number,
+        py: number,
+        pz: number,
+        erx: number,
+        erz: number,
+      ) => {
+        if (!node) return;
+        node.position.x += (px - node.position.x) * gp;
+        node.position.y += (py - node.position.y) * gp;
+        node.position.z += (pz - node.position.z) * gp;
+        node.rotation.x += (erx - node.rotation.x) * gp;
+        node.rotation.z += (erz - node.rotation.z) * gp;
+      };
+      pose(leftHand.current, lx, ly, lz, lrx, lrz);
+      pose(rightHand.current, rx, ry, rz, rrx, rrz);
+    }
+
     // --- the plate in hand: hold RMB to raise it and turn it to your eye
     const pg = plate.current;
     if (pg) {
@@ -620,8 +725,10 @@ export default function FirstPerson() {
   return (
     <group ref={hands} visible={false}>
       <group ref={supportHands}>
-        <Hand side={-1} />
-        {!correcting && <Hand side={1} />}
+        <group ref={leftHand}>
+          <Hand side={-1} />
+        </group>
+        <group ref={rightHand}>{!correcting && <Hand side={1} />}</group>
       </group>
 
       {/* the pass plate, held level until you raise it */}

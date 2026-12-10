@@ -326,6 +326,25 @@ const CHATTER: Record<string, string> = {
   "Clean fire. Clean pass. Don't jinx it.": "voice/chatter-clean-fire.mp3",
   "We're flying tonight, chef. We're actually flying.":
     "voice/chatter-flying.mp3",
+  // the mother tongue (scripts/elevenlabs-room.mjs) — voice-only, like all
+  // chatter: the room mutters, swears and celebrates in its own languages
+  "Andiamo!": "voice/room-it-andiamo.mp3",
+  "Dai, dai, dai!": "voice/room-it-dai.mp3",
+  "Cazzo!": "voice/room-it-cazzo.mp3",
+  "Madonna mia…": "voice/room-it-madonna.mp3",
+  "Brava. Brava.": "voice/room-it-brava.mp3",
+  "Opa!": "voice/room-el-opa.mp3",
+  "Éla re!": "voice/room-el-ela.mp3",
+  "Kalá, kalá.": "voice/room-el-kala.mp3",
+  "Sigá, sigá.": "voice/room-el-siga.mp3",
+  "Yamas!": "voice/room-el-yamas.mp3",
+  "Vamos, vamos!": "voice/room-pt-vamos.mp3",
+  "Boa!": "voice/room-pt-boa.mp3",
+  "Já está, chef.": "voice/room-pt-jaesta.mp3",
+  "Calma, calma.": "voice/room-pt-calma.mp3",
+  "Oui, chef!": "voice/room-fr-oui.mp3",
+  "Magnifique!": "voice/room-fr-magnifique.mp3",
+  "Bravo! Bravo!": "voice/chatter-bravo.mp3",
 };
 
 const CHATTER_GAIN = 0.55;

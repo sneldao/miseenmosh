@@ -11,5 +11,5 @@
     "Clean fire. Clean pass. Don't jinx it.": "chatter-clean-fire.mp3",
     "We're flying tonight, chef. We're actually flying.": "chatter-flying.mp3"
   },
-  "baked_by": "scripts/elevenlabs-chatter.mjs (ElevenLabs eleven_v3 text-to-dialogue)"
+  "baked_by": "scripts/elevenlabs-room.mjs (ElevenLabs eleven_v3 dialogue + eleven_turbo_v2_5; Athenian Dimitri, European-Portuguese Anwar)"
 }

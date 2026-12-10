@@ -11,6 +11,12 @@ import {
   CHATTER_EXCHANGES,
   CHATTER_GRUMBLES,
   CHATTER_PRAISE,
+  NATIVE_ROOM,
+  NATIVE_ANGRY,
+  NATIVE_TIP,
+  NATIVE_CLEAN,
+  NATIVE_REMAKE,
+  BRAVO_TAKE,
   GUEST_HECKLES,
   RIVAL_LINES,
   pick,
@@ -978,6 +984,14 @@ interface GameState {
   criticServeAt: number;
   screamAt: number;
   smashAt: number;
+  /** the brigade's first clap of the night — hands and cooks read this */
+  clapAt: number;
+  /** a tip left under the glass — hands raise, the room toasts */
+  tipAt: number;
+  /** a truthful send-back — the pointing hand reads this */
+  sendbackAt: number;
+  /** night whose ×3 clap already fired (one a night, so it stays earned) */
+  clappedNight: number;
   chorusText: string;
   stampText: string;
   stampAt: number;
@@ -1797,6 +1811,10 @@ export const useGame = create<GameState>((set, get) => ({
   criticServeAt: -1,
   screamAt: 0,
   smashAt: 0,
+  clapAt: 0,
+  tipAt: 0,
+  sendbackAt: 0,
+  clappedNight: -1,
   chorusText: `"YES, CHEF!"`,
   stampText: "",
   stampAt: 0,
@@ -2359,6 +2377,9 @@ export const useGame = create<GameState>((set, get) => ({
       glossaryResume: false,
       criticLeft: false,
       criticServeAt: -1,
+      clapAt: 0,
+      tipAt: 0,
+      sendbackAt: 0,
       chorusText: `"YES, CHEF!"`,
       stampText: "",
       stampAt: 0,
@@ -4200,6 +4221,9 @@ export const useGame = create<GameState>((set, get) => ({
         speakChatter(pick(rng, CHATTER_GRUMBLES));
       } else if (flying && rng() < 0.5) {
         speakChatter(pick(rng, CHATTER_PRAISE));
+      } else if (rng() < 0.35) {
+        // the room thinking in its mother tongue — same channel, same rules
+        speakChatter(pick(rng, NATIVE_ROOM));
       } else {
         speakChatter(pick(rng, CHATTER_EXCHANGES));
       }
@@ -4533,6 +4557,19 @@ export const useGame = create<GameState>((set, get) => ({
           served: review.covers,
         }),
       );
+      // a good review is a room event, not a scoreboard change: the verdict
+      // lands, then the tables answer it
+      if (stars >= 4) {
+        setTimeout(() => sfx("applause", { vol: 0.85 }), 700);
+        setTimeout(() => speakChatter(BRAVO_TAKE), 1180);
+        feed = pushFeed(
+          feed,
+          stars >= 5
+            ? "The room hears five. Someone starts clapping; the whole street joins."
+            : "The room hears four. Forks pause, then the applause — the loud kind.",
+          "drama",
+        );
+      }
       set({
         phase: "review",
         tickets,
@@ -5721,6 +5758,9 @@ export const useGame = create<GameState>((set, get) => ({
     let wellingtonRun = s.wellingtonRun;
     let trilogyTonight = s.trilogyTonight;
     let criticServeAt = s.criticServeAt;
+    let clapAt = s.clapAt;
+    let tipAt = s.tipAt;
+    let clappedNight = s.clappedNight;
     const cooks = s.cooks.map((c) => ({ ...c }));
     const cook = cooks[plate.station];
     const criticTable = s.guests.find((g) => g.isCritic)?.table;
@@ -5730,7 +5770,7 @@ export const useGame = create<GameState>((set, get) => ({
     });
 
     if (v === "serve") {
-      const career = rememberOpeningVerdict(s.career, plate, v);
+      let career = rememberOpeningVerdict(s.career, plate, v);
       if (career !== s.career) {
         saveCareer(career, s.cooks);
         feed = pushFeed(feed, petraOpeningReply(v), "drama", "PETRA");
@@ -5864,12 +5904,33 @@ export const useGame = create<GameState>((set, get) => ({
         tableServeAt = { ...tableServeAt, [plate.table]: s.serviceTime };
         streak += 1;
         bestStreak = Math.max(bestStreak, streak);
+        // the first three clean plates of the night: the brigade claps once,
+        // hands-and-tongs, then gets back to work. The release valve has to
+        // be reachable early — ×10 is a story, ×3 is a night.
+        if (streak === 3 && clappedNight !== s.career.night) {
+          clapAt = performance.now();
+          clappedNight = s.career.night;
+          feed = pushFeed(
+            feed,
+            "×3. The brigade claps — once, fast, then back to work.",
+            "good",
+          );
+          if (!options?.batch) sfx("applause", { vol: 0.5 });
+          // the whole brigade shouts for it — the positive channel has a voice
+          if (!options?.batch)
+            setTimeout(() => speakChatter(BRAVO_TAKE), 420);
+          for (const c of cooks)
+            if (!c.walkedOut) c.morale = Math.min(100, c.morale + 2);
+        }
         if (plate.quality >= 72) {
           feed = pushFeed(
             feed,
             `Table ${plate.table}: clean plate club.`,
             "good",
           );
+          // a good plate earns a word from home, sparingly — a treat, not a tick
+          if (!options?.batch && s.rng() < 0.1)
+            speakChatter(pick(s.rng, NATIVE_CLEAN));
           // hands! the trade calls the walk, every time it matters
           if (s.rng() < 0.6) {
             feed = pushFeed(
@@ -5969,6 +6030,27 @@ export const useGame = create<GameState>((set, get) => ({
           "bad",
         );
         if (cook) cook.morale = Math.max(0, cook.morale - 5);
+      }
+      // a proud table, not a scheduled reward: cash under the glass, and the
+      // room sees it leave. Tips are the positive channel the pass lacked.
+      if (
+        !options?.batch &&
+        foodQuality >= 72 &&
+        s.rng() < 0.08 &&
+        !s.openingStep
+      ) {
+        const tip = 3 + Math.floor(s.rng() * 7);
+        career = { ...career, cash: career.cash + tip };
+        tipAt = performance.now();
+        saveCareer(career, cooks);
+        feed = pushFeed(
+          feed,
+          `Table ${plate.table} leaves £${tip} under the glass. A nod, not a word.`,
+          "good",
+        );
+        sfx("bell", { vol: 0.4 });
+        if (!options?.batch)
+          setTimeout(() => speakChatter(pick(s.rng, NATIVE_TIP)), 260);
       }
       feed = tiered(feed, egoBefore, ego);
       // a bad plate breaks the trilogy — the myth dies hungry
@@ -6079,6 +6161,9 @@ export const useGame = create<GameState>((set, get) => ({
         milestoneAt: ms?.at ?? s.milestoneAt,
         milestoneText: ms?.text ?? s.milestoneText,
         roomStopAt,
+        clapAt,
+        tipAt,
+        clappedNight,
         sideFlags,
         ...stamp("SERVED"),
       });
@@ -6162,8 +6247,10 @@ export const useGame = create<GameState>((set, get) => ({
         }),
         openingStep: s.openingStep ? ("call" as const) : null,
         openingTurned: false,
+        sendbackAt: performance.now(),
         ...stamp("SENT BACK"),
       });
+      if (s.rng() < 0.5) speakChatter(pick(s.rng, NATIVE_REMAKE));
       return;
     }
 
@@ -6174,6 +6261,8 @@ export const useGame = create<GameState>((set, get) => ({
     ego += 4;
     sfx("shatter");
     setTimeout(() => sfx("gasp"), 120);
+    // the anger leaves the hands and lands in the mother tongue
+    if (s.rng() < 0.55) speakChatter(pick(s.rng, NATIVE_ANGRY));
     feed = pushFeed(
       feed,
       `You launch the ${plate.dish} into the tiles. The room stares.`,
