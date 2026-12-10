@@ -8,6 +8,7 @@ import {
 } from "react";
 import {
   useGame,
+  useGameEq,
   tierName,
   BOARD,
   Ticket,
@@ -37,6 +38,7 @@ import { petraCoachingNote, reviewNarration } from "../game/serviceReview";
 import { nightContract, lowestMoraleCook } from "../game/nightArc";
 import { sideOrderFor, nearMissLine, formatReceiptStars } from "../game/serviceScore";
 import { buildEnding } from "../game/ending";
+import { ticketVisualSig, sameTickets } from "../game/ticketSig";
 import { speakReview, voiceEnabled, setVoiceEnabled } from "../game/voice";
 import { sfx } from "../game/sound";
 import { preloadKitchenModels } from "../scene/preloadModels";
@@ -250,22 +252,27 @@ function PassPanel({
   const setInspecting = useGame((s) => s.setInspecting);
   const inspecting = useGame((s) => s.inspecting);
   const correction = useGame((s) => s.correction);
-  const serviceTime = useGame((s) => s.serviceTime);
-  const tickets = useGame((s) => s.tickets);
-  const peers = tickets.filter(
-    (t) => t.state === "ready" && t.table === plate.table,
-  ).length;
+  // count and whisk progress as derived values: the raw ticket list and the
+  // running clock repaint ten times a second otherwise
+  const peers = useGame(
+    (s) =>
+      s.tickets.filter((t) => t.state === "ready" && t.table === plate.table)
+        .length,
+  );
   const correcting = correction?.ticketId === plate.id ? correction : null;
-  const progress = correcting
-    ? Math.max(
-        0,
-        Math.min(
-          1,
-          (serviceTime - correcting.startedAt) /
-            Math.max(0.01, correcting.endsAt - correcting.startedAt),
-        ),
-      )
-    : 0;
+  const whiskProgress = useGame((s) => {
+    if (!correcting) return 0;
+    const f = Math.max(
+      0,
+      Math.min(
+        1,
+        (s.serviceTime - correcting.startedAt) /
+          Math.max(0.01, correcting.endsAt - correcting.startedAt),
+      ),
+    );
+    return Math.round(f * 20) / 20;
+  });
+  const progress = whiskProgress;
   const condition = plate.condition;
   const observations = condition
     ? plateObservations(plate.dish, condition)
@@ -379,31 +386,42 @@ function TicketCard({ t, hotkey }: { t: Ticket; hotkey?: number }) {
   const collectPlate = useGame((s) => s.collectPlate);
   const selectTicket = useGame((s) => s.selectTicket);
   const selectedTicketId = useGame((s) => s.selectedTicketId);
-  const tickets = useGame((s) => s.tickets);
-  const cooks = useGame((s) => s.cooks);
-  const serviceTime = useGame((s) => s.serviceTime);
+  // capacity gates as booleans: their tickets change identity every tick,
+  // the gate itself flips rarely, and a card should not repaint for the clock
+  const stationBusy = useGame(
+    (s) =>
+      t.state === "rail" &&
+      s.tickets.some(
+        (x) =>
+          x.station === t.station &&
+          (x.state === "plating" || x.state === "ready"),
+      ),
+  );
+  const handsBusy = useGame(
+    (s) => t.state === "ready" && s.tickets.some((x) => x.state === "pass"),
+  );
+  const cookName = useGame(
+    (s) => s.cooks.find((c) => c.station === t.station)?.name ?? null,
+  );
   const request = useGame((s) => s.request);
   const sauce = useGame((s) => s.sauce);
   const frac = Math.min(1, t.age / 55);
   const plating = t.state === "plating";
   const ready = t.state === "ready";
-  // the sear: the last 30% of the cook glows gold — fire inside it (F or click)
-  const searFrac =
-    plating && t.plateDur > 0
-      ? Math.max(0, Math.min(1, 1 - (t.plateAt - serviceTime) / t.plateDur))
-      : 0;
-  const golden = searFrac >= 0.7;
+  // the sear: the last 30% of the cook glows gold — fire inside it (F or click).
+  // The bar steps in twelfths (CSS smooths between steps) instead of following
+  // every 0.1 s commit, and gold is its own boolean so the label flips exactly.
+  const searFrac = useGame((s) => {
+    if (!(plating && t.plateDur > 0)) return 0;
+    const f = Math.max(0, Math.min(1, 1 - (t.plateAt - s.serviceTime) / t.plateDur));
+    return Math.round(f * 12) / 12;
+  });
+  const golden = useGame((s) => {
+    if (!(plating && t.plateDur > 0)) return false;
+    return 1 - (t.plateAt - s.serviceTime) / t.plateDur >= 0.7;
+  });
   const myReq = request?.ticketId === t.id ? request : null;
   const splitting = plating && sauce?.ticketId === t.id;
-  // capacity gates, same as the actions enforce
-  const stationBusy =
-    t.state === "rail" &&
-    tickets.some(
-      (x) =>
-        x.station === t.station &&
-        (x.state === "plating" || x.state === "ready"),
-    );
-  const handsBusy = ready && tickets.some((x) => x.state === "pass");
   const action = ready
     ? "COLLECT"
     : plating
@@ -412,7 +430,6 @@ function TicketCard({ t, hotkey }: { t: Ticket; hotkey?: number }) {
         : "FIRE EARLY"
       : "CALL";
   const disabled = stationBusy || handsBusy;
-  const cook = cooks.find((c) => c.station === t.station);
   const temp =
     ready && t.condition?.temperature && dishProfile(t.dish).servedHot
       ? t.condition.temperature
@@ -444,7 +461,7 @@ function TicketCard({ t, hotkey }: { t: Ticket; hotkey?: number }) {
       <div className="trow">
         <span className="chip" style={{ background: STATION_COLOR[t.station] }}>
           {STATION_NAME[t.station]}
-          {cook ? ` · ${cook.name}` : ""}
+          {cookName ? ` · ${cookName}` : ""}
         </span>
         <span className="tstate">
           {plating
@@ -654,7 +671,8 @@ function MenuPicker({
 
 function CriticCam() {
   const guests = useGame((s) => s.guests);
-  const serviceTime = useGame((s) => s.serviceTime);
+  // the tell clock only prints whole seconds
+  const serviceTime = useGame((s) => Math.floor(s.serviceTime));
   const criticFlagged = useGame((s) => s.criticFlagged);
   const criticSpotted = useGame((s) => s.criticSpotted);
   const criticServed = useGame((s) => s.criticServed);
@@ -726,7 +744,29 @@ function FolkloreBar() {
 }
 
 function Brigade() {
-  const cooks = useGame((s) => s.cooks);
+  // morale eases every tick but prints as a bar and one threshold
+  const cooks = useGameEq(
+    (s) => s.cooks,
+    (a, b) => {
+      if (a === b) return true;
+      if (a.length !== b.length) return false;
+      for (let i = 0; i < a.length; i++) {
+        const x = a[i];
+        const y = b[i];
+        if (
+          x.id !== y.id ||
+          x.name !== y.name ||
+          x.walkedOut !== y.walkedOut ||
+          x.burning !== y.burning ||
+          x.grudge !== y.grudge ||
+          Math.round(x.morale) !== Math.round(y.morale)
+        ) {
+          return false;
+        }
+      }
+      return true;
+    },
+  );
   return (
     <div className="brigade">
       {cooks.map((c) => (
@@ -2688,7 +2728,12 @@ export default function HUD() {
   // the ghost target: the house best lives in legends, refreshed per night —
   // a record is only a target when the number is on the wall during service
   const legendsBest = useMemo(() => loadLegends().bestStreak, [career.night]);
-  const tickets = useGame((s) => s.tickets);
+  // the clock and the rail move every simulation tick; subscribe to what the
+  // overlay actually draws so the whole HUD does not re-render at 10 Hz
+  const tickets = useGameEq(
+    (s) => s.tickets,
+    (a, b) => sameTickets(a, b, ticketVisualSig),
+  );
   const judge = useGame((s) => s.judge);
   const scream = useGame((s) => s.scream);
   const served = useGame((s) => s.served);
@@ -2697,7 +2742,9 @@ export default function HUD() {
   const screams = useGame((s) => s.screams);
   const misses = useGame((s) => s.misses);
   const ego = useGame((s) => s.ego);
-  const serviceTime = useGame((s) => s.serviceTime);
+  // whole seconds: every gate below (bread cooldown, hints, the clock) reads
+  // at second precision, so the tenth-of-a-second commits must not repaint
+  const serviceTime = useGame((s) => Math.floor(s.serviceTime));
   // never a number the player has to interpret: how long until the doors shut
   const closesIn = Math.max(0, SERVICE_LEN - serviceTime);
   const runner = useGame((s) => s.runner);
@@ -2707,7 +2754,10 @@ export default function HUD() {
   const sauce = useGame((s) => s.sauce);
   const breadAt = useGame((s) => s.breadAt);
   const sendBread = useGame((s) => s.sendBread);
-  const nextTicketIn = useGame((s) => s.nextTicketIn);
+  // the countdown only ever changes a label and a disabled state, so watch
+  // the boolean and the whole second instead of the running float
+  const nextTicketReady = useGame((s) => s.nextTicketIn <= 0.5);
+  const nextTicketIn = useGame((s) => Math.ceil(s.nextTicketIn));
   const expedite = useGame((s) => s.expedite);
   const adrenalineTil = useGame((s) => s.adrenalineTil);
   const criticFlagged = useGame((s) => s.criticFlagged);
@@ -3144,23 +3194,23 @@ export default function HUD() {
                   {screams === 0 ? "SILENT" : screams}
                 </span>
               </span>
-              <span className="status-extra">
-                <span>{tierName(ego)}</span>
-                {amped && <span className="amped">FIRED UP</span>}
-                {streak >= 3 && <span className="amped">×{streak}</span>}
-                {(() => {
-                  if (streak < 3) return null;
-                  const best = legendsBest;
-                  if (best > 0 && streak > best)
-                    return <span className="amped">NEW HOUSE BEST</span>;
-                  if (best >= 3)
-                    return (
-                      <span className="ghost-target">best ×{best}</span>
-                    );
-                  return null;
-                })()}
-              </span>
             </div>
+            {/* outside the two-column grid: a full-width span inside a
+                column-flow grid collapses the stat columns on narrow screens */}
+            <span className="status-extra">
+              <span>{tierName(ego)}</span>
+              {amped && <span className="amped">FIRED UP</span>}
+              {streak >= 3 && <span className="amped">×{streak}</span>}
+              {(() => {
+                if (streak < 3) return null;
+                const best = legendsBest;
+                if (best > 0 && streak > best)
+                  return <span className="amped">NEW HOUSE BEST</span>;
+                if (best >= 3)
+                  return <span className="ghost-target">best ×{best}</span>;
+                return null;
+              })()}
+            </span>
             {served > 0 && (
               <div
                 className="qmeter"
@@ -3234,7 +3284,7 @@ export default function HUD() {
               disabled={
                 career.night < 2 ||
                 !!openingStep ||
-                nextTicketIn <= 0.5 ||
+                nextTicketReady ||
                 live.length >= 9
               }
               onClick={() => expedite()}
@@ -3244,7 +3294,7 @@ export default function HUD() {
                 <span className="ntwo">NIGHT 2</span>
               ) : (
                 <span className="cost">
-                  {nextTicketIn > 0.5 ? `fire now · +2 pressure` : "printing…"}
+                  {nextTicketReady ? "printing…" : `fire now · +2 pressure`}
                 </span>
               )}
             </button>

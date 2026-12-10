@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
-import { useGame } from "../game/state";
+import { useGame, useGameEq } from "../game/state";
 import { useReducedMotion } from "./artDirection";
 import { AnimationAction, AnimationMixer, Bone, Box3, BufferGeometry, Group, LoopRepeat, Mesh, MeshStandardMaterial, SkinnedMesh } from "three";
 import CharacterGLB from "./CharacterGLB";
@@ -93,10 +93,21 @@ function companionParts(coat: string, grey: boolean): CompanionParts {
 }) {
   // 101 migrates up with the room: wobbly corner → window → center stage
   const hundredOne = [14, 12, 10][Math.min(2, venue ?? 0)];
-  const guests = useGame((s) => s.guests);
   const flagGuest = useGame((s) => s.flagGuest);
   const criticFlagged = useGame((s) => s.criticFlagged);
-  const g = guests.find((g) => g.id === id);
+  // the tell clock ticks every 0.1 s; the body only draws identity
+  const g = useGameEq(
+    (s) => s.guests.find((x) => x.id === id),
+    (a, b) =>
+      a === b ||
+      (!a && !b) ||
+      (!!a &&
+        !!b &&
+        a.id === b.id &&
+        a.kind === b.kind &&
+        a.table === b.table &&
+        a.isCritic === b.isCritic),
+  );
   const body = useRef<Group>(null);
   const companion = useRef<Group>(null);
   const saltArm = useRef<Group>(null);
@@ -134,6 +145,8 @@ function companionParts(coat: string, grey: boolean): CompanionParts {
       flame.current.scale.set(1, f, 1);
       (flame.current.material as MeshStandardMaterial).emissiveIntensity = 3.4 * f;
     }
+    // read the guest live: the tell clock ticks without re-rendering the body
+    const g = st.guests.find((x) => x.id === id);
     if (!g) return;
     // the tell is what the critic actually does: notebook, phone, or a
     // lean over the place setting — identity stays hidden until flagged.
@@ -586,10 +599,23 @@ function FarWall({ venue = 0 }: { venue?: number }) {
 export function GuestGLB({
   id, file, base, tell, fight, makeup, ...props
 }: { id: number; file: string; base: string; tell: string; fight?: string; makeup?: string } & Omit<React.ComponentProps<typeof CharacterGLB>, "url" | "clip">) {
-  const guest = useGame((s) => s.guests.find((g) => g.id === id));
+  const guest = useGameEq(
+    (s) => s.guests.find((g) => g.id === id),
+    (a, b) =>
+      a === b ||
+      (!a && !b) ||
+      (!!a &&
+        !!b &&
+        a.table === b.table &&
+        a.tellAt === b.tellAt &&
+        a.tellKind === b.tellKind),
+  );
   const feed = useGame((s) => s.feed);
-  const telling = !!guest && guest.tellAt >= 0
-    && useGame.getState().serviceTime - guest.tellAt < 3.5;
+  // a derived boolean: it flips exactly when the tell starts and ends
+  const telling = useGame((s) => {
+    const g = s.guests.find((x) => x.id === id);
+    return !!g && g.tellAt >= 0 && s.serviceTime - g.tellAt < 3.5;
+  });
   // the couple's arc, read off their own beat lines like the capsule body
   // does: a fight pulls the sad clip, making up pulls the warm one
   let clip = telling ? tell : base;

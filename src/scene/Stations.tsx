@@ -174,7 +174,9 @@ function TeaTowel({ x }: { x: number }) {
 }
 
 export function Station({ x, index, squash }: { x: number; index: number; squash?: number }) {
-  const cook = useGame((s) => s.cooks[index]);
+  // only the fire reaches the render; heat, morale and overload run in the
+  // frame loop, so a 0.1 s morale tick must not rebuild the whole station
+  const burning = useGame((s) => !!s.cooks[index]?.burning);
   const smotherFire = useGame((s) => s.smotherFire);
   const heat = useRef<Mesh>(null);
   const panel = STATION_PANEL[index];
@@ -302,7 +304,7 @@ export function Station({ x, index, squash }: { x: number; index: number; squash
         </group>
       )}
       </StaticMerge>
-      {cook?.burning && <Flames />}
+      {burning && <Flames />}
       </group>
       {/* FallingPans stays world-scale: its shelf and drop use kitchen height */}
       <FallingPans cookId={index} />

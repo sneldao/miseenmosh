@@ -22,7 +22,7 @@ const COOKER_C = [0.1966936038755368, 0.01, 0.4553063961244632] as const;
 const PAN_C = [0.04669360387553681, 0.91, 0.2933063961244632] as const;
 
 function PetraStation({ x, pan, cooker }: { x: number; pan: GLTF; cooker: GLTF }) {
-  const cook = useGame((s) => s.cooks[0]);
+  const burning = useGame((s) => !!s.cooks[0]?.burning);
   const smotherFire = useGame((s) => s.smotherFire);
   const heat = useRef<Mesh>(null);
 
@@ -68,7 +68,7 @@ function PetraStation({ x, pan, cooker }: { x: number; pan: GLTF; cooker: GLTF }
         </mesh>
         {/* grease fire sits on the actual pan: Flames' 1.35 offset lands
             at pan level through this scaled carrier */}
-        {cook?.burning && (
+        {burning && (
           <group position={[PAN_C[0], PAN_C[1] - 1.35 * 0.65, PAN_C[2]]} scale={[0.18, 0.65, 0.18]}>
             <Flames />
           </group>

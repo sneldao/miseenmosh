@@ -9,7 +9,8 @@ import {
   MeshBasicMaterial,
   SRGBColorSpace,
 } from "three";
-import { MAX_LIVE_DOCKETS, useGame, type Ticket } from "../game/state";
+import { MAX_LIVE_DOCKETS, useGame, useGameEq, type Ticket } from "../game/state";
+import { ticketRailSig, sameTickets } from "../game/ticketSig";
 import { PASS_Z } from "./artDirection";
 import { stubFrame, wrap } from "./docketPaper";
 import { digitTexture, docketTexture, releaseDocketTexture } from "./docketTexture";
@@ -255,7 +256,12 @@ function TornStub({ table, dish, slot, x, at }: { table: number; dish: string; s
 export default function RailDockets() {
   const firstPerson = useGame((s) => s.firstPerson);
   const phase = useGame((s) => s.phase);
-  const tickets = useGame((s) => s.tickets);
+  // the card draws id/table/dish/station; the age bar and grime run off the
+  // live store in Docket's own frame loop, so the 10 Hz commit must not re-render
+  const tickets = useGameEq(
+    (s) => s.tickets,
+    (a, b) => sameTickets(a, b, ticketRailSig),
+  );
   const lastSteal = useGame((s) => s.lastSteal);
 
   // every rail docket is drawn: digit keys call rail[n-1], so a card the rail

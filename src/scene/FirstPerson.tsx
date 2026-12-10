@@ -10,7 +10,8 @@ import {
   Vector2,
   Vector3,
 } from "three";
-import { useGame, type Ticket } from "../game/state";
+import { useGame, useGameEq, type Ticket } from "../game/state";
+import { ticketPlateSig } from "../game/ticketSig";
 import {
   selectShot,
   shouldCut,
@@ -606,8 +607,12 @@ export default function FirstPerson() {
     }
   });
 
-  // The dish on the hand plate follows the current pass ticket.
-  const pass = useGame((s) => s.tickets.find((x) => x.state === "pass"));
+  // The dish on the hand plate follows the current pass ticket — compared by
+  // what the plate draws, so the ageing clock never re-renders the hands.
+  const pass = useGameEq(
+    (s) => s.tickets.find((x) => x.state === "pass"),
+    (a, b) => (!a && !b) || (!!a && !!b && ticketPlateSig(a) === ticketPlateSig(b)),
+  );
   const correction = useGame((s) => s.correction);
   const correcting = !!pass && correction?.ticketId === pass.id;
   const supportHands = useRef<Group>(null);

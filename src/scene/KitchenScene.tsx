@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
-import { useGame } from "../game/state";
+import { useGame, useGameEq } from "../game/state";
 import Stations, { Station } from "./Stations";
 import DiningRoom from "./DiningRoom";
 import Cloche from "./Cloche";
@@ -13,7 +13,7 @@ import { useTexture } from "@react-three/drei";
 import { PMREMGenerator } from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { tileTexture, floorTexture } from "./tex";
-import { CanvasTexture, Group, MeshStandardMaterial, PointLight, SRGBColorSpace } from "three";
+import { CanvasTexture, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PointLight, SRGBColorSpace } from "three";
 import chefPoster from "../../assets/recraft/raster/chef-pistols-poster-1k.webp";
 import wellingtonPrint from "../../assets/recraft/food-lino/wellington-q80.webp";
 import seaBassPrint from "../../assets/recraft/food-lino/sea-bass-q80.webp";
@@ -37,6 +37,7 @@ import StaticMerge from "./StaticMerge";
 import { COPPER, INK, LINE_SHIFT, LOOK, MUSTARD, PASS_Z, PETROL, STATION_X, VERMILION, signTexture, useReducedMotion } from "./artDirection";
 import { type DishCondition, correctionNeeded, dishProfile } from "../game/culinary";
 import { advanceSimulation } from "../game/timing";
+import { ticketPlateSig, sameTickets } from "../game/ticketSig";
 
 const STEEL_DARK = "#4a4d52";
 const IVORY = "#f2ead6";
@@ -377,10 +378,14 @@ function Plate({
 
 /** Plates on the pass (judging) and at stations (plating). */
 function Plates({ petraReady }: { petraReady: boolean }) {
-  const tickets = useGame((s) => s.tickets);
+  // the 10 Hz commit must not repaint the whole plate set: tickets compare by
+  // the fields a plate draws, and the sear ring animates itself below
+  const tickets = useGameEq(
+    (s) => s.tickets,
+    (a, b) => sameTickets(a, b, ticketPlateSig),
+  );
   const phase = useGame((s) => s.phase);
   const firstPerson = useGame((s) => s.firstPerson);
-  const serviceTime = useGame((s) => s.serviceTime);
   const correction = useGame((s) => s.correction);
   const inspecting = useGame((s) => s.inspecting);
   const inspectionTurn = useGame((s) => s.inspectionTurn);
@@ -391,13 +396,6 @@ function Plates({ petraReady }: { petraReady: boolean }) {
   const ready = tickets.filter((t) => t.state === "ready");
   const plating = tickets.filter((t) => t.state === "plating" && (t.station !== 0 || !petraReady));
   const handTicket = atPass[0];
-  // the sear reads in 3D too: the ring under the plating dish runs
-  // white-hot and turns gold in the fire window — both cameras see it
-  const searTick = plating[0];
-  const searFrac = searTick && searTick.plateDur > 0
-    ? Math.max(0, Math.min(1, 1 - (searTick.plateAt - serviceTime) / searTick.plateDur))
-    : 0;
-  const golden = searFrac >= 0.7;
   // in first person the pass plate lives in your hands (see FirstPerson)
   const inHand = phase === "service" && firstPerson;
   const lanes: readonly number[] = [-1.25, 0, 1.25];
@@ -410,9 +408,9 @@ function Plates({ petraReady }: { petraReady: boolean }) {
         {atPass.map((t, i) => {
           if (inHand && t.id === handTicket?.id) return null;
           const laneX = atPass.length > 1 ? lanes[Math.min(i, 2)] : 0;
-          const corr = correction?.ticketId === t.id
-            ? Math.max(0, Math.min(1, (serviceTime - correction.startedAt) / Math.max(0.01, correction.endsAt - correction.startedAt)))
-            : null;
+          // PlateCorrection strokes the whisk off service time itself, so this
+          // only has to say whether the hand is here
+          const corr = correction?.ticketId === t.id ? 1 : null;
           return (
             <Plate
               key={t.id}
@@ -459,20 +457,41 @@ function Plates({ petraReady }: { petraReady: boolean }) {
           sauce={t.sauce}
         />
       ))}
-      {searTick && (
-        <mesh
-          position={[STATION_X[searTick.station] ?? 0, 1.13, -3.0]}
-          rotation={[-Math.PI / 2, 0, 0]}
-        >
-          <ringGeometry args={[0.26, 0.32, 24]} />
-          <meshBasicMaterial
-            color={golden ? "#ffd76a" : "#ff5a2a"}
-            transparent
-            opacity={golden ? 0.95 : 0.25 + searFrac * 0.3}
-          />
-        </mesh>
-      )}
+      <SearRing petraReady={petraReady} />
     </group>
+  );
+}
+
+/** The sear reads in 3D too: a ring under the plating dish runs white-hot and
+ *  turns gold in the fire window. Driven straight off the live store each
+ *  frame — the fraction moves every tick and must not re-render the scene. */
+function SearRing({ petraReady }: { petraReady: boolean }) {
+  const ring = useRef<Mesh>(null);
+  const mat = useRef<MeshBasicMaterial>(null);
+  useFrame(() => {
+    const m = ring.current;
+    const mt = mat.current;
+    if (!m || !mt) return;
+    const s = useGame.getState();
+    const t = s.tickets.find((x) => x.state === "plating" && (x.station !== 0 || !petraReady));
+    if (!t) {
+      m.visible = false;
+      return;
+    }
+    m.visible = true;
+    m.position.set(STATION_X[t.station] ?? 0, 1.13, -3.0);
+    const f = t.plateDur > 0
+      ? Math.max(0, Math.min(1, 1 - (t.plateAt - s.serviceTime) / t.plateDur))
+      : 0;
+    const golden = f >= 0.7;
+    mt.color.set(golden ? "#ffd76a" : "#ff5a2a");
+    mt.opacity = golden ? 0.95 : 0.25 + f * 0.3;
+  });
+  return (
+    <mesh ref={ring} rotation={[-Math.PI / 2, 0, 0]} visible={false}>
+      <ringGeometry args={[0.26, 0.32, 24]} />
+      <meshBasicMaterial ref={mat} color="#ff5a2a" transparent opacity={0.25} />
+    </mesh>
   );
 }
 

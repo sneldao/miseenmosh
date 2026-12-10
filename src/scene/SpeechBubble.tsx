@@ -7,7 +7,7 @@ import {
   MeshBasicMaterial,
   SRGBColorSpace,
 } from "three";
-import { useGame } from "../game/state";
+import { useGame, useGameEq } from "../game/state";
 
 /**
  * Phase 2, slice 3 — the room talks.
@@ -130,7 +130,14 @@ function bubbleTexture(text: string, who: string, accent: string) {
 export default function SpeechBubble() {
   const { camera } = useThree();
   const feed = useGame((s) => s.feed);
-  const cooks = useGame((s) => s.cooks);
+  // name → station never moves mid-service; morale does, and it is not drawn
+  const cooks = useGameEq(
+    (s) => s.cooks,
+    (a, b) =>
+      a === b ||
+      a.map((c) => `${c.name}:${c.station}`).join("|") ===
+        b.map((c) => `${c.name}:${c.station}`).join("|"),
+  );
   const firstPerson = useGame((s) => s.firstPerson);
   const phase = useGame((s) => s.phase);
   const openingStep = useGame((s) => s.openingStep);

@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { useStoreWithEqualityFn } from "zustand/traditional";
 import { mulberry32, daySeed } from "./seed";
 import { sfx, unlockAudio, setMasterMuted } from "./sound";
 import { speakBaked, speakChatter, speakChatterAnswer, speakChorus, speakLine, speakReview } from "./voice";
@@ -1733,6 +1734,15 @@ export function oneOhOneTable(career: Career): number {
 }
 
 const bootSave = loadSave();
+
+// zustand v5 dropped the equality argument from the bound hook; components
+// that select a freshly built array (tickets, cooks) compare it themselves
+export function useGameEq<U>(
+  selector: (s: GameState) => U,
+  equality: (a: U, b: U) => boolean,
+): U {
+  return useStoreWithEqualityFn(useGame, selector, equality);
+}
 
 export const useGame = create<GameState>((set, get) => ({
   phase: "title",
