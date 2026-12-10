@@ -37,6 +37,11 @@ Made with @MeshyAI. #ZAxisAwards #ad
 Disclosure `#ad` is in the post, not a reply. Concept shots are HappyWan
 generations and the video says so on screen; gameplay is the shipped build.
 
+Hook check (9 Dec): AI-gamedev before/afters pull 683K+ views while
+Meshy-brand hooks top out around 126K — keep the tool name in the copy (and
+the required tags), not the opening line. Do not switch to a "Can AI…?"
+opening; that format is carried by 4M-view channels.
+
 ## Gate (from [build-in-public.md](build-in-public.md))
 
 - [x] Features the entry — 15 s of shipped gameplay plus two Meshy pipeline
@@ -47,8 +52,11 @@ generations and the video says so on screen; gameplay is the shipped build.
 - [ ] Registered — paste the posted URL into the entry's Build in Public step
       **after** posting (owner step).
 - [x] Portable — clip in `docs/devlog/media/`, copy in this file.
-- [ ] Trend check — one `oriane.xyz` search or `monid` trending pass before
-      posting (owner step; hook drafted but not yet validated).
+- [x] Trend check — done 9 Dec via Monid's new free social API (11 free
+      calls across TikTok/YouTube/Reddit and the owner's account; $0.0000
+      total). Verdict: the hook holds — confession + before/after are the two
+      structures with measured traction this month. Evidence:
+      [research/trend-08](research/trend-08/README.md).
 - [ ] Nothing known-broken on camera — dining-room wide kept short; no waiter
       lane beat; `?debug` affordances out of frame.
 - [ ] Connect the TikTok account to the entry once (OAuth step on the
@@ -57,8 +65,26 @@ generations and the video says so on screen; gameplay is the shipped build.
 ## Owner steps (nothing is posted yet)
 
 1. Watch the cut: `docs/devlog/media/zaxis-08-happywan.mp4`.
-2. Optional trend check, then upload manually from @papajimjam with the copy
-   above.
+2. Upload manually from @papajimjam with the copy above (trend check is done).
 3. Connect TikTok on the entry, paste the URL into Build in Public, record it
    in the ledger.
-4. Leave public and unedited until 31 Jan 2027; no paid boosting.
+4. Start the free view log right after posting:
+   `tools/bip-views.sh <posted-url>` — run it on day 1, day 3,
+   then weekly until 31 Jan; it appends to
+   [research/trend-08/views.csv](research/trend-08/views.csv) at $0 per call.
+5. Optional amplification, allowed by the rules (paid boosting is not):
+   paste the note below into Meshy's community/Discord once the post is live.
+6. Leave public and unedited until 31 Jan 2027; no paid boosting.
+
+## Amplification note (owner sends — nothing is posted by us)
+
+> Made a 53 s Build-in-Public video for our Z-Axis entry: four AI-concepted
+> shots from the free HappyWan week (labelled on screen so nobody mistakes
+> them for gameplay), the Meshy pipeline that built the real brigade, then
+> the shipped game itself. Live on TikTok from @papajimjam: <posted URL>.
+> Made with @MeshyAI · #ZAxisAwards. If it fits the community showcase, a
+> share would mean a lot — the game is free to play.
+
+Why this wording: it leads with the making, states the concept/gameplay split
+up front (the anti-slop posture the data rewards), and asks for a share
+without implying payment.

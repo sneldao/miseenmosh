@@ -112,6 +112,30 @@ triangle/frame budget before starting.
    Factory, Supermarket Brawl all run on phones). Scope separately; a
    January port spends craft hours, so decide with eyes open.
 
+### 9 Dec — slot 08 trend check done; free checker for the payout window
+
+- Monid's new free social tier (`sft` provider: 17 Reddit/TikTok/YouTube
+  endpoints, $0, 50/hour + 200/day shared) ran the gate's trend check:
+  11 search calls, every one $0.0000 → [research/trend-08](devlog/research/trend-08/README.md)
+  (path: `docs/devlog/research/trend-08/`).
+- Verdict: hook holds. AI-gamedev before/afters and confession devlogs are
+  this month's working structures (683K / 446K views); Meshy-brand hooks top
+  out ~126K, so the tool stays in the copy, not the hook. The 1.38M-view
+  "AI slop is garbage" post means the labelled concept block is the honest
+  differentiator, not a liability.
+- Account baseline measured: @papajimjam has 28 followers, 36 posts; last ten
+  videos 45–170 views. The post must earn For-You distribution on its own —
+  hashtag reach plus Meshy community amplification (allowed; paid boosting
+  voids views) are the levers.
+- After posting: the same free tier is the view checker — now one command,
+  `tools/bip-views.sh <url>`, tested 9 Dec against an existing post (148
+  views, row written to `views.csv`). Run it day 1, day 3, then weekly to
+  31 Jan; routine and log in the research README (a deleted video answers
+  404, so it also proves the post is still up). $0 forever at 200 calls/day.
+- Amplification note for Meshy's community is drafted in
+  [post-08-happywan](devlog/post-08-happywan.md) (owner sends after posting;
+  partner shares are allowed, paid boosting is not).
+
 ## Order of work
 
 P0 items 2–4 are afternoon-sized and land first. Item 1 needs the landscape
@@ -157,3 +181,63 @@ the retarget pipeline. P2 waits for owner actions (verification, posting).
   states actually occur.
 - At the next resubmit, batch the entry metadata so the workflow line reads
   10 motion tasks, not 5.
+
+## Update 2026-12-09 (evening) — v2 16:9 demo cut, state-triggered motion
+
+- New landscape capture rig path proven end to end: `states` probe fires all
+  seven states in one session; `beats-landscape-3.json` take
+  `v5/raw/land-states-v3.mp4` (64 s, zero decode errors) holds
+  smug (sendback) · smash · relief · flinch · panic + smoke · walkout (apron
+  rip + exit) in one continuous story.
+- v2 cut `v5/out/land-16x9-v2-demo.mp4` — **67.1 s, 1920×1080@30, h264 +
+  AAC**, mean −20.7 dB / peak −1.8 dB, bed from `music/fal-land-underscore-105s.wav`
+  (loudnorm I=−18 TP=−1.5, fades 1.2 in / 3.4 out). Silent master
+  `out/land-16x9-v2-silent.mp4`; build `tools/build-land-16x9-v2.sh`, captions
+  `tools/land-16x9-v2.ass` (remote DejaVu variant alongside). Rendered on
+  video-archive (~1 min with ffmpeg 6.1's x264).
+- Structure: title → pass/sendback (smug + haul) → smash → relief → flinch →
+  panic/fire → walkout with the verbatim Meshy prompt → Meshy library →
+  prop task → models grid → live scream cascade with the 10-task card → end
+  titles fading **over the live last shot** (outline+shadow only, minimal
+  copy), per the end-card note in memory.
+- **Porter Critic bow dropped from the cut.** In headless takes the porter
+  stands at standby through the staged `criticSpotted` flip; no readable fold
+  at the framed distance (re-verified on `bow-proof.mp4` and a dedicated
+  `bow3` take). The caption would have claimed a motion the frames do not
+  show, so the beat was removed rather than faked. Smug is covered by the
+  send-back card; the `10 text-to-motion tasks` line stays defensible.
+- Owner gates unchanged: upload the new cut to YouTube (unlisted, then
+  swap/keep as owner prefers) and resubmit the entry in one batch with the
+  metadata reading **10 motion tasks** and gallery 15 → 20 stills.
+
+## Update 2026-12-09 (night) — v2 uploaded and entry resubmitted
+
+- **YouTube:** v2 demo uploaded unlisted on OnchainAIGuy —
+  https://youtu.be/hBrTEefJrfU — title "Mise en Mosh — every cook is
+  generated, every reaction is a clip (Meshy Z-Axis Awards)". Upload went
+  through Studio; copyright check returned "No issues found"; not made for
+  kids; visibility Unlisted.
+- **Meshy entry resubmitted** (`01a253a4…`, status **IN REVIEW**, last
+  edited Dec 9, 2026; sits off the Gallery until re-approved). One batched
+  submit carried:
+  - Second video replaced: the 100 s WIP cut (`youtu.be/FP4H-pvA_FI`) →
+    the new 67 s demo (`youtu.be/hBrTEefJrfU`). First video (25 s short)
+    unchanged.
+  - "How you made it" now leads with the v2 numbers line: 5 bodies +
+    auto-rigs · 10 text-to-motion tasks · 6 props · ~0.4 MB GLB set ·
+    6 state-driven reaction clips (smug, smash, relief, flinch, panic,
+    walkout), never a timeline.
+  - Tools → Best Use of Meshy → Workflow rewritten to 10 motion tasks and
+    six simulation-fired reaction clips (was "five motion clips"). Uses
+    unchanged (3D model · Texture · Rig · Animation, 3 pairs).
+  - Gallery 15 → 20 with the five stills in `docs/zaxis-entry-v2/gallery/`
+    (one upload silently dropped on the first pass; identified by
+    pixel-diff against the signed derivatives and re-added — final count
+    verified 20/20).
+- Remaining owner gates: BIP slot 08 post (not posted), TikTok connect,
+  PayPal verification; slot 09 decision.
+- **X (organic):** v2 demo posted from @thisyearnofear —
+  https://x.com/thisyearnofear/status/2130716843765871013 — copy leads with
+  the six state-fired reaction clips, tags @MeshyAI + #ZAxisAwards with a
+  #ad disclosure, play link included. Video verified on the permalink at
+  67.1 s. No boosting.
