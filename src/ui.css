@@ -1826,6 +1826,275 @@ button.ticket {
   padding: 0.55rem 0;
   margin: 0.8rem 0;
 }
+/* ---- the Order Book: nine nights, four guest chefs ---- */
+.season-strip {
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  gap: 0.25rem;
+  list-style: none;
+  margin: 0 0 0.9rem;
+  padding: 0;
+}
+.season-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1rem;
+  padding: 0.25rem 0.1rem;
+  border: 1px solid rgba(90, 53, 16, 0.28);
+  border-radius: 2px;
+  color: #8a7345;
+  line-height: 1.1;
+}
+.season-cell .sn {
+  font-size: 0.56rem;
+  letter-spacing: 0.1em;
+}
+.season-cell .sl {
+  font-size: 0.5rem;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+.season-cell.themed {
+  border-color: rgba(122, 60, 12, 0.5);
+  color: #6b3c10;
+  background: rgba(176, 106, 42, 0.07);
+}
+.season-cell.done {
+  opacity: 0.55;
+}
+.season-cell.now {
+  border-color: #5a3510;
+  background: #5a3510;
+  color: #f2e8d0;
+  opacity: 1;
+}
+@media (max-width: 480px) {
+  .season-cell .sl {
+    display: none;
+  }
+  .season-cell .sn {
+    font-size: 0.62rem;
+  }
+}
+.guest-chef {
+  border-left: 3px solid #8a4a1a;
+  background: rgba(138, 74, 26, 0.07);
+  padding: 0.55rem 0.7rem;
+  margin: 0.6rem 0 0;
+  font-size: 0.76rem;
+  color: #4a3418;
+}
+.gc-kicker {
+  font-size: 0.58rem;
+  letter-spacing: 0.18em;
+  color: #8a4a1a;
+  margin-bottom: 0.15rem;
+}
+.gc-name {
+  font-size: 0.92rem;
+  letter-spacing: 0.12em;
+  color: #5a3510;
+}
+.gc-name span {
+  font-size: 0.68rem;
+  letter-spacing: 0.06em;
+  color: #7a6438;
+  font-style: italic;
+}
+.gc-demand {
+  margin-top: 0.3rem;
+  font-size: 0.86rem;
+  font-style: italic;
+  color: #3d2c12;
+}
+.gc-demand .gc-sub {
+  display: block;
+  font-size: 0.66rem;
+  font-style: normal;
+  color: #7a6438;
+  letter-spacing: 0.03em;
+}
+.gc-blurb {
+  margin-top: 0.35rem;
+  font-size: 0.68rem;
+  line-height: 1.4;
+  color: #6a552e;
+}
+.review.service-review .guest-chef-note {
+  color: #6b3c10;
+  border-left: 3px solid rgba(176, 106, 42, 0.55);
+  padding-left: 0.65rem;
+}
+.review.service-review .guest-chef-note.nod {
+  color: #4d7030;
+  border-left-color: rgba(77, 112, 48, 0.6);
+}
+.gc-nod-mark {
+  font-style: normal;
+  font-size: 0.62rem;
+  letter-spacing: 0.16em;
+  font-weight: 700;
+}
+
+/* ---- the visiting chef's exam, live on the pass ---- */
+.theme-moment {
+  position: fixed;
+  top: 9.75rem;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(34rem, calc(100vw - 2rem));
+  z-index: 22;
+  background: rgba(18, 12, 8, 0.92);
+  border: 1px solid rgba(201, 164, 74, 0.7);
+  border-left: 3px solid #c9a44a;
+  border-radius: 2px;
+  padding: 0.5rem 0.75rem 0.55rem;
+  color: #f2ead6;
+  pointer-events: none;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+.theme-moment.kept {
+  border-color: rgba(106, 168, 79, 0.8);
+}
+.theme-moment.lost {
+  border-color: rgba(168, 58, 42, 0.8);
+}
+.theme-moment.compact {
+  width: min(26rem, calc(100vw - 2rem));
+  padding: 0.34rem 0.65rem 0.38rem;
+}
+.theme-moment.compact .tm-kicker {
+  margin-bottom: 0;
+}
+.theme-moment.compact .tm-call {
+  display: none;
+}
+.theme-moment.compact .tm-foot {
+  margin-top: 0.16rem;
+}
+.tm-kicker {
+  font-size: 0.56rem;
+  letter-spacing: 0.2em;
+  color: #d8b26a;
+  margin-bottom: 0.18rem;
+}
+.tm-call {
+  font-size: 0.88rem;
+  line-height: 1.35;
+  color: #fff2d8;
+  font-style: italic;
+}
+.tm-sub {
+  display: block;
+  font-size: 0.68rem;
+  font-style: normal;
+  color: #c9b98f;
+  letter-spacing: 0.02em;
+}
+.tm-foot {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin-top: 0.4rem;
+  font-size: 0.68rem;
+  letter-spacing: 0.06em;
+}
+.tm-progress {
+  color: #ffd9a0;
+}
+.tm-hint {
+  color: #e8c98e;
+  animation: tmPulse 1.2s ease-in-out infinite;
+}
+.tm-clock {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  color: #ffd76a;
+}
+.tm-tend {
+  pointer-events: auto;
+  font-size: 0.7rem;
+  letter-spacing: 0.1em;
+  padding: 0.25rem 0.6rem;
+  border-color: #c9a44a;
+  color: #ffe9b8;
+  animation: tmPulse 1s ease-in-out infinite;
+}
+.tm-courses {
+  display: flex;
+  gap: 0.35rem;
+}
+.tm-courses b {
+  font-weight: 700;
+  padding: 0.08rem 0.32rem;
+  border-radius: 2px;
+  border: 1px solid rgba(201, 164, 74, 0.4);
+  color: #c9b98f;
+}
+.tm-courses b.live {
+  color: #fff2d8;
+  border-color: rgba(255, 217, 160, 0.8);
+}
+.tm-courses b.done {
+  color: #cfe8bd;
+  border-color: rgba(106, 168, 79, 0.8);
+}
+.tm-result {
+  font-size: 0.8rem;
+  line-height: 1.4;
+  font-style: italic;
+}
+.tm-result.kept {
+  color: #cfe8bd;
+}
+.tm-result.lost {
+  color: #f0b0a0;
+}
+@keyframes tmPulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tm-hint,
+  .tm-tend {
+    animation: none;
+  }
+}
+@media (max-width: 760px) {
+  .theme-moment {
+    top: 8.6rem;
+    width: calc(100vw - 1rem);
+    padding: 0.4rem 0.55rem;
+  }
+  .tm-call {
+    font-size: 0.78rem;
+  }
+}
+/* the exam's dockets read as the visitor's, not the house's */
+.ticket.beat {
+  box-shadow:
+    0 3px 8px rgba(0, 0, 0, 0.5),
+    inset 0 0 0 1px rgba(201, 164, 74, 0.65);
+}
+.ticket .tcourse {
+  margin-left: 0.35rem;
+  padding: 0 0.25em;
+  border-radius: 2px;
+  background: rgba(138, 74, 26, 0.18);
+  color: #6b3c10;
+  font-size: 0.62rem;
+  letter-spacing: 0.04em;
+}
+.rail-key.beat {
+  border-color: rgba(201, 164, 74, 0.9);
+}
 .btake {
   font-size: 0.78rem;
   color: #6a552e;

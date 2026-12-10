@@ -16,6 +16,8 @@ vi.mock("./voice", () => ({
   speakChatterAnswer: vi.fn(),
   speakLine: vi.fn(),
   speakReview: vi.fn(),
+  speakChef: vi.fn(),
+  speakChefThen: vi.fn((_v: string, _p: string, _t: string, after: () => void) => after()),
 }));
 vi.mock("./og", () => ({
   initOg: vi.fn(),

@@ -32,6 +32,8 @@ vi.mock("./voice", () => ({
   speakChatterAnswer: vi.fn(),
   speakLine: vi.fn(),
   speakReview: vi.fn(),
+  speakChef: vi.fn(),
+  speakChefThen: vi.fn((_v: string, _p: string, _t: string, after: () => void) => after()),
 }));
 vi.mock("./og", () => ({
   initOg: vi.fn(),
@@ -1058,6 +1060,38 @@ describe("night-1 opening", () => {
     expect(s.saveIssue).toBeTruthy();
     expect(s.canSave).toBe(false);
     expect(storage.get("mem-career")).toBe(payload);
+  });
+
+  it("restores the room's decor upgrades from a saved career", () => {
+    const cur = useGame.getState();
+    storage.set(
+      "mem-career",
+      JSON.stringify({
+        version: 2,
+        career: { ...cur.career, night: 3, decor: ["spanish", "french"] },
+        cooks: cur.cooks,
+      }),
+    );
+    useGame.setState({ phase: "title" } satisfies Partial<State>);
+    useGame.getState().enterResidency();
+    expect(useGame.getState().career.decor).toEqual(["spanish", "french"]);
+  });
+
+  it("drops a malformed decor list, not the whole career", async () => {
+    useGame = await freshGame();
+    useGame.getState().resetCareer();
+    const cur = useGame.getState();
+    const career = {
+      ...cur.career,
+      night: 2,
+      decor: ["spanish", "martian"],
+    } as unknown as State["career"];
+    storage.set("mem-career", JSON.stringify({ version: 2, career, cooks: cur.cooks }));
+    useGame.setState({ phase: "title" } satisfies Partial<State>);
+    useGame.getState().enterResidency();
+    const s = useGame.getState();
+    expect(s.career.night).toBe(2);
+    expect(s.career.decor).toBeUndefined();
   });
 
   it("calling enterResidency while already in service does not reset the run", () => {

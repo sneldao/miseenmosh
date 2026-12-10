@@ -94,7 +94,7 @@ function Docket({ t, hotkey }: { t: Ticket; hotkey: number }) {
   // the positional digit is a separate overlay, so a serve never repaints a card
   const tex = useMemo(
     () => docketTexture(t),
-    [t.id, t.dish, t.table, t.station]
+    [t.id, t.dish, t.table, t.station, t.beat, t.course]
   );
   useEffect(() => () => releaseDocketTexture(tex), [tex]);
 

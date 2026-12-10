@@ -34,6 +34,10 @@ export interface DocketTicket {
   dish: string;
   table: number;
   station: number;
+  /** one of the visiting chef's exam dockets */
+  beat?: boolean;
+  /** omakase course number, worn on the station stripe */
+  course?: number;
 }
 
 /** The slice of a 2D context these painters use. */
@@ -96,6 +100,11 @@ export function paintDocketPaper(g: Ctx) {
 
 /** The ink: table, ticket number, dish, station stripe, age gutter. */
 export function paintDocketFields(g: Ctx, t: DocketTicket) {
+  // the visitor's dockets wear a gold edge so the round reads off the rail
+  if (t.beat) {
+    g.fillStyle = "#c9a44a";
+    g.fillRect(0, 0, DOCKET_W, 10);
+  }
   g.fillStyle = INK;
   g.textBaseline = "top";
   g.textAlign = "left";
@@ -132,6 +141,17 @@ export function paintDocketFields(g: Ctx, t: DocketTicket) {
   g.fillStyle = "#f7eed8";
   g.font = "700 19px 'Courier New', monospace";
   g.fillText(STATION_NAME[t.station] ?? "PASS", 18, 274);
+
+  // the omakase's course, on the stripe: served in order or the exam is missed
+  if (t.beat && t.course) {
+    g.fillStyle = "#1d130b";
+    g.fillRect(170, 266, 52, 38);
+    g.fillStyle = "#f3d98d";
+    g.font = "700 24px 'Courier New', monospace";
+    g.textAlign = "center";
+    g.fillText(`N°${t.course}`, 196, 272);
+    g.textAlign = "left";
+  }
 
   // empty age gutter: a second mesh fills it in real time
   g.fillStyle = "rgba(34, 22, 12, 0.22)";

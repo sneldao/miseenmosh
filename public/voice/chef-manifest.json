@@ -1,0 +1,154 @@
+{
+  "carmen": {
+    "demand": {
+      "text": "Doce platos, calientes, toda la noche.",
+      "voice": "AZnzlk1XvdvUeBnXmlld",
+      "model": "eleven_multilingual_v2",
+      "file": "voice/chef-carmen-demand.mp3"
+    },
+    "call": {
+      "text": "¡Una ronda para toda la sala!",
+      "voice": "AZnzlk1XvdvUeBnXmlld",
+      "model": "eleven_multilingual_v2",
+      "file": "voice/chef-carmen-call.mp3"
+    },
+    "kept": {
+      "text": "¡Así! La sala entera, caliente.",
+      "voice": "AZnzlk1XvdvUeBnXmlld",
+      "model": "eleven_multilingual_v2",
+      "file": "voice/chef-carmen-kept.mp3"
+    },
+    "lost": {
+      "text": "La ronda se enfrió.",
+      "voice": "AZnzlk1XvdvUeBnXmlld",
+      "model": "eleven_multilingual_v2",
+      "file": "voice/chef-carmen-lost.mp3"
+    },
+    "nod": {
+      "text": "Doce calientes, nada devuelto. Así se cocina.",
+      "voice": "AZnzlk1XvdvUeBnXmlld",
+      "model": "eleven_multilingual_v2",
+      "file": "voice/chef-carmen-nod.mp3"
+    },
+    "miss": {
+      "text": "La sala comió frío. En Sevilla eso no se sirve.",
+      "voice": "AZnzlk1XvdvUeBnXmlld",
+      "model": "eleven_multilingual_v2",
+      "file": "voice/chef-carmen-miss.mp3"
+    }
+  },
+  "laurent": {
+    "demand": {
+      "text": "La sauce d'abord. Toujours.",
+      "voice": "JBFqnCBsd6RMkjVDRZzb",
+      "model": "eleven_multilingual_v2",
+      "file": "voice/chef-laurent-demand.mp3"
+    },
+    "call": {
+      "text": "La réduction. Elle a besoin d'une main.",
+      "voice": "JBFqnCBsd6RMkjVDRZzb",
+      "model": "eleven_multilingual_v2",
+      "file": "voice/chef-laurent-call.mp3"
+    },
+    "kept": {
+      "text": "Bien. La sauce est sauvée.",
+      "voice": "JBFqnCBsd6RMkjVDRZzb",
+      "model": "eleven_multilingual_v2",
+      "file": "voice/chef-laurent-kept.mp3"
+    },
+    "lost": {
+      "text": "La réduction est morte.",
+      "voice": "JBFqnCBsd6RMkjVDRZzb",
+      "model": "eleven_multilingual_v2",
+      "file": "voice/chef-laurent-lost.mp3"
+    },
+    "nod": {
+      "text": "Voilà. La sauce a parlé.",
+      "voice": "JBFqnCBsd6RMkjVDRZzb",
+      "model": "eleven_multilingual_v2",
+      "file": "voice/chef-laurent-nod.mp3"
+    },
+    "miss": {
+      "text": "On ne bouscule pas une sauce.",
+      "voice": "JBFqnCBsd6RMkjVDRZzb",
+      "model": "eleven_multilingual_v2",
+      "file": "voice/chef-laurent-miss.mp3"
+    }
+  },
+  "adaeze": {
+    "demand": {
+      "text": "Make una chop together — one table, one pot.",
+      "voice": "pMsXgVXv3BLzUgSXRplE",
+      "model": "eleven_multilingual_v2",
+      "file": "voice/chef-adaeze-demand.mp3"
+    },
+    "call": {
+      "text": "One table, one pot. Make una chop together.",
+      "voice": "pMsXgVXv3BLzUgSXRplE",
+      "model": "eleven_multilingual_v2",
+      "file": "voice/chef-adaeze-call.mp3"
+    },
+    "kept": {
+      "text": "Correct. Everybody chop, nobody wait.",
+      "voice": "pMsXgVXv3BLzUgSXRplE",
+      "model": "eleven_multilingual_v2",
+      "file": "voice/chef-adaeze-kept.mp3"
+    },
+    "lost": {
+      "text": "The table scatter. Nobody chop together.",
+      "voice": "pMsXgVXv3BLzUgSXRplE",
+      "model": "eleven_multilingual_v2",
+      "file": "voice/chef-adaeze-lost.mp3"
+    },
+    "nod": {
+      "text": "Correct. Everybody chop. Nobody leave hungry.",
+      "voice": "pMsXgVXv3BLzUgSXRplE",
+      "model": "eleven_multilingual_v2",
+      "file": "voice/chef-adaeze-nod.mp3"
+    },
+    "miss": {
+      "text": "The table scatter. That is not how we eat.",
+      "voice": "pMsXgVXv3BLzUgSXRplE",
+      "model": "eleven_multilingual_v2",
+      "file": "voice/chef-adaeze-miss.mp3"
+    }
+  },
+  "kenji": {
+    "demand": {
+      "text": "冷めた皿は出しません。",
+      "voice": "pNInz6obpgDQGcFmaJgB",
+      "model": "eleven_multilingual_v2",
+      "file": "voice/chef-kenji-demand.mp3"
+    },
+    "call": {
+      "text": "コースは順に。一から三まで。",
+      "voice": "pNInz6obpgDQGcFmaJgB",
+      "model": "eleven_multilingual_v2",
+      "file": "voice/chef-kenji-call.mp3"
+    },
+    "kept": {
+      "text": "順番通り。静かでした。",
+      "voice": "pNInz6obpgDQGcFmaJgB",
+      "model": "eleven_multilingual_v2",
+      "file": "voice/chef-kenji-kept.mp3"
+    },
+    "lost": {
+      "text": "順番が崩れました。",
+      "voice": "pNInz6obpgDQGcFmaJgB",
+      "model": "eleven_multilingual_v2",
+      "file": "voice/chef-kenji-lost.mp3"
+    },
+    "nod": {
+      "text": "静かでした。いい仕事です。",
+      "voice": "pNInz6obpgDQGcFmaJgB",
+      "model": "eleven_multilingual_v2",
+      "file": "voice/chef-kenji-nod.mp3"
+    },
+    "miss": {
+      "text": "音が多すぎます。",
+      "voice": "pNInz6obpgDQGcFmaJgB",
+      "model": "eleven_multilingual_v2",
+      "file": "voice/chef-kenji-miss.mp3"
+    }
+  }
+}

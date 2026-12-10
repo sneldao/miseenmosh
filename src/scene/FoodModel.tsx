@@ -1012,6 +1012,682 @@ function BakedWellingtonModel({
   return <primitive object={model} />;
 }
 
+type Tech = DishCondition["technique"];
+
+/** Cooking tone: signatures show under/correct/over as colour and posture,
+ *  the same honest axis the house dishes use. */
+const cookTone = (t: Tech, under: string, right: string, over: string) =>
+  t === "under" ? under : t === "over" ? over : right;
+
+// --- the visiting chefs' signatures --------------------------------------
+// One builder per Order Book dish, all primitives and all deterministic.
+// They are the exam's own dockets (gold band on the paper), so they must
+// read at 22 px from the pass as clearly as the house menu does.
+
+/** Spain — a thick tortilla, cut seam across the top, onion at the edge. */
+function Tortilla({ technique }: { technique: Tech }) {
+  return (
+    <group>
+      <mesh position={[0, 0.05, 0]} castShadow>
+        <cylinderGeometry args={[0.175, 0.182, 0.1, 26]} />
+        <meshStandardMaterial
+          color={cookTone(technique, "#f0e0b0", "#dfb970", "#9a6a34")}
+          roughness={0.75}
+        />
+      </mesh>
+      <mesh position={[0, 0.101, 0]}>
+        <cylinderGeometry args={[0.173, 0.173, 0.004, 26]} />
+        <meshStandardMaterial
+          color={cookTone(technique, "#f6e8c0", "#e8c67e", "#a8763a")}
+          roughness={0.6}
+        />
+      </mesh>
+      <mesh position={[0.015, 0.105, 0]} rotation={[0, 0.6, 0]}>
+        <boxGeometry args={[0.27, 0.002, 0.013]} />
+        <meshStandardMaterial color={INK} roughness={0.8} />
+      </mesh>
+      {[0, 1, 2, 3, 4].map((i) => (
+        <mesh
+          key={i}
+          position={[Math.cos(i * 1.7) * 0.165, 0.054, Math.sin(i * 1.7) * 0.165]}
+          rotation={[0, i, 0]}
+        >
+          <boxGeometry args={[0.026, 0.014, 0.014]} />
+          <meshStandardMaterial
+            color={i % 2 ? "#f2e2b4" : "#e0c07a"}
+            roughness={0.8}
+          />
+        </mesh>
+      ))}
+      {/* the potato and onion, browned into the top face */}
+      {[0, 1, 2, 3, 4, 5].map((i) => (
+        <mesh
+          key={i}
+          position={[
+            Math.cos(i * 2.4 + 0.4) * (0.05 + det(i, 7) * 0.1),
+            0.104,
+            Math.sin(i * 2.4 + 0.4) * (0.05 + det(i, 8) * 0.1),
+          ]}
+          rotation={[0, det(i, 9) * 3, 0]}
+        >
+          <boxGeometry args={[0.02, 0.003, 0.014]} />
+          <meshStandardMaterial
+            color={cookTone(technique, "#e8cf9a", "#c99a56", "#7a5224")}
+            roughness={0.7}
+          />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+/** Spain — prawns curled in a terracotta cazuela of garlic oil. */
+function Gambas({ technique }: { technique: Tech }) {
+  const shrimp = cookTone(technique, "#b8b0a6", "#e8865e", "#b4553a");
+  const head = cookTone(technique, "#c8a07a", "#d96a4a", "#8a3a28");
+  return (
+    <group>
+      <mesh position={[0, 0.037, 0]} castShadow>
+        <cylinderGeometry args={[0.17, 0.148, 0.07, 22]} />
+        <meshStandardMaterial color="#a8563a" roughness={0.8} />
+      </mesh>
+      <mesh position={[0, 0.068, 0]}>
+        <cylinderGeometry args={[0.146, 0.146, 0.008, 22]} />
+        <meshStandardMaterial
+          color={cookTone(technique, "#d8b87a", "#c98a3a", "#8a5a22")}
+          roughness={0.25}
+        />
+      </mesh>
+      {[0, 1, 2, 3, 4].map((i) => {
+        const a = i * 1.26;
+        return (
+          <group
+            key={i}
+            position={[Math.cos(a) * 0.072, 0.078, Math.sin(a) * 0.072]}
+            rotation={[0, a, 0]}
+          >
+            {/* the curl: a wide arc of body, thick enough to read as a prawn */}
+            <mesh rotation={[Math.PI / 2, 0.2, 0]}>
+              <torusGeometry args={[0.038, 0.017, 7, 12, Math.PI * 1.25]} />
+              <meshStandardMaterial color={shrimp} roughness={0.5} />
+            </mesh>
+            <mesh position={[0.05, 0, 0.012]} rotation={[0, 0, 0.5]}>
+              <sphereGeometry args={[0.019, 8, 6]} />
+              <meshStandardMaterial color={head} roughness={0.55} />
+            </mesh>
+            {/* tail fan */}
+            <mesh position={[-0.04, 0, -0.01]} rotation={[0, 0, -0.5]}>
+              <boxGeometry args={[0.024, 0.006, 0.026]} />
+              <meshStandardMaterial color={head} roughness={0.6} />
+            </mesh>
+          </group>
+        );
+      })}
+      {[0, 1, 2, 3, 4].map((i) => (
+        <mesh
+          key={i}
+          position={[Math.cos(i * 2.1) * 0.115, 0.072, Math.sin(i * 2.1) * 0.115]}
+          rotation={[0, i * 2.4, 0.1]}
+        >
+          <boxGeometry args={[0.034, 0.007, 0.014]} />
+          <meshStandardMaterial color="#f2e6c0" roughness={0.6} />
+        </mesh>
+      ))}
+      {[0, 1].map((i) => (
+        <mesh
+          key={i}
+          position={[
+            Math.cos(i * 4.2 + 0.8) * 0.1,
+            0.074,
+            Math.sin(i * 4.2 + 0.8) * 0.1,
+          ]}
+          rotation={[0, i * 2.7, 0]}
+        >
+          <cylinderGeometry args={[0.014, 0.014, 0.005, 8]} />
+          <meshStandardMaterial color={VERMILION} roughness={0.6} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+/** Spain — octopus rounds over potato, oil, a dust of pimentón. */
+function Pulpo({ technique }: { technique: Tech }) {
+  return (
+    <group>
+      <mesh position={[0, 0.016, 0]} castShadow>
+        <cylinderGeometry args={[0.135, 0.13, 0.03, 22]} />
+        <meshStandardMaterial color="#f0e2c0" roughness={0.7} />
+      </mesh>
+      <mesh position={[0, 0.035, 0]} scale={[1, 0.1, 1]}>
+        <sphereGeometry args={[0.132, 18, 8]} />
+        <meshStandardMaterial color="#c98a3a" roughness={0.3} />
+      </mesh>
+      {[0, 1, 2].map((i) => {
+        const a = -0.7 + i * 0.7;
+        return (
+          <group
+            key={i}
+            position={[Math.sin(a) * 0.085, 0.06, Math.cos(a) * 0.085 - 0.01]}
+          >
+            <mesh castShadow>
+              <cylinderGeometry args={[0.054, 0.062, 0.038, 16]} />
+              <meshStandardMaterial
+                color={cookTone(technique, "#a87a8a", "#8a4456", "#5e2e3c")}
+                roughness={0.55}
+              />
+            </mesh>
+            {[0, 1, 2, 3].map((j) => (
+              <mesh
+                key={j}
+                position={[
+                  Math.cos(j * 1.55 + a) * 0.036,
+                  0.021,
+                  Math.sin(j * 1.55 + a) * 0.036,
+                ]}
+              >
+                <sphereGeometry args={[0.007, 6, 6]} />
+                <meshStandardMaterial color="#e8c8c0" roughness={0.6} />
+              </mesh>
+            ))}
+          </group>
+        );
+      })}
+      {[0, 1, 2, 3, 4].map((i) => (
+        <mesh
+          key={i}
+          position={[Math.cos(i * 1.9) * 0.115, 0.036, Math.sin(i * 1.9) * 0.115]}
+        >
+          <boxGeometry args={[0.012, 0.002, 0.009]} />
+          <meshStandardMaterial color="#8a2a1e" roughness={0.8} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+/** France — a whole sole in brown butter, parsley, lemon. */
+function Sole({ technique }: { technique: Tech }) {
+  const fillet = useMemo(() => {
+    const g = new ExtrudeGeometry(fishShape(0.31, 0.12), {
+      depth: 0.05,
+      bevelEnabled: true,
+      bevelThickness: 0.014,
+      bevelSize: 0.014,
+      bevelSegments: 2,
+    });
+    g.translate(0, 0.02, -0.03);
+    return g;
+  }, []);
+  useLayoutEffect(() => () => fillet.dispose(), [fillet]);
+  return (
+    <group>
+      <mesh geometry={fillet} castShadow>
+        <meshStandardMaterial
+          color={cookTone(technique, "#f0dcae", "#d9a85e", "#96683a")}
+          roughness={0.6}
+        />
+      </mesh>
+      {/* nut-brown butter, pooled flat at the fish's near edge */}
+      <mesh position={[-0.04, 0.004, 0.1]} scale={[1.25, 0.05, 0.5]}>
+        <sphereGeometry args={[0.1, 14, 8]} />
+        <meshStandardMaterial color="#96681f" roughness={0.3} />
+      </mesh>
+      {[0, 1, 2, 3, 4, 5].map((i) => (
+        <mesh
+          key={i}
+          position={[
+            Math.cos(i * 1.6) * 0.09,
+            0.088,
+            Math.sin(i * 1.6) * 0.06 + 0.02,
+          ]}
+        >
+          <boxGeometry args={[0.014, 0.003, 0.009]} />
+          <meshStandardMaterial color="#3f6b3a" roughness={0.8} />
+        </mesh>
+      ))}
+      <group position={[0.3, 0.05, 0.13]} rotation={[0.05, 0.3, 0]}>
+        <mesh>
+          <cylinderGeometry args={[0.075, 0.075, 0.03, 16, 1, false, 0, Math.PI / 2]} />
+          <meshStandardMaterial color="#f2dc4e" roughness={0.5} />
+        </mesh>
+        <mesh position={[0, 0.016, 0]} rotation={[Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[0.074, 0.006, 5, 16, Math.PI / 2]} />
+          <meshStandardMaterial color="#f8ec9a" roughness={0.45} />
+        </mesh>
+      </group>
+    </group>
+  );
+}
+
+/** France — béarnaise in a warmed ramekin, tarragon still green. */
+function Bearnaise({ technique }: { technique: Tech }) {
+  const sauce = cookTone(technique, "#e8dcb0", "#efd27a", "#d0a850");
+  return (
+    <group>
+      <mesh position={[0, 0.05, 0]} castShadow>
+        <cylinderGeometry args={[0.125, 0.095, 0.1, 20]} />
+        <meshStandardMaterial color="#efe6d0" roughness={0.5} />
+      </mesh>
+      <mesh position={[0, 0.101, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[0.12, 0.009, 6, 22]} />
+        <meshStandardMaterial color="#f2ead8" roughness={0.5} />
+      </mesh>
+      <mesh position={[0, 0.095, 0]}>
+        <cylinderGeometry args={[0.107, 0.107, 0.006, 20]} />
+        <meshStandardMaterial color={sauce} roughness={0.18} />
+      </mesh>
+      {/* a pale ribbon of the emulsion, just turned */}
+      <mesh position={[0.01, 0.1, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[0.062, 0.006, 5, 18, Math.PI * 1.4]} />
+        <meshStandardMaterial color="#f8e8b0" roughness={0.2} />
+      </mesh>
+      {[0, 1, 2, 3, 4].map((i) => (
+        <mesh
+          key={i}
+          position={[
+            Math.cos(i * 1.9) * 0.07,
+            0.1,
+            Math.sin(i * 1.9) * 0.06,
+          ]}
+          rotation={[0, i, 0]}
+        >
+          <boxGeometry args={[0.014, 0.002, 0.007]} />
+          <meshStandardMaterial color="#3f6b3a" roughness={0.8} />
+        </mesh>
+      ))}
+      <mesh position={[0.07, 0.108, -0.03]} rotation={[0.3, 0.7, 0.4]}>
+        <cylinderGeometry args={[0.002, 0.002, 0.055, 4]} />
+        <meshStandardMaterial color="#4a7a3a" roughness={0.8} />
+      </mesh>
+    </group>
+  );
+}
+
+/** France — a lifted meringue on crème anglaise, caramel threads. */
+function IleFlottante({
+  technique,
+  collapsed,
+}: {
+  technique: Tech;
+  collapsed?: boolean;
+}) {
+  const meringue = cookTone(technique, "#f6efe0", "#fbf7ea", "#e8dcc0");
+  return (
+    <group>
+      <mesh position={[0, 0.019, 0]} castShadow>
+        <cylinderGeometry args={[0.18, 0.16, 0.038, 22]} />
+        <meshStandardMaterial color="#f2ead4" roughness={0.4} />
+      </mesh>
+      <mesh position={[0, 0.04, 0]} scale={[1, 0.06, 1]}>
+        <sphereGeometry args={[0.165, 20, 10]} />
+        <meshStandardMaterial color="#efe0a8" roughness={0.25} />
+      </mesh>
+      <group position={[0, collapsed ? 0.048 : 0.088, 0]}>
+        <mesh scale={[1, collapsed ? 0.32 : 0.85, 1]} castShadow>
+          <sphereGeometry args={[0.095, 18, 12]} />
+          <meshStandardMaterial color={meringue} roughness={0.65} />
+        </mesh>
+        {!collapsed && (
+          <mesh position={[0.02, 0.08, 0]} scale={[1, 0.75, 1]}>
+            <sphereGeometry args={[0.056, 14, 10]} />
+            <meshStandardMaterial color={meringue} roughness={0.65} />
+          </mesh>
+        )}
+      </group>
+      {/* spun caramel, resting on the sauce around the meringue */}
+      {[0, 1].map((i) => (
+        <mesh
+          key={i}
+          position={[0.005, 0.047, 0]}
+          rotation={[Math.PI / 2, 0, i * 1.2]}
+        >
+          <torusGeometry args={[0.115 - i * 0.02, 0.005, 5, 20, Math.PI * 1.35]} />
+          <meshStandardMaterial color="#a86a28" roughness={0.35} />
+        </mesh>
+      ))}
+      {[0, 1, 2].map((i) => (
+        <mesh
+          key={i}
+          position={[Math.cos(i * 2.2) * 0.13, 0.05, Math.sin(i * 2.2) * 0.13]}
+        >
+          <boxGeometry args={[0.016, 0.009, 0.014]} />
+          <meshStandardMaterial color="#b8863a" roughness={0.5} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+/** West Africa — jollof rice, red grains, peas and plantain. */
+function Jollof({ technique }: { technique: Tech }) {
+  const grains = useRef<InstancedMesh>(null);
+  const grainGeo = useMemo(() => new CapsuleGeometry(0.009, 0.026, 3, 5), []);
+  useLayoutEffect(() => () => grainGeo.dispose(), [grainGeo]);
+  const count = 26;
+  useLayoutEffect(() => {
+    const im = grains.current;
+    if (!im) return;
+    const m = new Matrix4();
+    const q = new Quaternion();
+    const e = new Euler();
+    const v = new Vector3();
+    const one = new Vector3(1, 1, 1);
+    for (let i = 0; i < count; i++) {
+      const a = det(i, 1) * Math.PI * 2;
+      const r = 0.03 + det(i, 7) * 0.14;
+      v.set(
+        Math.cos(a) * r,
+        0.05 + det(i, 2) * 0.038,
+        Math.sin(a) * r,
+      );
+      // grains lie across the mound; a few stand, most are strewn flat
+      e.set(1.15 + det(i, 4) * 0.9, det(i, 5) * 3, 1.15 + det(i, 6) * 0.9);
+      q.setFromEuler(e);
+      m.compose(v, q, one);
+      im.setMatrixAt(i, m);
+    }
+    im.instanceMatrix.needsUpdate = true;
+  }, [technique]);
+  return (
+    <group>
+      <mesh
+        position={[0, 0.03, 0]}
+        scale={[1, technique === "over" ? 0.34 : 0.42, 1]}
+        castShadow
+      >
+        <sphereGeometry args={[0.19, 20, 12]} />
+        <meshStandardMaterial
+          color={cookTone(technique, "#e0a070", "#c8562a", "#8a3a1e")}
+          roughness={0.75}
+        />
+      </mesh>
+      <instancedMesh ref={grains} args={[grainGeo, undefined, count]}>
+        <meshStandardMaterial
+          color={cookTone(technique, "#e8b080", "#e06a32", "#9a4422")}
+          roughness={0.7}
+        />
+      </instancedMesh>
+      {[0, 1, 2, 3, 4].map((i) => (
+        <mesh
+          key={i}
+          position={[
+            Math.cos(i * 1.9 + 0.4) * (0.07 + det(i, 11) * 0.04),
+            0.096,
+            Math.sin(i * 1.9 + 0.4) * (0.07 + det(i, 12) * 0.04),
+          ]}
+        >
+          <sphereGeometry args={[0.013, 8, 6]} />
+          <meshStandardMaterial color="#4a7a3a" roughness={0.7} />
+        </mesh>
+      ))}
+      {[0, 1].map((i) => (
+        <mesh
+          key={i}
+          position={[
+            Math.cos(i * 2.8 + 1.6) * 0.065,
+            0.1,
+            Math.sin(i * 2.8 + 1.6) * 0.065,
+          ]}
+        >
+          <boxGeometry args={[0.016, 0.011, 0.016]} />
+          <meshStandardMaterial color="#e8842a" roughness={0.7} />
+        </mesh>
+      ))}
+      <mesh position={[0.165, 0.02, 0.12]} rotation={[0, 0.7, 0.2]}>
+        <cylinderGeometry args={[0.052, 0.052, 0.018, 14]} />
+        <meshStandardMaterial color="#d8a03a" roughness={0.6} />
+      </mesh>
+    </group>
+  );
+}
+
+/** West Africa — egusi in a clay bowl, a red oil line, fufu alongside. */
+function Egusi({ technique }: { technique: Tech }) {
+  return (
+    <group>
+      <mesh position={[0, 0.039, 0]} castShadow>
+        <cylinderGeometry args={[0.165, 0.132, 0.078, 20]} />
+        <meshStandardMaterial color="#5e3a24" roughness={0.8} />
+      </mesh>
+      <mesh position={[0, 0.076, 0]}>
+        <cylinderGeometry args={[0.143, 0.143, 0.008, 20]} />
+        <meshStandardMaterial
+          color={cookTone(technique, "#d8c88a", "#c9a83e", "#8a6a24")}
+          roughness={0.35}
+        />
+      </mesh>
+      <mesh position={[0, 0.081, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[0.132, 0.009, 6, 26]} />
+        <meshStandardMaterial color="#a8421e" roughness={0.3} />
+      </mesh>
+      {[0, 1, 2].map((i) => (
+        <mesh
+          key={i}
+          position={[Math.cos(i * 2.2) * 0.065, 0.084, Math.sin(i * 2.2) * 0.055]}
+        >
+          <boxGeometry args={[0.024, 0.012, 0.018]} />
+          <meshStandardMaterial color="#6a3a22" roughness={0.6} />
+        </mesh>
+      ))}
+      {[0, 1, 2].map((i) => (
+        <mesh
+          key={i}
+          position={[Math.cos(i * 2.1 + 1) * 0.1, 0.086, Math.sin(i * 2.1 + 1) * 0.07]}
+          rotation={[0, i, 0]}
+        >
+          <boxGeometry args={[0.034, 0.004, 0.016]} />
+          <meshStandardMaterial color="#3a5a2a" roughness={0.8} />
+        </mesh>
+      ))}
+      <mesh position={[-0.18, 0.032, 0.13]} scale={[1, 0.55, 1]}>
+        <sphereGeometry args={[0.078, 14, 10]} />
+        <meshStandardMaterial color="#f2ecd8" roughness={0.85} />
+      </mesh>
+    </group>
+  );
+}
+
+/** West Africa — suya skewers, charred chunks and yaji dust. */
+function Suya({ technique }: { technique: Tech }) {
+  const meat = cookTone(technique, "#a87a5a", "#6e3a24", "#3a2218");
+  return (
+    <group>
+      {[0, 1].map((k) => (
+        <group
+          key={k}
+          position={[0, 0.034 + k * 0.014, 0]}
+          rotation={[0, -0.62 + k * 1.16, 0]}
+        >
+          <mesh rotation={[0, 0, Math.PI / 2]}>
+            <cylinderGeometry args={[0.008, 0.008, 0.38, 6]} />
+            <meshStandardMaterial color="#c9a878" roughness={0.9} />
+          </mesh>
+          {[-0.105, 0, 0.105].map((x, i) => (
+            <mesh key={i} position={[x, 0, 0]} rotation={[0, i * 0.6, 0]}>
+              <boxGeometry args={[0.065, 0.055, 0.058]} />
+              <meshStandardMaterial color={meat} roughness={0.7} />
+            </mesh>
+          ))}
+        </group>
+      ))}
+      {[0, 1, 2, 3, 4, 5].map((i) => (
+        <mesh
+          key={i}
+          position={[
+            Math.cos(i * 1.5) * (0.12 + det(i, 13) * 0.05),
+            0.009,
+            Math.sin(i * 1.5) * (0.09 + det(i, 14) * 0.05),
+          ]}
+        >
+          <sphereGeometry args={[0.007, 6, 6]} />
+          <meshStandardMaterial color="#8a3418" roughness={0.8} />
+        </mesh>
+      ))}
+      {[0, 1, 2].map((i) => (
+        <mesh
+          key={i}
+          position={[
+            Math.cos(i * 2.3 + 0.6) * 0.135,
+            0.012,
+            Math.sin(i * 2.3 + 0.6) * 0.11,
+          ]}
+          rotation={[0.2, i, 0]}
+        >
+          <boxGeometry args={[0.058, 0.003, 0.014]} />
+          <meshStandardMaterial color="#efe8e0" roughness={0.7} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+/** Japan — three nigiri on slate, laid once. */
+function Nigiri({ technique }: { technique: Tech }) {
+  const rice = cookTone(technique, "#ddd2b8", "#f6f0dc", "#e0d4b0");
+  const fish = ["#e88a6a", "#f0d2ba", "#b04a3a"];
+  return (
+    <group>
+      <mesh position={[0, 0.008, 0]} castShadow>
+        <boxGeometry args={[0.34, 0.014, 0.18]} />
+        <meshStandardMaterial color="#2b2b30" roughness={0.6} />
+      </mesh>
+      {[-0.11, 0, 0.11].map((x, i) => (
+        <group key={x} position={[x, 0.015, 0]} rotation={[0, (i - 1) * 0.12, 0]}>
+          <mesh position={[0, 0.024, 0]} rotation={[0, 0, Math.PI / 2]}>
+            <capsuleGeometry args={[0.026, 0.05, 4, 8]} />
+            <meshStandardMaterial color={rice} roughness={0.7} />
+          </mesh>
+          <mesh position={[0, 0.052, 0]} scale={[1, 0.35, 0.8]}>
+            <boxGeometry args={[0.095, 0.03, 0.056]} />
+            <meshStandardMaterial
+              color={cookTone(technique, "#f0d8cc", fish[i], "#8a3a30")}
+              roughness={0.45}
+            />
+          </mesh>
+          {i === 1 && (
+            <mesh position={[0, 0.054, 0]}>
+              <boxGeometry args={[0.026, 0.026, 0.062]} />
+              <meshStandardMaterial color="#1d2a22" roughness={0.8} />
+            </mesh>
+          )}
+        </group>
+      ))}
+      <mesh position={[0.16, 0.02, -0.05]}>
+        <sphereGeometry args={[0.014, 8, 8]} />
+        <meshStandardMaterial color="#7aa03a" roughness={0.8} />
+      </mesh>
+      <mesh position={[0.16, 0.018, 0.05]} rotation={[Math.PI / 2, 0, 0.4]}>
+        <torusGeometry args={[0.02, 0.006, 5, 10, Math.PI * 1.4]} />
+        <meshStandardMaterial color="#e8a8b0" roughness={0.7} />
+      </mesh>
+    </group>
+  );
+}
+
+/** Japan — chawanmushi: a trembling custard under shrimp and ginkgo. */
+function Chawanmushi({ technique }: { technique: Tech }) {
+  return (
+    <group>
+      <mesh position={[0, 0.05, 0]} castShadow>
+        <cylinderGeometry args={[0.1, 0.078, 0.1, 20]} />
+        <meshStandardMaterial color="#333844" roughness={0.45} />
+      </mesh>
+      <mesh position={[0, 0.1, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[0.098, 0.009, 6, 22]} />
+        <meshStandardMaterial color="#454a58" roughness={0.5} />
+      </mesh>
+      <mesh position={[0, 0.094, 0]}>
+        <cylinderGeometry args={[0.092, 0.092, 0.006, 20]} />
+        <meshStandardMaterial
+          color={cookTone(technique, "#f0e8c8", "#f2e6a8", "#c8b878")}
+          roughness={0.2}
+        />
+      </mesh>
+      <mesh position={[-0.02, 0.102, 0]} rotation={[Math.PI / 2, 0, 0.4]}>
+        <torusGeometry args={[0.03, 0.009, 6, 12, Math.PI * 1.2]} />
+        <meshStandardMaterial color="#e8866a" roughness={0.5} />
+      </mesh>
+      {[0.035, 0.052].map((x, i) => (
+        <mesh key={i} position={[x, 0.102, 0.012 - i * 0.024]}>
+          <sphereGeometry args={[0.012, 8, 8]} />
+          <meshStandardMaterial color="#d8c06a" roughness={0.6} />
+        </mesh>
+      ))}
+      <mesh position={[0.01, 0.108, -0.034]} rotation={[0.4, 0.8, 0.2]}>
+        <boxGeometry args={[0.05, 0.003, 0.018]} />
+        <meshStandardMaterial color="#3f7a3a" roughness={0.7} />
+      </mesh>
+      {technique === "over" &&
+        [0, 1, 2].map((i) => (
+          <mesh
+            key={i}
+            position={[Math.cos(i * 2.1) * 0.055, 0.098, Math.sin(i * 2.1) * 0.045]}
+          >
+            <sphereGeometry args={[0.007, 6, 6]} />
+            <meshStandardMaterial color="#b8a878" roughness={0.5} />
+          </mesh>
+        ))}
+    </group>
+  );
+}
+
+/** Japan — miso black cod, lacquered glaze, ginger and shiso. */
+function MisoCod({ technique }: { technique: Tech }) {
+  const fillet = useMemo(() => {
+    const g = new ExtrudeGeometry(fishShape(0.25, 0.13), {
+      depth: 0.06,
+      bevelEnabled: true,
+      bevelThickness: 0.015,
+      bevelSize: 0.015,
+      bevelSegments: 2,
+    });
+    g.translate(0, 0.02, -0.03);
+    return g;
+  }, []);
+  useLayoutEffect(() => () => fillet.dispose(), [fillet]);
+  return (
+    <group>
+      <mesh geometry={fillet} castShadow>
+        <meshStandardMaterial
+          color={cookTone(technique, "#a87a52", "#6e3c1e", "#2e1a10")}
+          roughness={0.35}
+          metalness={0.05}
+        />
+      </mesh>
+      {/* glaze, pooled thin at the front edge */}
+      <mesh position={[0.04, 0.004, 0.19]} scale={[1, 0.06, 0.4]}>
+        <sphereGeometry args={[0.12, 14, 8]} />
+        <meshStandardMaterial color="#8a4a1c" roughness={0.25} />
+      </mesh>
+      {[0, 1].map((i) => (
+        <mesh
+          key={i}
+          position={[-0.2 + i * 0.022, 0.024, 0.1]}
+          rotation={[Math.PI / 2, 0, 0.3 + i]}
+          scale={1 - i * 0.2}
+        >
+          <torusGeometry args={[0.024, 0.006, 5, 10, Math.PI * 1.3]} />
+          <meshStandardMaterial color="#e8a8b0" roughness={0.7} />
+        </mesh>
+      ))}
+      <mesh position={[0.17, 0.014, -0.11]} rotation={[0, 0.6, 0]}>
+        <boxGeometry args={[0.08, 0.003, 0.06]} />
+        <meshStandardMaterial color="#3f6b3a" roughness={0.7} />
+      </mesh>
+      {[0, 1, 2].map((i) => (
+        <mesh
+          key={i}
+          position={[Math.cos(i * 2.4) * 0.09, 0.075, Math.sin(i * 2.4) * 0.05]}
+        >
+          <sphereGeometry args={[0.0045, 6, 6]} />
+          <meshStandardMaterial color="#f0e8d0" roughness={0.6} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
 function Fallback({ quality }: { quality: number }) {
   return (
     <group>
@@ -1095,6 +1771,33 @@ export default function FoodModel({
       />
     ) : dish === "Tart of the day" ? (
       <Tart technique={technique} collapsed={eff.structure === "collapsed"} />
+    ) : dish === "Tortilla de patatas" ? (
+      <Tortilla technique={technique} />
+    ) : dish === "Gambas al ajillo" ? (
+      <Gambas technique={technique} />
+    ) : dish === "Pulpo a la gallega" ? (
+      <Pulpo technique={technique} />
+    ) : dish === "Sole meunière" ? (
+      <Sole technique={technique} />
+    ) : dish === "Sauce béarnaise" ? (
+      <Bearnaise technique={technique} />
+    ) : dish === "Île flottante" ? (
+      <IleFlottante
+        technique={technique}
+        collapsed={eff.structure === "collapsed"}
+      />
+    ) : dish === "Jollof rice" ? (
+      <Jollof technique={technique} />
+    ) : dish === "Egusi" ? (
+      <Egusi technique={technique} />
+    ) : dish === "Suya skewers" ? (
+      <Suya technique={technique} />
+    ) : dish === "Omakase nigiri" ? (
+      <Nigiri technique={technique} />
+    ) : dish === "Chawanmushi" ? (
+      <Chawanmushi technique={technique} />
+    ) : dish === "Miso black cod" ? (
+      <MisoCod technique={technique} />
     ) : (
       <Fallback quality={quality} />
     );

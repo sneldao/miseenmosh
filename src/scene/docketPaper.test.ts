@@ -89,6 +89,14 @@ describe("docket paper", () => {
     expect(stats.fillText).toBeLessThanOrEqual(4 + 4);
   });
 
+  it("marks the visiting chef's dockets and numbers the omakase course", () => {
+    const { ctx, stats } = makeCtx();
+    paintDocketFields(ctx, { ...TICKET, beat: true, course: 2 });
+    // station stripe, age gutter, gold edge, course box
+    expect(stats.fillRect).toBe(4);
+    expect(stats.texts).toContain("N°2");
+  });
+
   it("paints the positional digit on its own canvas, as one box and one glyph", () => {
     const { ctx, stats } = makeCtx();
     paintDocketDigit(ctx, 3);

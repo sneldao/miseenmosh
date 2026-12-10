@@ -40,6 +40,47 @@
       "max": 60,
       "scoreLabel": "Stars",
       "format": "integer"
+    },
+    {
+      "key": "themed_stars",
+      "order": "desc",
+      "label": "Guest Chef — best night",
+      "min": 0,
+      "max": 5,
+      "scoreLabel": "Stars",
+      "format": "integer",
+      "keep": "best",
+      "columns": [
+        {
+          "key": "nods",
+          "label": "Chef's nod",
+          "min": 0,
+          "max": 1,
+          "format": "integer"
+        }
+      ],
+      "variants": [
+        {
+          "key": "cuisine",
+          "label": "Cuisine",
+          "values": [
+            { "key": "spanish", "label": "Spanish" },
+            { "key": "french", "label": "French" },
+            { "key": "west-african", "label": "West African" },
+            { "key": "japanese", "label": "Japanese" }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "season_tour",
+      "order": "desc",
+      "label": "Season tour — stars across guest chefs",
+      "scoreLabel": "Stars",
+      "format": "integer",
+      "keep": "career",
+      "from": "themed_stars",
+      "scoreAgg": "sum"
     }
   ],
   "achievements": [
@@ -57,6 +98,56 @@
       "id": "house_legend",
       "title": "House Legend",
       "description": "Win the residency with 200+ lifetime ego."
+    },
+    {
+      "id": "tourist",
+      "title": "Booked by the Chef",
+      "description": "Finish a guest-chef night."
+    },
+    {
+      "id": "nod_of_the_pass",
+      "title": "The Nod",
+      "description": "Earn a visiting chef's nod at the review."
+    },
+    {
+      "id": "one_bite_each",
+      "title": "One Bite Each",
+      "description": "Spain: twelve warm plates and no table left waiting."
+    },
+    {
+      "id": "seasoned_traveller",
+      "title": "Seasoned Traveller",
+      "description": "Play all four guest-chef nights in one season."
+    },
+    {
+      "id": "the_quiet_room",
+      "title": "The Quiet Room",
+      "description": "Japan: nothing sent back, nothing complained about, nothing shouted."
+    },
+    {
+      "id": "thirty_covers",
+      "title": "Thirty Covers",
+      "description": "Serve thirty tables on a single guest-chef night."
+    },
+    {
+      "id": "sauce_alchemist",
+      "title": "Sauce Alchemist",
+      "description": "Save a split sauce on a guest-chef night."
+    },
+    {
+      "id": "sent_back_the_master",
+      "title": "Nothing Sent Back",
+      "description": "France: clear eighty on every guest plate without one send-back."
+    },
+    {
+      "id": "the_notebook",
+      "title": "The Notebook",
+      "description": "Fill every page of the Order Book in one season."
+    },
+    {
+      "id": "chefs_table",
+      "title": "Chef's Table",
+      "description": "Host all four visiting chefs in one season and keep every nod."
     }
   ],
   "players": {

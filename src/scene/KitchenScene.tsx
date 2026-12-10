@@ -7,6 +7,7 @@ import Cloche from "./Cloche";
 import BackgroundCrew from "./BackgroundCrew";
 import Steam from "./Steam";
 import HangingPans from "./HangingPans";
+import RoomUpgrades from "./RoomUpgrades";
 import MeshyProp from "./MeshyProp";
 import RodinProp from "./RodinProp";
 import { useTexture } from "@react-three/drei";
@@ -937,6 +938,11 @@ export default function KitchenScene() {
           pot-wash, and the pan rail that fills the empty band above the arch */}
       <Steam />
       <HangingPans />
+      {/* the room remembers: one upgrade per visiting-chef night, kept for
+          the rest of the career (career.decor) — azulejo, copper, kente,
+          noren. Mounted outside the line group: decor is the room's, not
+          the staging's. */}
+      <RoomUpgrades />
       <RailDockets />
       <PassPrinter />
       <SpeechBubble />

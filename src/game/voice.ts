@@ -181,6 +181,7 @@ function playBakedFile(
   file: string,
   deadKey: string,
   cache: (v: BakedVoice) => void,
+  onDone?: () => void,
 ): boolean {
   if (!enabled || isMasterMuted() || namedDead.has(deadKey)) {
     lastBakedFailure = !enabled
@@ -213,6 +214,21 @@ function playBakedFile(
         ? v.el.duration
         : 1.65;
     duckAmbience(dur + 0.35);
+    if (onDone) {
+      // fired exactly once: playback can end, fail, or be stopped under the
+      // chain, and the caller is a script beat that must not hang either way
+      let fired = false;
+      const fire = () => {
+        if (fired) return;
+        fired = true;
+        try {
+          onDone();
+        } catch {}
+      };
+      v.el.addEventListener("ended", fire, { once: true });
+      if (typeof window !== "undefined")
+        window.setTimeout(fire, (dur + 0.8) * 1000);
+    }
     void v.el.play().catch(() => {});
     lastBakedFailure = null;
     return true;
@@ -247,9 +263,9 @@ function say(
     seed?: number;
     onEnd?: () => void;
   } = {},
-) {
+): boolean {
   const s = synth();
-  if (!s) return;
+  if (!s) return false;
   try {
     // one line at a time — the pass talks over itself otherwise
     if (s.speaking) s.cancel();
@@ -270,8 +286,10 @@ function say(
       };
     }
     s.speak(u);
+    return true;
   } catch {
     /* voice is texture, never load-bearing */
+    return false;
   }
 }
 
@@ -435,6 +453,102 @@ function stopChatterNow() {
  *  stay written — only the fixed strings earn Petra's voice out loud. */
 export function speakBaked(text: string) {
   playBakedByName(text.trim());
+}
+
+// --- visiting chefs: the Order Book speaks --------------------------------
+// Six takes per chef, baked by scripts/elevenlabs-chefs.mjs from the exact
+// season.ts strings. Keyed by chef id + phase rather than text so the same
+// take covers the briefing and the pass; a missing file falls back to the
+// platform synth reading the native line.
+export type ChefPhase = "demand" | "call" | "kept" | "lost" | "nod" | "miss";
+
+const CHEF_FILES: Record<string, Record<ChefPhase, string>> = {
+  carmen: {
+    demand: "voice/chef-carmen-demand.mp3",
+    call: "voice/chef-carmen-call.mp3",
+    kept: "voice/chef-carmen-kept.mp3",
+    lost: "voice/chef-carmen-lost.mp3",
+    nod: "voice/chef-carmen-nod.mp3",
+    miss: "voice/chef-carmen-miss.mp3",
+  },
+  laurent: {
+    demand: "voice/chef-laurent-demand.mp3",
+    call: "voice/chef-laurent-call.mp3",
+    kept: "voice/chef-laurent-kept.mp3",
+    lost: "voice/chef-laurent-lost.mp3",
+    nod: "voice/chef-laurent-nod.mp3",
+    miss: "voice/chef-laurent-miss.mp3",
+  },
+  adaeze: {
+    demand: "voice/chef-adaeze-demand.mp3",
+    call: "voice/chef-adaeze-call.mp3",
+    kept: "voice/chef-adaeze-kept.mp3",
+    lost: "voice/chef-adaeze-lost.mp3",
+    nod: "voice/chef-adaeze-nod.mp3",
+    miss: "voice/chef-adaeze-miss.mp3",
+  },
+  kenji: {
+    demand: "voice/chef-kenji-demand.mp3",
+    call: "voice/chef-kenji-call.mp3",
+    kept: "voice/chef-kenji-kept.mp3",
+    lost: "voice/chef-kenji-lost.mp3",
+    nod: "voice/chef-kenji-nod.mp3",
+    miss: "voice/chef-kenji-miss.mp3",
+  },
+};
+
+const CHEF_SYNTH: Record<string, { pitch: number; rate: number; seed: number }> = {
+  carmen: { pitch: 1.06, rate: 1.02, seed: 11 },
+  laurent: { pitch: 0.9, rate: 0.96, seed: 12 },
+  adaeze: { pitch: 0.95, rate: 0.99, seed: 13 },
+  kenji: { pitch: 1.0, rate: 0.95, seed: 14 },
+};
+
+/** A visiting chef's line: baked take first (native voice), the synth's
+ *  reading of the same native text as the fallback. `voice` is the chef id
+ *  season.ts carries ("carmen" | "laurent" | "adaeze" | "kenji"). */
+export function speakChef(voice: string, phase: ChefPhase, text: string) {
+  const file = CHEF_FILES[voice]?.[phase];
+  if (
+    file &&
+    playBakedFile(file, `chef-${voice}-${phase}`, (v) => {
+      namedBaked[`chef-${voice}-${phase}`] = v;
+    })
+  )
+    return;
+  say(text.slice(0, 140), { ...(CHEF_SYNTH[voice] ?? { pitch: 1, rate: 1, seed: 9 }) });
+}
+
+/** The same line, then a beat: the review's verdict hands the room to the
+ *  critic when the take ends, so two voices never talk over each other. If
+ *  voice is off (or mute, or no synth and no file) the beat runs at once —
+ *  the read-out is never gated on a voice. */
+export function speakChefThen(
+  voice: string,
+  phase: ChefPhase,
+  text: string,
+  after: () => void,
+) {
+  const file = CHEF_FILES[voice]?.[phase];
+  if (
+    file &&
+    playBakedFile(
+      file,
+      `chef-${voice}-${phase}`,
+      (v) => {
+        namedBaked[`chef-${voice}-${phase}`] = v;
+      },
+      after,
+    )
+  )
+    return;
+  if (
+    !say(text.slice(0, 140), {
+      ...(CHEF_SYNTH[voice] ?? { pitch: 1, rate: 1, seed: 9 }),
+      onEnd: after,
+    })
+  )
+    after();
 }
 
 let reviewTimer: number | null = null;

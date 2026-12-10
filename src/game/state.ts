@@ -2,8 +2,15 @@ import { create } from "zustand";
 import { useStoreWithEqualityFn } from "zustand/traditional";
 import { mulberry32, daySeed } from "./seed";
 import { sfx, unlockAudio, setMasterMuted } from "./sound";
-import { speakBaked, speakChatter, speakChatterAnswer, speakChorus, speakLine, speakReview } from "./voice";
+import { speakBaked, speakChatter, speakChatterAnswer, speakChef, speakChefThen, speakChorus, speakLine, speakReview } from "./voice";
 import { initOg, submitBoard, unlockAch, trackEvent } from "./og";
+import {
+  earnsNod,
+  isCuisine,
+  themeForNight,
+  type BeatKind,
+  type CuisineId,
+} from "./season";
 import {
   CHEF_BARKS,
   STATION_BARKS,
@@ -150,6 +157,10 @@ export interface Ticket {
   lesson?: "split-jus" | "first-sauce" | "opening-judgment";
   /** the chef put eyes on this plate before judging — false makes a serve a blind bet */
   inspected?: boolean;
+  /** one of the visiting chef's exam dockets — the round, the long table, the omakase */
+  beat?: boolean;
+  /** omakase course number, 1–3: served in order or the exam is missed */
+  course?: number;
 }
 
 export interface Cook {
@@ -177,6 +188,25 @@ export type GuestKind = "critic" | "press" | "regulars" | "couple" | "walkin";
 export type Stance = "sinks" | "sauce" | "pass" | "room";
 /** the line, left to right: pot-wash, the pan, the pass, the door */
 export const STANCE_ORDER: Stance[] = ["sinks", "sauce", "pass", "room"];
+
+/** the visiting chef's one authored exam: called mid-service, kept or missed */
+export interface ThemePlay {
+  cuisine: CuisineId;
+  beat: BeatKind;
+  state: "armed" | "open" | "kept" | "lost";
+  /** serviceTime the dockets landed — -1 while armed */
+  at: number;
+  /** serviceTime the exam closes; expiry is a miss */
+  until: number;
+  /** the exam's own dockets, in call order */
+  ids: number[];
+  /** tables the exam sits at: one long table, or three for a round */
+  tables: number[];
+  /** what has gone out, in serve order — done dockets are pruned at tick, so
+   *  the exam keeps its own receipt for the together-window and the sequence */
+  served: { id: number; at: number; course?: number }[];
+  resolvedAt?: number;
+}
 
 export interface Guest {
   id: number;
@@ -240,6 +270,10 @@ export interface Review {
   cover?: string;
   /** the press headline — names the night, not the numbers */
   headline?: string;
+  /** guest-chef night: the visitor's line at close */
+  themeLine?: string;
+  /** the visitor gave the nod — the night's own win condition */
+  chefNod?: boolean;
 }
 
 const DISHES: { name: string; station: number }[] = [
@@ -271,6 +305,16 @@ const STATION_PAN = [-0.6, 0, 0.6];
 /** pan a table's business across the room: tables 10–14, left to right */
 function tablePan(table: number): number {
   return Math.max(-1, Math.min(1, ((table - 12) / 2) * 0.7));
+}
+
+/** a fair shuffle for the tables a guest chef's round is spread across */
+function shuffledTables(tables: number[], rng: () => number): number[] {
+  const a = [...tables];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
 }
 
 const NEW_BLOOD = ["RUE", "MAGS", "OTIS", "LEN", "VIV", "COLE", "IDA", "THOM"];
@@ -312,6 +356,11 @@ const LIVE_CAP_BY_NIGHT = [4, 5, 6, 7, 8, 9, 9, 9, 9];
 export function liveCapFor(night: number): number {
   const i = Math.min(LIVE_CAP_BY_NIGHT.length - 1, Math.max(0, night - 1));
   return LIVE_CAP_BY_NIGHT[i];
+}
+/** the rail the visiting chef asks for — capped by what the scene can carry */
+export function themedLiveCap(night: number): number {
+  const delta = themeForNight(night)?.pass.liveCapDelta ?? 0;
+  return Math.max(1, Math.min(MAX_LIVE_DOCKETS, liveCapFor(night) + delta));
 }
 /** the most dockets the rail can ever carry — the scene lays the rail out for
  *  this many slots, so a change here needs the rail's pitch changed with it */
@@ -484,6 +533,15 @@ export interface Career {
   };
   /** last night the kitchen book was opened — unread mornings carry the badge */
   bookSeenNight?: number;
+  /** the Order Book: every guest-chef night played, in order — the notebook's spine */
+  seasonLog?: {
+    night: number;
+    cuisine: CuisineId;
+    stars: number;
+    nod: boolean;
+  }[];
+  /** the room remembers: themes whose permanent decor upgrade is installed */
+  decor?: CuisineId[];
 }
 
 export interface Feud {
@@ -771,6 +829,8 @@ interface PlateCtx {
   simmer: boolean;
   /** the brigade is flying: favourites land harder (+2) */
   flying: boolean;
+  /** Laurent's reduction was saved: the night's sauces carry (+4 all night) */
+  themeSauceKept?: boolean;
 }
 
 /** Shared by the auto-complete in tick() and the early fire in firePlate():
@@ -817,6 +877,11 @@ function finishPlating(
   const edgeBonus = ctx.simmer ? 4 : 0;
   // the split sauce: whisked back (+6) or gone out broken (−8)
   const sauceBonus = t.sauce === "saved" ? 6 : t.sauce === "split" ? -8 : 0;
+  // a visiting chef's standard lifts the room: the night's quality floor moves,
+  // and a reduction saved mid-service lifts every sauce that follows it
+  const themeBonus =
+    (themeForNight(ctx.career.night)?.pass.qualityBonus ?? 0) +
+    (ctx.themeSauceKept ? 4 : 0);
   // authored teaching ticket: the first split sauce arrives broken unless
   // the player has already asked for it to be remade
   const raw =
@@ -842,6 +907,7 @@ function finishPlating(
               searBonus +
               edgeBonus +
               sauceBonus +
+              themeBonus +
               (rng() - 0.5) * 30,
           ),
         );
@@ -965,6 +1031,8 @@ interface GameState {
   request: ServiceRequest | null;
   /** split-sauce event on a plating ticket: WHISK (M) it back */
   sauce: { ticketId: number; until: number } | null;
+  /** guest-chef night: the visiting chef's one authored exam */
+  themePlay: ThemePlay | null;
   /** champagne comped mid-service: once, and the room exhales */
   comped: boolean;
   /** the Kid noticed the red eye (critic cam counterplay, N9) */
@@ -1144,6 +1212,8 @@ interface GameState {
   turnPlate: (delta: number) => void;
   eightySix: () => void;
   whisk: () => void;
+  /** guest-chef exam: walk to the sauce station and save Laurent's reduction */
+  tendSauce: () => void;
   shooRunner: () => void;
   declineRequest: () => void;
   compTable: () => void;
@@ -1360,6 +1430,33 @@ function spawnTicket(
     byChef: false,
     quality: -1,
     verdict: null,
+  };
+}
+
+/** the visiting chef's own dockets: signature plates, stations spread 0–2,
+ *  numbered when the exam is an omakase sequence */
+function beatTicket(
+  table: number,
+  dish: string,
+  station: number,
+  course?: number,
+): Ticket {
+  return {
+    id: nextId++,
+    dish,
+    table,
+    station: station % 3,
+    age: 0,
+    state: "rail",
+    plateAt: 0,
+    plateDur: 0,
+    sear: null,
+    sauce: null,
+    byChef: false,
+    quality: -1,
+    verdict: null,
+    beat: true,
+    ...(course ? { course } : {}),
   };
 }
 
@@ -1594,6 +1691,35 @@ function cleanCareer(c: Career): Career {
   ) {
     out = dropOptional(out, "table101Memory");
   }
+  const log = out.seasonLog;
+  if (
+    log !== undefined &&
+    !(
+      Array.isArray(log) &&
+      log.length <= MAX_NIGHTS &&
+      log.every(
+        (e) =>
+          isRecord(e) &&
+          isNight(e.night) &&
+          isCuisine(e.cuisine) &&
+          isScore(e.stars) &&
+          typeof e.nod === "boolean",
+      )
+    )
+  ) {
+    out = dropOptional(out, "seasonLog");
+  }
+  const decor = out.decor;
+  if (
+    decor !== undefined &&
+    !(
+      Array.isArray(decor) &&
+      decor.length <= 4 &&
+      decor.every((d) => isCuisine(d))
+    )
+  ) {
+    out = dropOptional(out, "decor");
+  }
   return out;
 }
 
@@ -1801,6 +1927,7 @@ export const useGame = create<GameState>((set, get) => ({
   runner: null,
   request: null,
   sauce: null,
+  themePlay: null,
   comped: false,
   kidNoticed: false,
   madameNodded: false,
@@ -2164,13 +2291,20 @@ export const useGame = create<GameState>((set, get) => ({
       : null;
     if (recipe) opening.push(authoredTicket("Beef Wellington", regularsTable));
     saveCareer(careerNext, s.cooks);
+    const theme = themeForNight(career.night);
+    // the booking's demand arrives over the slam, not under it
+    if (theme && typeof window !== "undefined")
+      window.setTimeout(
+        () => speakChef(theme.chef.voice, "demand", theme.chef.demandNative),
+        900,
+      );
     set({
       phase: "service",
       rng,
       guests,
       career: careerNext,
       sideFlags: {},
-      spawnMul: v.spawnMul,
+      spawnMul: v.spawnMul * (theme?.pass.spawnMul ?? 1),
       tellMul: v.tellMul,
       // cooks persist across nights — they rest a little, they don't forget
       cooks: roster.map((c) =>
@@ -2211,6 +2345,16 @@ export const useGame = create<GameState>((set, get) => ({
               text: CRITICS[persona].introduction,
               kind: "drama",
             },
+            ...(theme
+              ? [
+                  {
+                    id: feedId++,
+                    text: `GUEST CHEF — ${theme.chef.name}, ${theme.chef.origin}. “${theme.chef.demandNative}” ${theme.chef.demandSub} ${theme.twist.toUpperCase()}.`,
+                    kind: "drama" as const,
+                    who: theme.chef.name,
+                  },
+                ]
+              : []),
             ...(side
               ? [
                   {
@@ -2369,6 +2513,18 @@ export const useGame = create<GameState>((set, get) => ({
       runner: null,
       request: openingRequest,
       sauce: null,
+      themePlay: theme
+        ? {
+            cuisine: theme.id,
+            beat: theme.beat.kind,
+            state: "armed",
+            at: -1,
+            until: -1,
+            ids: [],
+            tables: [],
+            served: [],
+          }
+        : null,
       comped: false,
       kidNoticed: false,
       madameNodded: false,
@@ -3198,6 +3354,7 @@ export const useGame = create<GameState>((set, get) => ({
     let stance = s.stance;
     let dessertDone = s.dessertDone;
     let sauce = s.sauce;
+    let themePlay = s.themePlay;
     let request = s.request;
     let runner = s.runner;
     let events = s.events;
@@ -3262,6 +3419,7 @@ export const useGame = create<GameState>((set, get) => ({
     let selectedTicketId = s.selectedTicketId;
     let drownTil = s.drownTil;
     let inspecting = s.inspecting;
+    const themeTtlMul = themeForNight(s.career.night)?.pass.ttlMul ?? 1;
     for (const t of s.tickets) {
       if (t.state === "done") continue;
       const age = t.age + dt;
@@ -3275,7 +3433,9 @@ export const useGame = create<GameState>((set, get) => ({
         t101ttl >= 0 && t.table === t101ttl && harsh101
           ? ritualTtl + (s.moved101 ? 10 : 0)
           : TICKET_TTL;
-      const ttl = s.career.mutator === "short_fuse" ? baseTtl * 0.8 : baseTtl;
+      const ttl =
+        (s.career.mutator === "short_fuse" ? baseTtl * 0.8 : baseTtl) *
+        themeTtlMul;
       if (age > ttl) {
         expiredIds.add(t.id);
         // the regulars forgive — twice on dessert-on-the-house nights
@@ -3369,6 +3529,9 @@ export const useGame = create<GameState>((set, get) => ({
             simmer:
               !!cook && !cook.walkedOut && !cook.burning && cook.overloadT > 5,
             flying,
+            themeSauceKept:
+              s.themePlay?.beat === "reduction" &&
+              s.themePlay.state === "kept",
           },
         );
         if (sauce?.ticketId === t.id) sauce = null; // plated out from under it
@@ -3768,7 +3931,7 @@ export const useGame = create<GameState>((set, get) => ({
     }
 
     const live = tickets.filter((t) => t.state !== "done").length;
-    const liveCap = liveCapFor(s.career.night);
+    const liveCap = themedLiveCap(s.career.night);
 
     // --- dessert course: one-time stampede, then faster printer ---
     if (!dessertDone && serviceTime >= DESSERT_AT) {
@@ -3783,6 +3946,133 @@ export const useGame = create<GameState>((set, get) => ({
       const room = Math.max(0, liveCap - live);
       for (let i = 0; i < Math.min(3, room); i++)
         tickets.push(spawnTicket(rng, criticTable, s.career.restedDish));
+    }
+
+    // --- the visiting chef's exam: one authored beat, called mid-service ---
+    // The booking is not just a multiplier. Once a night the guest chef asks
+    // for something only hands can answer — a round across three tables, a
+    // reduction only the sauce station can save, one long table that eats
+    // together, an omakase served in order. Keep it or miss it; the nod waits
+    // on it. Dockets land as the rail makes room, so the call never stalls.
+    const themeNow = themeForNight(s.career.night);
+    if (themeNow && themePlay) {
+      if (themePlay.state === "armed" && serviceTime >= themeNow.beat.at) {
+        if (themePlay.beat === "reduction") {
+          themePlay = {
+            ...themePlay,
+            state: "open",
+            at: serviceTime,
+            until: serviceTime + themeNow.beat.window,
+          };
+          feed = pushFeed(
+            feed,
+            `“${themeNow.beat.callNative}” ${themeNow.beat.callSub}`,
+            "drama",
+            themeNow.chef.name,
+          );
+          speakChef(themeNow.chef.voice, "call", themeNow.beat.callNative);
+          sfx("hiss", { pan: STATION_PAN[1] ?? 0, vol: 0.4 });
+        } else {
+          const guestRoom = Math.max(
+            0,
+            liveCap - tickets.filter((t) => t.state !== "done").length,
+          );
+          // the chef calls only when the whole round fits: a wave of two is
+          // not the exam they asked for, so the call waits for the rail
+          if (guestRoom >= 3) {
+            const tables =
+              themePlay.tables.length > 0
+                ? themePlay.tables
+                : themePlay.beat === "wave"
+                  ? shuffledTables(
+                      [...new Set(s.guests.map((g) => g.table))],
+                      rng,
+                    )
+                  : [s.guests[Math.floor(rng() * s.guests.length)]?.table ?? 10];
+            const ids = [...themePlay.ids];
+            const start = ids.length;
+            const end = start + Math.min(3 - start, guestRoom);
+            for (let i = start; i < end; i++) {
+              const t = beatTicket(
+                tables[i % tables.length],
+                themeNow.signature[i] ?? DISHES[i % DISHES.length].name,
+                i,
+                themePlay.beat === "course" ? i + 1 : undefined,
+              );
+              ids.push(t.id);
+              tickets.push(t);
+            }
+            const opened = themePlay.at >= 0;
+            themePlay = {
+              ...themePlay,
+              state: "open",
+              at: opened ? themePlay.at : serviceTime,
+              until: opened
+                ? themePlay.until
+                : serviceTime + themeNow.beat.window,
+              ids,
+              tables,
+            };
+            if (!opened) {
+              feed = pushFeed(
+                feed,
+                `“${themeNow.beat.callNative}” ${themeNow.beat.callSub}`,
+                "drama",
+                themeNow.chef.name,
+              );
+              speakChef(themeNow.chef.voice, "call", themeNow.beat.callNative);
+              sfx("bell");
+            }
+          }
+        }
+      }
+      // judge the exam while it is open: served, missed, or expired. Done
+      // dockets are pruned from the rails each tick, so the verdict reads the
+      // exam's own receipts and treats an id that is neither served nor still
+      // in play as binned.
+      if (themePlay.state === "open") {
+        const tp = themePlay;
+        const servedIds = new Set(tp.served.map((r) => r.id));
+        const liveIds = new Set(tickets.map((t) => t.id));
+        const dead = tp.ids.some((id) => !servedIds.has(id) && !liveIds.has(id));
+        let verdict: "kept" | "lost" | null = null;
+        if (tp.beat === "reduction") {
+          // only the clock can lose a reduction nobody walked over to save
+        } else if (dead) {
+          verdict = "lost";
+        } else if (tp.ids.length > 0 && tp.served.length === tp.ids.length) {
+          if (tp.beat === "table") {
+            const times = tp.served.map((r) => r.at).sort((a, b) => a - b);
+            verdict = times[times.length - 1] - times[0] <= 20 ? "kept" : "lost";
+          } else if (tp.beat === "course") {
+            const order = [...tp.served]
+              .sort((a, b) => a.at - b.at)
+              .map((r) => r.course ?? 0)
+              .join(",");
+            verdict = order === "1,2,3" ? "kept" : "lost";
+          } else {
+            verdict = "kept";
+          }
+        }
+        if (!verdict && serviceTime >= tp.until) verdict = "lost";
+        if (verdict) {
+          themePlay = { ...tp, state: verdict, resolvedAt: serviceTime };
+          const kept = verdict === "kept";
+          feed = pushFeed(
+            feed,
+            `“${kept ? themeNow.beat.keptNative : themeNow.beat.lostNative}” ${kept ? themeNow.beat.keptSub : themeNow.beat.lostSub}`,
+            kept ? "good" : "bad",
+            themeNow.chef.name,
+          );
+          speakChef(
+            themeNow.chef.voice,
+            kept ? "kept" : "lost",
+            kept ? themeNow.beat.keptNative : themeNow.beat.lostNative,
+          );
+          ego = Math.max(0, ego + (kept ? 5 : -5));
+          sfx(kept ? "applause" : "gasp", { vol: 0.55 });
+        }
+      }
     }
 
     // --- new tickets --- (recount: the dessert beat may just have filled the room)
@@ -4404,6 +4694,55 @@ export const useGame = create<GameState>((set, get) => ({
       });
       const { stars } = score;
       const silent = s.screams === 0 && served >= 8;
+      // the visiting chef judges the night on their own terms, not the house's
+      const theme = themeForNight(s.career.night);
+      let themeLine: string | undefined;
+      let chefNod = false;
+      let chefVerdict: { voice: string; phase: "nod" | "miss"; text: string } | null =
+        null;
+      if (theme) {
+        chefNod = earnsNod(theme, {
+          stars,
+          served,
+          misses,
+          complaints,
+          walkouts,
+          sentBack: s.sentBack,
+          avgQuality,
+          beatKept: themePlay?.state === "kept",
+        });
+        const native = chefNod ? theme.chef.nodNative : theme.chef.missNative;
+        const gloss = chefNod ? theme.chef.nodSub : theme.chef.missSub;
+        themeLine = `${theme.chef.name} — “${native}” ${gloss}`;
+        chefVerdict = {
+          voice: theme.chef.voice,
+          phase: chefNod ? "nod" : "miss",
+          text: native,
+        };
+        const decorBefore = career.decor ?? [];
+        const freshDecor = !decorBefore.includes(theme.id);
+        career = {
+          ...career,
+          seasonLog: [
+            ...(career.seasonLog ?? []),
+            { night: s.career.night, cuisine: theme.id, stars, nod: chefNod },
+          ],
+          decor: freshDecor ? [...decorBefore, theme.id] : career.decor,
+        };
+        feed = pushFeed(
+          feed,
+          themeLine,
+          chefNod ? "good" : "info",
+          theme.chef.name,
+        );
+        if (freshDecor)
+          feed = pushFeed(
+            feed,
+            `A regular clocks the ${theme.decor.label.toLowerCase()}. “It's starting to look like somewhere.”`,
+            "info",
+            "A REGULAR",
+          );
+      }
       // --- call the board: the wager resolves ---
       let betLine: string | undefined;
       let betCash = 0;
@@ -4544,19 +4883,32 @@ export const useGame = create<GameState>((set, get) => ({
         folkloreLine: story.folkloreLine,
         cover: story.cover,
         headline: story.headline,
+        themeLine,
+        chefNod: theme ? chefNod : undefined,
       };
       sfx("review");
-      speakReview(
-        stars,
-        reviewNarration(review),
-        petraCoachingNote({
-          stars: review.stars,
-          walkouts: review.walkouts,
-          misses: review.misses,
-          smashed: review.smashed,
-          served: review.covers,
-        }),
-      );
+      const readReview = () =>
+        speakReview(
+          stars,
+          reviewNarration(review),
+          petraCoachingNote({
+            stars: review.stars,
+            walkouts: review.walkouts,
+            misses: review.misses,
+            smashed: review.smashed,
+            served: review.covers,
+          }),
+        );
+      // the visiting chef delivers the verdict, then the critic reads the
+      // night — the take's own end is the handoff
+      if (chefVerdict)
+        speakChefThen(
+          chefVerdict.voice,
+          chefVerdict.phase,
+          chefVerdict.text,
+          readReview,
+        );
+      else readReview();
       // a good review is a room event, not a scoreboard change: the verdict
       // lands, then the tables answer it
       if (stars >= 4) {
@@ -4602,6 +4954,7 @@ export const useGame = create<GameState>((set, get) => ({
         lastSteal,
         criticAnnounced,
         sauce,
+        themePlay,
         request,
         runner,
         folklore,
@@ -4627,9 +4980,26 @@ export const useGame = create<GameState>((set, get) => ({
       trackEvent("night_completed", {
         level: String(s.career.night),
         score: stars,
+        ...(theme ? { cuisine: theme.id, nod: chefNod ? 1 : 0 } : {}),
       });
       submitBoard("service_stars", stars, String(s.career.night));
       submitBoard("streaks", bestStreak);
+      if (theme) {
+        // one run per guest chef: the cuisine tag keeps a separate best on the
+        // themed board, and the season-tour career board adds the accepted runs
+        submitBoard("themed_stars", stars, undefined, {
+          tags: { cuisine: theme.id },
+          stats: { nods: chefNod ? 1 : 0 },
+        });
+        unlockAch("tourist");
+        if (chefNod) unlockAch("nod_of_the_pass");
+        if (theme.id === "spanish" && served >= 12 && misses === 0)
+          unlockAch("one_bite_each");
+        if (
+          new Set((career.seasonLog ?? []).map((e) => e.cuisine)).size >= 4
+        )
+          unlockAch("seasoned_traveller");
+      }
       if (silent) unlockAch("silent_service");
       if (s.trilogyTonight) unlockAch("wellington_trilogy");
       return;
@@ -4695,6 +5065,7 @@ export const useGame = create<GameState>((set, get) => ({
       lastSteal,
       criticAnnounced,
       sauce,
+      themePlay,
       request,
       runner,
       criticLeft,
@@ -4880,6 +5251,8 @@ export const useGame = create<GameState>((set, get) => ({
             Math.max(1, s.cooks.filter((c) => !c.walkedOut).length) >
             80 &&
           s.streak >= 5,
+        themeSauceKept:
+          s.themePlay?.beat === "reduction" && s.themePlay.state === "kept",
       },
     );
     const cooks = s.cooks.map((c) => ({ ...c }));
@@ -5380,6 +5753,43 @@ export const useGame = create<GameState>((set, get) => ({
     });
   },
 
+  tendSauce: () => {
+    const s = get();
+    if (s.phase !== "service" || s.paused || s.glossary) return;
+    const theme = themeForNight(s.career.night);
+    const tp = s.themePlay;
+    if (!theme || !tp || tp.beat !== "reduction" || tp.state !== "open")
+      return;
+    if (s.stance !== "sauce") {
+      set({
+        feed: pushFeed(
+          s.feed,
+          "The reduction is at the sauce station — walk the line (Q).",
+          "info",
+          "THE PASS",
+        ),
+      });
+      return;
+    }
+    sfx("whisk", { pan: STATION_PAN[1] ?? 0 });
+    speakChef(theme.chef.voice, "kept", theme.beat.keptNative);
+    set({
+      themePlay: { ...tp, state: "kept", resolvedAt: s.serviceTime },
+      ego: s.ego + 5,
+      events: appendServiceEvent(s.events, {
+        kind: "intervention",
+        at: s.serviceTime,
+        action: "whisk",
+      }),
+      feed: pushFeed(
+        s.feed,
+        `“${theme.beat.keptNative}” ${theme.beat.keptSub}`,
+        "good",
+        theme.chef.name,
+      ),
+    });
+  },
+
   shooRunner: () => {
     const s = get();
     if (s.phase !== "service" || s.paused) return;
@@ -5565,7 +5975,7 @@ export const useGame = create<GameState>((set, get) => ({
     const live = s.tickets.filter((t) => t.state !== "done").length;
     // waving one in is pointless (and costs the brigade +2 pressure) when the
     // room is already at the night's hold
-    if (s.nextTicketIn <= 0.5 || live >= liveCapFor(s.career.night)) return;
+    if (s.nextTicketIn <= 0.5 || live >= themedLiveCap(s.career.night)) return;
     set({
       nextTicketIn: 0,
       cooks: s.cooks.map((c) =>
@@ -5761,6 +6171,7 @@ export const useGame = create<GameState>((set, get) => ({
     let clapAt = s.clapAt;
     let tipAt = s.tipAt;
     let clappedNight = s.clappedNight;
+    let themePlay = s.themePlay;
     const cooks = s.cooks.map((c) => ({ ...c }));
     const cook = cooks[plate.station];
     const criticTable = s.guests.find((g) => g.isCritic)?.table;
@@ -5875,6 +6286,40 @@ export const useGame = create<GameState>((set, get) => ({
           `${stories.includes("lorna") ? "Lorna's scallops — known by the first bite" : "Layby shrooms — the Kid is already filming"} (+6 service).`,
           "good",
         );
+      }
+      // the omakase: dockets go out in course order. The exam keeps its own
+      // receipt as each course is served; a course that jumps its number is
+      // heard in the room — the exam fails on the spot and the table feels it.
+      if (
+        themePlay &&
+        themePlay.state === "open" &&
+        themePlay.beat === "course" &&
+        plate.beat &&
+        plate.course &&
+        themePlay.ids.includes(plate.id)
+      ) {
+        if (plate.course !== themePlay.served.length + 1) {
+          themePlay = { ...themePlay, state: "lost", resolvedAt: s.serviceTime };
+          hospitality -= 10;
+          const themeNow = themeForNight(s.career.night);
+          if (themeNow) {
+            feed = pushFeed(
+              feed,
+              `“${themeNow.beat.lostNative}” ${themeNow.beat.lostSub}`,
+              "bad",
+              themeNow.chef.name,
+            );
+            speakChef(themeNow.chef.voice, "lost", themeNow.beat.lostNative);
+          }
+        } else {
+          themePlay = {
+            ...themePlay,
+            served: [
+              ...themePlay.served,
+              { id: plate.id, at: s.serviceTime, course: plate.course },
+            ],
+          };
+        }
       }
       qualitySum += foodQuality;
       hospitalitySum += Math.min(100, hospitality);
@@ -6061,7 +6506,11 @@ export const useGame = create<GameState>((set, get) => ({
           ? [openingTicket(plate.table, "rail")]
           : s.tickets.map((t) =>
               t.id === plate.id
-                ? { ...t, state: "done" as const, verdict: v }
+                ? {
+                    ...t,
+                    state: "done" as const,
+                    verdict: v,
+                  }
                 : t,
             );
       // the second teaching plate resolves into the first real rush: one
@@ -6122,6 +6571,7 @@ export const useGame = create<GameState>((set, get) => ({
         criticServeAt,
         tableServeAt,
         table101Turns,
+        themePlay,
         request: req,
         wellingtonRun,
         trilogyTonight,

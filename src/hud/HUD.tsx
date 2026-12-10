@@ -36,6 +36,7 @@ import {
 import { readyOg, ogHandleNow, onOgHandle } from "../game/og";
 import { petraCoachingNote, reviewNarration } from "../game/serviceReview";
 import { nightContract, lowestMoraleCook } from "../game/nightArc";
+import { SEASON, themeForNight, type SeasonTheme } from "../game/season";
 import { sideOrderFor, nearMissLine, formatReceiptStars } from "../game/serviceScore";
 import { buildEnding } from "../game/ending";
 import { ticketVisualSig, sameTickets } from "../game/ticketSig";
@@ -437,7 +438,7 @@ function TicketCard({ t, hotkey }: { t: Ticket; hotkey?: number }) {
   return (
     <button
       type="button"
-      className={`ticket ${frac > 0.45 ? "aging" : ""} ${frac > 0.72 ? "dying" : ""} ${plating ? "plating" : ""} ${ready ? "ready" : ""} ${golden ? "golden" : ""} ${splitting ? "sauced" : ""} ${selectedTicketId === t.id ? "selected" : ""}`}
+      className={`ticket ${frac > 0.45 ? "aging" : ""} ${frac > 0.72 ? "dying" : ""} ${plating ? "plating" : ""} ${ready ? "ready" : ""} ${golden ? "golden" : ""} ${splitting ? "sauced" : ""} ${t.beat ? "beat" : ""} ${selectedTicketId === t.id ? "selected" : ""}`}
       disabled={disabled}
       onFocus={() => selectTicket(t.id)}
       onClick={() => {
@@ -449,6 +450,7 @@ function TicketCard({ t, hotkey }: { t: Ticket; hotkey?: number }) {
     >
       <div className="tno">
         TABLE {t.table} · #{t.id}
+        {t.course ? <span className="tcourse">N°{t.course}</span> : null}
         {hotkey && <span className="kbd">{hotkey}</span>}
       </div>
       <div className="dish">{t.dish}</div>
@@ -859,6 +861,7 @@ function ReviewCard() {
     `MISE EN MOSH — night ${career.night} review (${new Date().toDateString()})\n` +
     `${"★".repeat(review.stars)}${"☆".repeat(5 - review.stars)}\n` +
     `${narration}\n` +
+    (review.themeLine ? `${review.themeLine}\n` : "") +
     stats;
   const copy = async () => {
     try {
@@ -960,6 +963,16 @@ function ReviewCard() {
         })()}
         {review.headline && <div className="headline">{review.headline}</div>}
         <p className="incident">{review.incident}</p>
+        {review.themeLine && (
+          <p
+            className={`incident guest-chef-note${review.chefNod ? " nod" : ""}`}
+          >
+            {review.chefNod && (
+              <span className="gc-nod-mark">THE NOD · </span>
+            )}
+            {review.themeLine}
+          </p>
+        )}
         {petraCoachingNote({
           stars: review.stars,
           walkouts: review.walkouts,
@@ -1746,8 +1759,133 @@ function FamilyMeal() {
   );
 }
 
+/** the Order Book, as a strip: nine nights, four of them booked by a visitor */
+function SeasonStrip({ night }: { night: number }) {
+  return (
+    <ol className="season-strip" aria-label="The Order Book — the nine-night season">
+      {SEASON.map((b) => (
+        <li
+          key={b.night}
+          className={`season-cell${b.theme ? " themed" : ""}${b.night === night ? " now" : ""}${b.night < night ? " done" : ""}`}
+          aria-current={b.night === night ? "step" : undefined}
+          title={`Night ${b.night} — ${b.label}${b.theme ? " · guest chef" : ""}`}
+        >
+          <span className="sn">{b.night}</span>
+          <span className="sl">{b.short}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function ThemeBanner({ theme }: { theme: SeasonTheme }) {
+  return (
+    <div className="guest-chef">
+      <div className="gc-kicker">
+        GUEST CHEF · {theme.label} · {theme.twist.toUpperCase()}
+      </div>
+      <div className="gc-name">
+        {theme.chef.name}
+        <span> — {theme.chef.origin}</span>
+      </div>
+      <div className="gc-demand">
+        “{theme.chef.demandNative}”
+        <span className="gc-sub">{theme.chef.demandSub}</span>
+      </div>
+      <div className="gc-blurb">{theme.blurb}</div>
+    </div>
+  );
+}
+
+/** the visiting chef's exam, live on the pass: called, counted, kept or missed */
+function ThemeMoment() {
+  const tp = useGame((s) => s.themePlay);
+  const night = useGame((s) => s.career.night);
+  const stance = useGame((s) => s.stance);
+  const now = useGame((s) => Math.floor(s.serviceTime));
+  const tickets = useGame((s) => s.tickets);
+  const tendSauce = useGame((s) => s.tendSauce);
+  const theme = themeForNight(night);
+  if (!tp || !theme || tp.state === "armed") return null;
+  const done = tp.state !== "open";
+  // the result stays up long enough to be read, then the pass clears
+  if (done && now - (tp.resolvedAt ?? 0) > 6) return null;
+  const left = Math.max(0, Math.ceil(tp.until - now));
+  // the call card is news; after a few seconds it folds down to the counter and
+  // the hint, so the pass stays visible for the rest of the window
+  const compact = tp.state === "open" && now - tp.at >= 8;
+  // served dockets are pruned from the rail each tick, so what has gone out
+  // is counted from the exam's own receipts; tickets only say what is live
+  const servedN = tp.served.length;
+  const liveBeat = tickets.filter(
+    (t) => tp.ids.includes(t.id) && t.state !== "done",
+  );
+  return (
+    <div
+      className={`theme-moment ${theme.id} ${tp.state}${compact ? " compact" : ""}`}
+      role="status"
+    >
+      <div className="tm-kicker">
+        {theme.chef.name} · {theme.label} — THE EXAM
+      </div>
+      {tp.state === "open" ? (
+        <>
+          <div className="tm-call">
+            “{theme.beat.callNative}”
+            <span className="tm-sub">{theme.beat.callSub}</span>
+          </div>
+          <div className="tm-foot">
+            {tp.beat === "reduction" ? (
+              stance === "sauce" ? (
+                <button
+                  type="button"
+                  className="btn tm-tend"
+                  onClick={tendSauce}
+                >
+                  TEND THE SAUCE — R
+                </button>
+              ) : (
+                <span className="tm-hint">WALK TO THE SAUCE STATION — Q</span>
+              )
+            ) : tp.beat === "course" ? (
+              <span className="tm-courses">
+                {[1, 2, 3].map((n) => {
+                  const served = tp.served.some((r) => r.course === n);
+                  const live = liveBeat.some((t) => t.course === n);
+                  return (
+                    <b
+                      key={n}
+                      className={served ? "done" : live ? "live" : "pending"}
+                    >
+                      N°{n}
+                    </b>
+                  );
+                })}
+              </span>
+            ) : (
+              <span className="tm-progress">
+                {servedN}/3 served
+                {tp.beat === "table" && tp.tables.length > 0
+                  ? ` · table ${tp.tables[0]}`
+                  : ""}
+              </span>
+            )}
+            <span className="tm-clock">{left}s</span>
+          </div>
+        </>
+      ) : (
+        <div className={`tm-result ${tp.state}`}>
+          “{tp.state === "kept" ? theme.beat.keptNative : theme.beat.lostNative}”{" "}
+          {tp.state === "kept" ? theme.beat.keptSub : theme.beat.lostSub}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function QuickBrief({ onBook }: { onBook: () => void }) {
   const career = useGame((s) => s.career);
+  const theme = themeForNight(career.night);
   const cooks = useGame((s) => s.cooks);
   const feud = useGame((s) => s.feud);
   const startService = useGame((s) => s.startService);
@@ -1846,10 +1984,12 @@ function QuickBrief({ onBook }: { onBook: () => void }) {
       <div className="brief quick-brief">
         <div className="bhead">
           NIGHT {career.night} — {v.name}
+          {theme ? ` · ${theme.label}` : ""}
         </div>
         <div className="title-question">
           {nightContract(career.night).dilemma}
         </div>
+        {theme && <ThemeBanner theme={theme} />}
         <div className="bstats">
           <span>
             £<CountUp value={career.cash} />
@@ -1858,6 +1998,7 @@ function QuickBrief({ onBook }: { onBook: () => void }) {
             ★ <CountUp value={career.stars} />
           </span>
         </div>
+        <SeasonStrip night={career.night} />
         <div className="cast row qcast">
           {cooks.map((c) => (
             <div
@@ -2682,6 +2823,8 @@ function useHotkeys() {
         return s.answerFolklore(true);
       if (k === "d" && s.folklore?.kind === "return")
         return s.answerFolklore(true);
+      // R in the clear: Laurent's reduction. The action no-ops off-menu.
+      if (k === "r") return s.tendSauce();
       if (k === "h") return s.shooRunner();
       if (k === "k") return s.smotherFire();
       if (k === "d") return s.declineRequest();
@@ -2812,6 +2955,7 @@ export default function HUD() {
   const comped = useGame((s) => s.comped);
   const compTable = useGame((s) => s.compTable);
   const sauce = useGame((s) => s.sauce);
+  const themePlay = useGame((s) => s.themePlay);
   const breadAt = useGame((s) => s.breadAt);
   const sendBread = useGame((s) => s.sendBread);
   // the countdown only ever changes a label and a disabled state, so watch
@@ -2910,8 +3054,9 @@ export default function HUD() {
     firstPerson && railAll.length > 0 ? (
       <div className="rail-strip" aria-label="rail keys — press a number to call that docket">
         {railAll.slice(0, 9).map((t, i) => (
-          <span key={t.id} className="rail-key">
+          <span key={t.id} className={`rail-key${t.beat ? " beat" : ""}`}>
             <b>{i + 1}</b> T{t.table}
+            {t.course ? ` · N°${t.course}` : ""}
           </span>
         ))}
       </div>
@@ -3133,6 +3278,7 @@ export default function HUD() {
           )}
           {railCards}
           {atPass && <PassPanel plate={atPass} firstPerson={firstPerson} />}
+          <ThemeMoment />
           <div className="house-left">
             {firstPerson ? (
               <div className="hint">
@@ -3176,6 +3322,11 @@ export default function HUD() {
                     text: "That sauce is splitting — WHISK it (M)!",
                     urgent: true,
                   },
+                  themePlay?.state === "open" &&
+                    themePlay.beat === "reduction" && {
+                      text: "The visiting chef's reduction is breaking — reach the SAUCE station and TEND it (R)!",
+                      urgent: true,
+                    },
                   !atPass &&
                     live.some((t) => t.state === "ready") && {
                       text: "A plate is up — F collects it.",

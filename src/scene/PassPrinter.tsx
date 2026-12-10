@@ -1,7 +1,7 @@
 import { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { DoubleSide, Mesh, MeshStandardMaterial } from "three";
-import { liveCapFor, useGame } from "../game/state";
+import { themedLiveCap, useGame } from "../game/state";
 import { INK, PASS_Z, useReducedMotion } from "./artDirection";
 
 /**
@@ -36,7 +36,7 @@ export default function PassPrinter() {
       rail++;
       if (t.id > newestId) newestId = t.id;
     }
-    const stalled = rail >= liveCapFor(s.career.night);
+    const stalled = rail >= themedLiveCap(s.career.night);
 
     // a docket landing kicks the sheet out; it retracts on its own
     if (newestId !== newest.current) {

@@ -5,7 +5,7 @@ import {
   SPIKE_DECAY,
   type MoodInputs,
 } from "./mood";
-import { MAX_LIVE_DOCKETS, liveCapFor } from "./state";
+import { MAX_LIVE_DOCKETS, themedLiveCap } from "./state";
 
 vi.mock("./sound", () => ({
   sfx: vi.fn(),
@@ -19,6 +19,8 @@ vi.mock("./voice", () => ({
   speakChatterAnswer: vi.fn(),
   speakLine: vi.fn(),
   speakReview: vi.fn(),
+  speakChef: vi.fn(),
+  speakChefThen: vi.fn((_v: string, _p: string, _t: string, after: () => void) => after()),
 }));
 vi.mock("./og", () => ({
   initOg: vi.fn(),
@@ -276,9 +278,10 @@ describe("pacing floor — a no-empty guard", () => {
     expect(useGame.getState().nextTicketIn).toBeGreaterThan(3);
   });
 
-  // the hold tracks the night arc: n + 3, capped at the full room of nine
+  // the hold tracks the night arc: n + 3, capped at the full room of nine,
+  // then bent by the visiting chef (Spain +1 on N3, West Africa −1 on N6)
   describe("the room's hold", () => {
-    const holds = [4, 5, 6, 7, 8, 9, 9, 9, 9];
+    const holds = [4, 5, 7, 7, 8, 8, 9, 9, 9];
 
     holds.forEach((hold, i) => {
       const night = i + 1;
@@ -343,7 +346,7 @@ describe("pacing floor — a no-empty guard", () => {
 
     it("the rail can draw every docket the hold allows", () => {
       for (let night = 1; night <= 9; night++) {
-        expect(liveCapFor(night)).toBeLessThanOrEqual(MAX_LIVE_DOCKETS);
+        expect(themedLiveCap(night)).toBeLessThanOrEqual(MAX_LIVE_DOCKETS);
       }
     });
   });

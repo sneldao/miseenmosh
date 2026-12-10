@@ -124,3 +124,175 @@ export function posterTexture() {
   t.colorSpace = SRGBColorSpace;
   return t;
 }
+
+/** Painted azulejo band — cobalt and cream, two alternating tile motifs.
+ *  Spain's room upgrade. Deterministic; repeats cleanly on the wall. */
+export function azulejoTexture() {
+  const c = canvas(512, 256);
+  const g = c.getContext("2d")!;
+  const CREAM = "#f2e7cd";
+  const COBALT = "#2e4f8f";
+  const DEEP = "#1d3566";
+  g.fillStyle = CREAM;
+  g.fillRect(0, 0, 512, 256);
+  const T = 128; // four across, two down
+  for (let ty = 0; ty < 2; ty++) {
+    for (let tx = 0; tx < 4; tx++) {
+      const x = tx * T;
+      const y = ty * T;
+      const alt = (tx + ty) % 2 === 0;
+      g.strokeStyle = COBALT;
+      g.lineWidth = 4;
+      g.strokeRect(x + 3, y + 3, T - 6, T - 6);
+      if (alt) {
+        // rosette: concentric petals
+        g.save();
+        g.translate(x + T / 2, y + T / 2);
+        g.fillStyle = COBALT;
+        for (let p = 0; p < 8; p++) {
+          g.rotate(Math.PI / 4);
+          g.beginPath();
+          g.ellipse(0, -T * 0.22, T * 0.075, T * 0.17, 0, 0, Math.PI * 2);
+          g.fill();
+        }
+        g.beginPath();
+        g.arc(0, 0, T * 0.09, 0, Math.PI * 2);
+        g.fillStyle = DEEP;
+        g.fill();
+        g.beginPath();
+        g.arc(0, 0, T * 0.035, 0, Math.PI * 2);
+        g.fillStyle = CREAM;
+        g.fill();
+        g.restore();
+      } else {
+        // corner scrolls and a central diamond
+        g.strokeStyle = COBALT;
+        g.lineWidth = 5;
+        g.beginPath();
+        g.arc(x + 18, y + 18, 16, 0, Math.PI / 2);
+        g.stroke();
+        g.beginPath();
+        g.arc(x + T - 18, y + 18, 16, Math.PI / 2, Math.PI);
+        g.stroke();
+        g.beginPath();
+        g.arc(x + 18, y + T - 18, 16, -Math.PI / 2, 0);
+        g.stroke();
+        g.beginPath();
+        g.arc(x + T - 18, y + T - 18, 16, Math.PI, Math.PI * 1.5);
+        g.stroke();
+        g.fillStyle = COBALT;
+        g.save();
+        g.translate(x + T / 2, y + T / 2);
+        g.rotate(Math.PI / 4);
+        g.fillRect(-T * 0.17, -T * 0.17, T * 0.34, T * 0.34);
+        g.restore();
+        g.fillStyle = CREAM;
+        g.save();
+        g.translate(x + T / 2, y + T / 2);
+        g.rotate(Math.PI / 4);
+        g.fillRect(-T * 0.09, -T * 0.09, T * 0.18, T * 0.18);
+        g.restore();
+      }
+      // glaze light along each tile's top edge
+      g.fillStyle = "rgba(255,255,255,0.18)";
+      g.fillRect(x + 3, y + 3, T - 6, 5);
+    }
+  }
+  const t = new CanvasTexture(c);
+  t.wrapS = t.wrapT = RepeatWrapping;
+  t.colorSpace = SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
+/** Kente cloth — narrow warp stripes crossed by weft blocks, gold dominant.
+ *  West Africa's room upgrade. Deterministic. */
+export function kenteTexture() {
+  const c = canvas(512, 256);
+  const g = c.getContext("2d")!;
+  const GOLD = "#d9a441";
+  const BLACK = "#241c16";
+  const GREEN = "#3f6b4a";
+  const RED = "#a83a2c";
+  g.fillStyle = GOLD;
+  g.fillRect(0, 0, 512, 256);
+  // warp stripes of uneven widths
+  const widths = [26, 12, 40, 18, 30, 10, 22, 36, 14, 28, 16, 34, 20, 24, 32, 16, 30, 14, 38, 20, 26];
+  const colours = [BLACK, GOLD, GREEN, GOLD, RED, GOLD, BLACK, GOLD, GREEN, RED, GOLD, BLACK, GOLD, GREEN, GOLD, RED, BLACK, GOLD, GREEN, GOLD, BLACK];
+  let x = 0;
+  for (let i = 0; x < 512 && i < widths.length; i++) {
+    g.fillStyle = colours[i % colours.length];
+    g.fillRect(x, 0, widths[i], 256);
+    x += widths[i];
+  }
+  // weft blocks: offset checker bands crossing the stripes
+  for (let row = 0; row < 4; row++) {
+    const y = row * 64;
+    for (let bx = 0; bx < 8; bx++) {
+      const on = (bx + row) % 2 === 0;
+      if (!on) continue;
+      g.fillStyle = row % 2 === 0 ? "rgba(36,28,22,0.75)" : "rgba(217,164,65,0.8)";
+      for (let sx = 0; sx < 512; sx += 16) {
+        g.fillRect(sx + 4, y + 18, 9, 28);
+      }
+    }
+  }
+  // woven texture: fine warp lines
+  g.strokeStyle = "rgba(0,0,0,0.12)";
+  g.lineWidth = 1;
+  for (let lx = 0; lx < 512; lx += 6) {
+    g.beginPath();
+    g.moveTo(lx, 0);
+    g.lineTo(lx, 256);
+    g.stroke();
+  }
+  const t = new CanvasTexture(c);
+  t.wrapS = t.wrapT = RepeatWrapping;
+  t.colorSpace = SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
+/** One indigo noren panel: woven bands, a white mon, a hem stripe.
+ *  Japan's room upgrade; three panels hang in the doorway. */
+export function norenTexture() {
+  const c = canvas(192, 384);
+  const g = c.getContext("2d")!;
+  const INDIGO = "#26324e";
+  g.fillStyle = INDIGO;
+  g.fillRect(0, 0, 192, 384);
+  // woven weft bands
+  for (let y = 0; y < 384; y += 16) {
+    g.fillStyle = y % 32 === 0 ? "rgba(255,255,255,0.045)" : "rgba(0,0,0,0.08)";
+    g.fillRect(0, y, 192, 8);
+  }
+  // white mon: ring + crossed whisk, the house crest in cloth
+  g.strokeStyle = "#efe9d8";
+  g.lineWidth = 6;
+  g.beginPath();
+  g.arc(96, 150, 46, 0, Math.PI * 2);
+  g.stroke();
+  g.lineWidth = 4;
+  for (const rot of [-0.5, 0.5]) {
+    g.save();
+    g.translate(96, 150);
+    g.rotate(rot);
+    g.beginPath();
+    g.moveTo(0, -30);
+    g.lineTo(0, 30);
+    g.stroke();
+    for (let i = -2; i <= 2; i++) {
+      g.beginPath();
+      g.moveTo(-14, i * 12);
+      g.quadraticCurveTo(0, i * 12 + 8, 14, i * 12);
+      g.stroke();
+    }
+    g.restore();
+  }
+  // hem stripe
+  g.fillStyle = "#efe9d8";
+  g.fillRect(0, 348, 192, 10);
+  const t = new CanvasTexture(c);
+  t.colorSpace = SRGBColorSpace;
+  return t;
+}
