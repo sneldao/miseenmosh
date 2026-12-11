@@ -267,3 +267,29 @@ first 90 seconds and the cold open changes what it sees.
   knowing about: the "missing" GLBs it names (`assets/characters/waiter.glb`
   etc.) are built at runtime from `BASE_URL` and are present in `dist/models/`,
   and the STUN/TURN relay it flags is a library default the game never uses.
+
+## v39 — daily board first in the manifest (11 Dec 2026)
+
+- After v38, the live page listed only `service_stars` and `streaks`, and
+  `daily_stars` was missing even though an accepted entry existed
+  (`GET /v1/player/stats`: best 3, `meta.level: "2026-12-11"` — the UTC day
+  lands as the level, so submission + seed work).
+- Reordered `opengame.json` so `daily_stars` leads (docs: the page opens on
+  the first board) and deployed the unchanged dist (`--no-build`, fresh
+  idempotency key) → release `5f97aae3`, deploy `41b907b8`, SUB-9723,
+  auto-published as Version 39.0 after a ~90 s review.
+- The release archive is byte-identical to v38's: the CLI keeps
+  `opengame.json` out of the zip and ships the manifest in the deploy request
+  (the new order is visible in `.opengame/project.json`).
+- The regenerated page (v39, 16:16 UTC) **still lists only the two boards**.
+  The platform page builds tabs from boards with entries, not from manifest
+  order, and a board with a single entry stays hidden: across 48 sampled game
+  pages / 96 visible boards, the smallest board anywhere has 5 entries, and
+  none shows a 0–4 entry board. Docs promise "the boards as tabs in the order
+  you list them", so this looks like a platform display rule, not a game bug.
+- Also learned: the page never renders score `level` meta — entries carry only
+  name/score/stats/tags (checked on this game and four others). "Today's date
+  as the level" is therefore an in-game/API fact (`TODAY'S SERVICE — 2026-12-11`,
+  `player/stats`), not something the OpenGame page can show.
+- Deploy allowance after: 3 of 5 left in the rolling day (resets 21:26 UTC).
+

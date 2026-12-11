@@ -15,6 +15,16 @@
   ],
   "leaderboards": [
     {
+      "key": "daily_stars",
+      "order": "desc",
+      "label": "Daily service — best stars",
+      "min": 0,
+      "max": 5,
+      "scoreLabel": "Stars",
+      "format": "integer",
+      "keep": "best"
+    },
+    {
       "key": "service_stars",
       "order": "desc",
       "label": "Best single-night stars",
@@ -71,16 +81,6 @@
           ]
         }
       ]
-    },
-    {
-      "key": "daily_stars",
-      "order": "desc",
-      "label": "Daily service — best stars",
-      "min": 0,
-      "max": 5,
-      "scoreLabel": "Stars",
-      "format": "integer",
-      "keep": "best"
     },
     {
       "key": "season_tour",
