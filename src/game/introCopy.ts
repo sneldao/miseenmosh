@@ -7,6 +7,8 @@ export const INTRO = {
   titleSub: "STALL 86. 9 services. Spot the inspector. Keep the brigade.",
   titleHint: "Mouse + keyboard · bigger screen plays best",
   residencyLine: "NIGHT 1/9 · 5★ → LE MOSH · 10★ → MOSH & SON",
+  arcadeCta: "PLAY TODAY'S SERVICE — 150s",
+  residencyCta: "TAKE THE PASS — NINE NIGHTS",
   n1Head: "NIGHT 1 — STALL 86 · a street stall with delusions",
   n1Why: "You're the chef because you're the only one who came back.",
   beat1Head: "THE BRIGADE — say hello",

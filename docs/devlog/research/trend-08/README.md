@@ -149,3 +149,8 @@ When the owner posts the slot-08 video:
 
 Rows accumulate in [`views.csv`](views.csv); mirror the milestone numbers
 here for humans.
+
+- 2026-12-10 10:30Z — 0 / 0 / 0 / 0 (day 1, publication day)
+- 2026-12-11 14:36Z — 109 / 0 / 0 / 0 (day 2 — first For-You distribution,
+  flat engagement)
+- Next checkpoints: day 3 (12 Dec), then weekly to 31 Jan.

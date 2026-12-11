@@ -42,7 +42,12 @@ function quiet(p: Promise<{ ok: boolean; error?: string; reason?: string }>) {
  *  A run carries the guest-chef cuisine tag + the nod stat; plain nights submit
  *  the score alone. */
 export function submitBoard(
-  board: "service_stars" | "streaks" | "run_stars" | "themed_stars",
+  board:
+    | "service_stars"
+    | "streaks"
+    | "run_stars"
+    | "themed_stars"
+    | "daily_stars",
   value: number,
   level?: string,
   run?: { tags?: Record<string, string>; stats?: Record<string, number> },

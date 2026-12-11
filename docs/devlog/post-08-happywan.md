@@ -1,28 +1,41 @@
 # Post 08 — "We couldn't afford a trailer"
 
 Slot 08 of ten. A ≥40 s Build-in-Public cut about the entry, built 9 Dec 2026
-on the free HappyWan week. Concept shots are HappyWan generations and are
-labelled on screen; the gameplay block is the shipped build.
+on the free HappyWan week and recut 10 Dec as a 40.6 s reaction-led energy
+cut. Concept shots are HappyWan generations and are labelled on screen; the
+gameplay block is the shipped build.
 
 ## The clip
 
-- Master: `docs/devlog/media/zaxis-08-happywan.mp4` — 1080×1920@30, 53.4 s,
-  40.5 MB, burned captions, −15.0 LUFS integrated / −1.2 dBTP.
-- Encoded on `video-archive` (2 vCPU, Ubuntu ffmpeg 6.1 + libass) to keep the
-  Mac free; fonts bundled in `film/zaxis-bip-08/fonts/` (Courier New Bold from
-  the repo, Georgia Bold from this Mac) so the render is reproducible there.
-- Source project: [film/zaxis-bip-08](film/zaxis-bip-08) (`build.sh`,
-  `tools/bip08.ass`, `clips/`, `shots.json`).
-- Structure (the "show the making" angle): start (concept) → three WIP stages
-  (AI concept → Meshy pipeline → shipped build) → finished, ending on the live
-  link card.
-- Concept shots (fal, `alibaba/happy-wan/text-to-video`, 9:16 1080p):
-  `a-opener` 6 s ticket-rail push-in · `b-walkout` 9 s stylised brigade
-  walkout · `c-apron` 4 s apron mid-flight · `d-cloche` 6 s cloche lift.
-  Gameplay block reuses the verified v5 raw trims (cook-c 1.0–5.2, wide
-  3.0–5.8 and 10.0–13.4, petra 8.6–10.2, exit 9.6–12.6).
-- Audio: fal land-underscore trimmed to 53.4 s under ElevenLabs stems
-  (braam ×3, riser, scream, scratch, trombone, chaching, printer).
+- Master: `docs/devlog/media/zaxis-08-energy.mp4` — 1080×1920@30, 40.6 s,
+  25.2 MB, −15.4 LUFS integrated / −2.1 dBTP. (Replaces the unposted 53.4 s
+  `zaxis-08-happywan.mp4`; that file is still in `media/` for reference.)
+- Encoded locally with the static ffmpeg build (libass + drawtext); fonts
+  bundled in `film/zaxis-bip-08/fonts/`.
+- Source project: [film/zaxis-bip-08](film/zaxis-bip-08) (`build-energy.sh`,
+  `tools/bip08-energy.ass`, `clips/`).
+- Structure (energy cut): chaos cold open on the line (1.2 s hits on the
+  braam) → the Meshy-homage dream flash (three concept shots, labelled on
+  screen) → six character reactions cut on the 1.6 s bar grid over live
+  gameplay (smug, smash, relief, flinch, panic, walkout — each a real
+  `stage:` one-shot from the shipped build) → cloche drop on the second braam
+  → end card fading over live play.
+- Concept shots in the flash are the free-week HappyWan generations (fal,
+  `alibaba/happy-wan`, native 9:16 1080p): `b-walkout` 9 s brigade walkout ·
+  `c-apron` 4 s apron mid-flight · `d-cloche` 6 s cloche lift. The on-screen
+  chips say `CONCEPT: AI-GENERATED` and `9:16 · TEXT→VIDEO` — they do not
+  claim Meshy made the video; Meshy's role in this entry is the 3D character
+  pipeline inside the gameplay you see.
+- Gameplay takes are the current v5 raws; relief was reshot mid-session with
+  the mood glyph fully in frame (`raw/r-relief-b.mp4`), and the two SAUCE-
+  station hero beats are punched in 1.25×.
+- Audio: brass bed `fal-ramsay-brass-30s` under ElevenLabs stems (braam ×2,
+  riser, screams, scratches, trombone, printer, chaching, ambience) and a
+  low-passed 33–39 s coda. The brass source fades out from 26 s, so the bed
+  splices an 8-beat copy of the groove (13.19–16.39) at the bar line 25.99
+  to keep the pulse under the last reaction cuts; measured after the fix the
+  bed holds ~−17 dB mean through 28.5 s, then a ~1.4 s suck-out into the
+  30.0 s braam.
 
 ## Copy (TikTok first; same master for X/IG/YT)
 
@@ -49,39 +62,63 @@ opening; that format is carried by 4M-view channels.
 - [x] Eligible platform — master is platform-neutral 9:16; post from an owned
       account (TikTok @papajimjam first).
 - [x] Copy carries `#ZAxisAwards`, `@MeshyAI` and `#ad`; link is the live build.
-- [ ] Registered — paste the posted URL into the entry's Build in Public step
-      **after** posting (owner step).
+- [x] Posted — 10 Dec 2026, 10:28, from @papajimjam:
+      https://www.tiktok.com/@papajimjam/video/7717620255585062165 — public,
+      branded-content + AI-generated labels on, cover at 0:34.
+- [x] Registered — post **1156755** in the entry's Step 4, submitted
+      10 Dec 2026, 15:23 UTC, status **Reviewing** (passed all automatic
+      checks).
 - [x] Portable — clip in `docs/devlog/media/`, copy in this file.
 - [x] Trend check — done 9 Dec via Monid's new free social API (11 free
       calls across TikTok/YouTube/Reddit and the owner's account; $0.0000
       total). Verdict: the hook holds — confession + before/after are the two
       structures with measured traction this month. Evidence:
       [research/trend-08](research/trend-08/README.md).
-- [ ] Nothing known-broken on camera — dining-room wide kept short; no waiter
-      lane beat; `?debug` affordances out of frame.
-- [ ] Connect the TikTok account to the entry once (OAuth step on the
-      submission page) when registering.
+- [x] Nothing known-broken on camera — mood-glyph clip fixed (relief reshot
+      with FOCUSED fully in frame), hero beats punched in, dining-room wide
+      kept short, no waiter lane beat, `?debug` affordances out of frame.
+- [x] Connect the TikTok account to the entry — bio-code check, done
+      10 Dec 2026: `O1LWG2` sits at the end of the @papajimjam bio
+      ("vibes\n\nO1LWG2"); verification passed; the code can be removed now.
 
-## Owner steps (nothing is posted yet)
+## Posted (10 Dec 2026)
 
-1. Watch the cut: `docs/devlog/media/zaxis-08-happywan.mp4`.
-2. Upload manually from @papajimjam with the copy above (trend check is done).
-3. Connect TikTok on the entry, paste the URL into Build in Public, record it
-   in the ledger.
-4. Start the free view log right after posting:
-   `tools/bip-views.sh <posted-url>` — run it on day 1, day 3,
-   then weekly until 31 Jan; it appends to
-   [research/trend-08/views.csv](research/trend-08/views.csv) at $0 per call.
-5. Optional amplification, allowed by the rules (paid boosting is not):
-   paste the note below into Meshy's community/Discord once the post is live.
-6. Leave public and unedited until 31 Jan 2027; no paid boosting.
+Live from @papajimjam at 10:28:
+https://www.tiktok.com/@papajimjam/video/7717620255585062165
+
+Caption is the copy below; branded-content disclosure and the
+AI-generated-content label are on; cover is the 0:34 frame (cloche + MISE EN
+MOSH title over live play). Day-1 view log (free `sft` endpoint): 0/0/0/0 at
+10:30Z; day 2 (11 Dec 14:36Z): 109/0/0/0 — first For-You distribution, no
+likes/comments/shares yet.
+
+Registered the same day: @papajimjam verified against the entry via bio code
+`O1LWG2` (TikTok's public profile carried the code at 15:20 UTC), then the
+URL was submitted through Step 4 with both attestations (organic engagement;
+valid PayPal within 14 days of settlement). Post **1156755**, submitted
+15:23 UTC, status **Reviewing** — automatic checks passed, awaiting Meshy's
+manual review.
+
+Payout is verified too: `dropevents@hotmail.co.uk` confirmed by inbox code
+(`Q090B4`) on 10 Dec — "Email verified … now your payout account."
+
+## Owner steps (remaining)
+
+1. Optional amplification, allowed by the rules (paid boosting is not):
+   paste the note below into Meshy's community/Discord now that the post is
+   live.
+2. Leave public and unedited until 31 Jan 2027; no paid boosting. Keep the
+   view log running: `tools/bip-views.sh <posted-url>` on day 3, then weekly
+   until 31 Jan (days 1–2 are logged; next checkpoint day 3, then weekly;
+   appends to
+   [research/trend-08/views.csv](research/trend-08/views.csv) at $0 per call).
 
 ## Amplification note (owner sends — nothing is posted by us)
 
-> Made a 53 s Build-in-Public video for our Z-Axis entry: four AI-concepted
-> shots from the free HappyWan week (labelled on screen so nobody mistakes
-> them for gameplay), the Meshy pipeline that built the real brigade, then
-> the shipped game itself. Live on TikTok from @papajimjam: <posted URL>.
+> Made a 40 s Build-in-Public video for our Z-Axis entry: AI-concepted shots
+> from the free HappyWan week (labelled on screen so nobody mistakes them
+> for gameplay), the Meshy pipeline that built the real brigade, then the
+> shipped game itself. Live on TikTok from @papajimjam: <posted URL>.
 > Made with @MeshyAI · #ZAxisAwards. If it fits the community showcase, a
 > share would mean a lot — the game is free to play.
 

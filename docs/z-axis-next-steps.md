@@ -241,3 +241,31 @@ the retarget pipeline. P2 waits for owner actions (verification, posting).
   the six state-fired reaction clips, tags @MeshyAI + #ZAxisAwards with a
   #ad disclosure, play link included. Video verified on the permalink at
   67.1 s. No boosting.
+
+## Update 2026-12-10 — slot 08 posted and registered (post 1156755)
+
+- **Slot 08 energy cut is live** from @papajimjam, public:
+  https://www.tiktok.com/@papajimjam/video/7717620255585062165 — 40.6 s,
+  chaos cold open → labelled HappyWan dream flash → six state-fired reactions
+  → end card over live play. Caption per
+  [devlog/post-08-happywan](devlog/post-08-happywan.md); branded-content
+  disclosure and the AI-generated-content label are on; cover at 0:34
+  (cloche + MISE EN MOSH over live play). TikTok's post review cleared within
+  minutes.
+- Day-1 view log via the free `sft` endpoint: 0/0/0/0 at 10:30Z
+  ([research/trend-08/views.csv](devlog/research/trend-08/views.csv)).
+- Day-2 view log (11 Dec 14:36Z): **109 views / 0 likes / 0 comments / 0
+  shares** — first For-You distribution, engagement still flat. Next
+  checkpoints: day 3, then weekly to 31 Jan.
+- Entry status now reads **APPROVED** (the 9 Dec resubmission cleared).
+- **Registered.** The owner pasted bio code `O1LWG2` into @papajimjam's bio
+  (the save took a few minutes to show publicly; once it did, verification
+  passed). The URL was submitted through Step 4 with both attestations;
+  post **1156755** — submitted 10 Dec 15:23 UTC, status **Reviewing**
+  (automatic checks passed, awaiting Meshy's manual review).
+- PayPal: `dropevents@hotmail.co.uk` verified as the payout account on
+  10 Dec (inbox code `Q090B4`). Note: re-submitting the email re-sends the
+  code and invalidates the previous one — use the newest email.
+- Only owner-side item left: optional Meshy community amplification
+  (allowed; no paid boosting). Post stays public and unedited until 31 Jan
+  2027.

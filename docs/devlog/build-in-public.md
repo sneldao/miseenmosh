@@ -113,7 +113,7 @@ left empty at submission; slots 08–10 stay free for compliant ≥40 s cuts
 | 05 | [post-05-testers](post-05-testers.md) | testers wanted | — | — | — | — | — | — |
 | 06 | [post-06-firstland](post-06-firstland.md) | black screen → first paint | — | — | — | — | — | — |
 | 07 | [z-axis-video-01](../z-axis-video-01.md) | scream → Petra/Dimitri walk out → receipt verdict · 18.2 s v5 WIP, 1080×1920@60 | X @thisyearnofear (TikTok/IG/YT eligible) | [8 Dec](https://x.com/thisyearnofear/status/2130094178625536269) | — (<40 s floor, not registrable) | — | — | — |
-| 08 | [post-08-happywan](post-08-happywan.md) | concept (HappyWan) → Meshy pipeline → shipped gameplay · 53.4 s, 1080×1920@30 | — (cut ready 9 Dec, awaiting owner review) | — | — | — | — | — |
+| 08 | [post-08-happywan](post-08-happywan.md) | concept (HappyWan) → state-fired reactions → shipped gameplay · 40.6 s, 1080×1920@30 | TikTok @papajimjam | [10 Dec](https://www.tiktok.com/@papajimjam/video/7717620255585062165) | registered 10 Dec — post 1156755, Reviewing | — | 109 (11 Dec, running) | — |
 | 09 | — | unallocated (prop batch, [meshy-pipeline](../meshy-pipeline.md)) | — | — | — | — | — | — |
 | 10 | — | unallocated | — | — | — | — | — | — |
 

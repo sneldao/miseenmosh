@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { useStoreWithEqualityFn } from "zustand/traditional";
-import { mulberry32, daySeed } from "./seed";
+import { mulberry32, daySeed, dayKeySeed, utcDayKey } from "./seed";
 import { sfx, unlockAudio, setMasterMuted } from "./sound";
 import { speakBaked, speakChatter, speakChatterAnswer, speakChef, speakChefThen, speakChorus, speakLine, speakReview } from "./voice";
 import { initOg, submitBoard, unlockAch, trackEvent } from "./og";
@@ -1047,6 +1047,8 @@ interface GameState {
   glossaryResume: boolean;
   /** goofyfish slice: one 150s service, no save, review returns to title */
   arcade: boolean;
+  /** the UTC day the arcade service belongs to — the daily board level */
+  dailyKey: string | null;
   /** the critic's exit: head high (fed, spotted) or coat on (slipped away) */
   criticLeft: boolean;
   criticServeAt: number;
@@ -1886,6 +1888,8 @@ export function useGameEq<U>(
 
 export const useGame = create<GameState>((set, get) => ({
   phase: "title",
+  arcade: false,
+  dailyKey: null,
   rng: () => Math.random(),
   tickets: [],
   guests: [],
@@ -1946,7 +1950,6 @@ export const useGame = create<GameState>((set, get) => ({
   stampText: "",
   stampAt: 0,
   paused: false,
-  arcade: false,
   stance: "pass",
   firstPerson: true,
   aim: null,
@@ -2012,6 +2015,8 @@ export const useGame = create<GameState>((set, get) => ({
       set({
         phase: career.night > MAX_NIGHTS ? "ending" : "briefing",
         arcade: false,
+        dailyKey: null,
+        rng: () => Math.random(),
         endingCurtain: true,
         career,
         cooks,
@@ -2041,6 +2046,8 @@ export const useGame = create<GameState>((set, get) => ({
     briefingBookRequested = prep;
     if (arcade) {
       unlockAudio();
+      // one service per UTC day: every player gets the same kitchen
+      const key = utcDayKey();
       const career = {
         ...freshCareer(),
         night: 2,
@@ -2060,6 +2067,8 @@ export const useGame = create<GameState>((set, get) => ({
       set({
         phase: "briefing",
         arcade: true,
+        dailyKey: key,
+        rng: mulberry32(dayKeySeed(key)),
         career,
         cooks,
         feud: null,
@@ -2083,7 +2092,7 @@ export const useGame = create<GameState>((set, get) => ({
         feed: [
           {
             id: feedId++,
-            text: "ARCADE SLICE — one service, under three minutes. Feed the inspector.",
+            text: `TODAY'S SERVICE — ${key}. One pass, under three minutes. Feed the inspector.`,
             kind: "info",
           },
         ],
@@ -2124,6 +2133,8 @@ export const useGame = create<GameState>((set, get) => ({
     set({
       phase: "briefing",
       arcade: false,
+      dailyKey: null,
+      rng: () => Math.random(),
       career,
       cooks,
       feud: null,
@@ -2570,7 +2581,13 @@ export const useGame = create<GameState>((set, get) => ({
     if (s.phase !== "review" || !s.review) return;
     if (s.arcade) {
       recordLegends(s.review);
-      set({ phase: "title", arcade: false, review: s.review });
+      set({
+        phase: "title",
+        arcade: false,
+        dailyKey: null,
+        rng: () => Math.random(),
+        review: s.review,
+      });
       return;
     }
     const v = VENUES[s.career.venue];
@@ -4984,6 +5001,10 @@ export const useGame = create<GameState>((set, get) => ({
       });
       submitBoard("service_stars", stars, String(s.career.night));
       submitBoard("streaks", bestStreak);
+      if (s.arcade && s.dailyKey) {
+        // the daily board: one level per UTC day, so today's runs compare
+        submitBoard("daily_stars", stars, s.dailyKey);
+      }
       if (theme) {
         // one run per guest chef: the cuisine tag keeps a separate best on the
         // themed board, and the season-tour career board adds the accepted runs

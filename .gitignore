@@ -24,3 +24,4 @@ assets/fal/artifacts/*-v2.png
 
 # local video render workspace (raw takes, 1.2 GB)
 film/
+.opengame/

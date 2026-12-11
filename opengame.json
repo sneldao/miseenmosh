@@ -73,6 +73,16 @@
       ]
     },
     {
+      "key": "daily_stars",
+      "order": "desc",
+      "label": "Daily service — best stars",
+      "min": 0,
+      "max": 5,
+      "scoreLabel": "Stars",
+      "format": "integer",
+      "keep": "best"
+    },
+    {
       "key": "season_tour",
       "order": "desc",
       "label": "Season tour — stars across guest chefs",

@@ -35,6 +35,7 @@ import {
 } from "../game/culinary";
 import { readyOg, ogHandleNow, onOgHandle } from "../game/og";
 import { petraCoachingNote, reviewNarration } from "../game/serviceReview";
+import { namedMoments, receiptText } from "../game/receipt";
 import { nightContract, lowestMoraleCook } from "../game/nightArc";
 import { SEASON, themeForNight, type SeasonTheme } from "../game/season";
 import { sideOrderFor, nearMissLine, formatReceiptStars } from "../game/serviceScore";
@@ -845,24 +846,21 @@ function ReviewCard() {
   const review = useGame((s) => s.review);
   const career = useGame((s) => s.career);
   const arcade = useGame((s) => s.arcade);
+  const dailyKey = useGame((s) => s.dailyKey);
   const continueNext = useGame((s) => s.continueNext);
   const [copied, setCopied] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
   if (!review) return null;
   const narration = reviewNarration(review);
-  const stats =
-    `food ${Math.round(review.avgQuality)}/100 (${review.foodStars}/3 stars) · ` +
-    `hospitality ${Math.round(review.avgHospitality)}/100 (${review.hospitalityStars}/1) · ` +
-    `brigade ${review.brigadeStars}/1 · penalties −${review.penalties}\n` +
-    `${review.covers} covers · ${review.misses} orders expired · ${review.sentBack} sent back · ` +
-    `${review.complaints} complaints · ${review.smashed} smashed · ${review.walkouts} walkouts · ${review.screams} screams · ` +
-    `streak ×${review.bestStreak} · inspector ${review.spotted ? "CLOCKED" : "missed"}`;
-  const card =
-    `MISE EN MOSH — night ${career.night} review (${new Date().toDateString()})\n` +
-    `${"★".repeat(review.stars)}${"☆".repeat(5 - review.stars)}\n` +
-    `${narration}\n` +
-    (review.themeLine ? `${review.themeLine}\n` : "") +
-    stats;
+  const moments = namedMoments(review);
+  const card = receiptText(review, {
+    arcade,
+    dailyKey,
+    night: career.night,
+    venue: VENUES[career.venue].name,
+    narration,
+    signature: career.featuredDish ?? "Beef Wellington",
+  });
   const copy = async () => {
     try {
       if (!navigator.clipboard) throw new Error("unavailable");
@@ -897,14 +895,25 @@ function ReviewCard() {
           );
         })()}
         <div className="rhead">
-          {arcade
-            ? `ARCADE SLICE — ${VENUES[career.venue].name}`
-            : `TONIGHT'S REVIEW — ${VENUES[career.venue].name}, NIGHT ${career.night}`}
+          {dailyKey
+            ? `TODAY'S SERVICE — ${dailyKey} · ${VENUES[career.venue].name}`
+            : arcade
+              ? `ARCADE SLICE — ${VENUES[career.venue].name}`
+              : `TONIGHT'S REVIEW — ${VENUES[career.venue].name}, NIGHT ${career.night}`}
         </div>
         <div className="stars">
           {"★".repeat(review.stars)}
           <span className="dim">{"☆".repeat(5 - review.stars)}</span>
         </div>
+        {moments.length > 0 && (
+          <div className="receipt-moments">
+            {moments.map((m) => (
+              <span key={m} className="receipt-moment">
+                {m}
+              </span>
+            ))}
+          </div>
+        )}
         {(() => {
           // till-roll lines: label, dotted leader, number — the same shape a
           // receipt uses, so the arithmetic reads as arithmetic
@@ -1065,7 +1074,7 @@ function ReviewCard() {
         </details>
         <div className="rbtns">
           <button className="btn" onClick={copy}>
-            {copied ? "COPIED" : "COPY REVIEW"}
+            {copied ? "COPIED" : "COPY RECEIPT"}
           </button>
           <button
             className="btn"
@@ -3076,28 +3085,43 @@ export default function HUD() {
             decoding="async"
           />
           <div className="title-promise">{INTRO.titleSub}</div>
-          <button
-            className="btn title-play"
-            autoFocus
-            disabled={!!saveIssue}
-            onClick={() => {
-              preloadKitchenModels();
-              enterResidency();
-            }}
-          >
-            {hasSave ? `CONTINUE — NIGHT ${career.night}` : "TAKE THE PASS"}
-          </button>
-          {!hasSave && (
+          {hasSave ? (
             <button
-              className="btn ghost"
-              title="One 150s service, no save — the 3-minute slice"
+              className="btn title-play"
+              autoFocus
+              disabled={!!saveIssue}
               onClick={() => {
                 preloadKitchenModels();
-                enterResidency({ arcade: true });
+                enterResidency();
               }}
             >
-              ARCADE SLICE (3 MIN)
+              CONTINUE — NIGHT {career.night}
             </button>
+          ) : (
+            <>
+              <button
+                className="btn title-play"
+                autoFocus
+                title="Today's 150-second service, no save — same kitchen for every player"
+                onClick={() => {
+                  preloadKitchenModels();
+                  enterResidency({ arcade: true });
+                }}
+              >
+                {INTRO.arcadeCta}
+              </button>
+              <button
+                className="btn ghost title-secondary"
+                disabled={!!saveIssue}
+                title="Nine nights, a career, and a save"
+                onClick={() => {
+                  preloadKitchenModels();
+                  enterResidency();
+                }}
+              >
+                {INTRO.residencyCta}
+              </button>
+            </>
           )}
           {matVisible && (
             <div className="mat-drop" role="status">
@@ -3136,28 +3160,30 @@ export default function HUD() {
               >
                 HOW IT WORKS (PREP)
               </button>
-              <button
-                className="btn ghost"
-                disabled={!!saveIssue}
-                title="One 150s service, no save — the 3-minute slice"
-                onClick={() => {
-                  preloadKitchenModels();
-                  enterResidency({ arcade: true });
-                }}
-              >
-                ARCADE SLICE (3 MIN)
-              </button>
               {hasSave && (
-                <button
-                  className="btn ghost"
-                  disabled={!!saveIssue}
-                  onClick={() => {
-                    preloadKitchenModels();
-                    enterResidency({ fresh: true });
-                  }}
-                >
-                  NEW RESIDENCY
-                </button>
+                <>
+                  <button
+                    className="btn ghost"
+                    disabled={!!saveIssue}
+                    title="One 150s service, no save — today's seed, everyone gets the same kitchen"
+                    onClick={() => {
+                      preloadKitchenModels();
+                      enterResidency({ arcade: true });
+                    }}
+                  >
+                    TODAY'S SERVICE (150s)
+                  </button>
+                  <button
+                    className="btn ghost"
+                    disabled={!!saveIssue}
+                    onClick={() => {
+                      preloadKitchenModels();
+                      enterResidency({ fresh: true });
+                    }}
+                  >
+                    NEW RESIDENCY
+                  </button>
+                </>
               )}
               <details className="cast-menu">
                 <summary>The brigade</summary>

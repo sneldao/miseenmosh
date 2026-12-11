@@ -979,6 +979,29 @@ describe("night-1 opening", () => {
     ).toBe(true);
   });
 
+  it("the arcade slice is today's UTC service — same seed for every player", async () => {
+    const { utcDayKey } = await import("./seed");
+    useGame.setState({ phase: "title" } satisfies Partial<State>);
+    useGame.getState().enterResidency({ arcade: true });
+    const a = useGame.getState();
+    expect(a.arcade).toBe(true);
+    expect(a.dailyKey).toBe(utcDayKey());
+    const seqA = [a.rng(), a.rng(), a.rng(), a.rng()];
+
+    useGame.setState({ phase: "title" } satisfies Partial<State>);
+    useGame.getState().enterResidency({ arcade: true });
+    const b = useGame.getState();
+    expect(b.dailyKey).toBe(a.dailyKey);
+    expect([b.rng(), b.rng(), b.rng(), b.rng()]).toEqual(seqA);
+
+    // leaving the daily hands the residency back its own dice
+    useGame.setState({ phase: "title" } satisfies Partial<State>);
+    useGame.getState().enterResidency();
+    const career = useGame.getState();
+    expect(career.dailyKey).toBeNull();
+    expect(career.rng()).not.toBe(seqA[0]);
+  });
+
   it("prep requests the kitchen book instead of skipping the briefing", async () => {
     const mod = await import("./state");
     useGame.setState({ phase: "title" } satisfies Partial<State>);
