@@ -391,3 +391,46 @@ first 90 seconds and the cold open changes what it sees.
 - Note for QA: an arcade run now legitimately leaves `mem-days` behind.
   `mem-career` absence remains the arcade-isolation invariant; `mem-days`
   presence is the habit working.
+
+## v43 — freeze candidate: one door, six keys, one goal per night (16 Dec 2026)
+
+- Ships the review fixes #1–#10 and the sparse-onboarding cuts of the 16 Dec
+  freeze candidate (commit `d49becd`): one title door (`PLAY TODAY'S
+  SERVICE`), one-goal briefs with the Kitchen Book holding the rest,
+  night-gated in-service manual, five-number status strip, Petra's baked
+  arcade line, voice on by default (97 clips), real 7 s / 12 s whisk hold,
+  no-sear penalty, 1 s frame catch-up, pointer-lock guard on dining-room
+  clicks. Also includes the owner's day streak (`habit.ts`), spoiler-free
+  `SHARE —` line, arcade `RUN IT AGAIN` / `BEGIN THE NINE NIGHTS` receipt
+  paths and season tour.
+- Verified from the committed tree in the Daytona build (mm-build): `tsc -b`
+  clean, vitest **372/372** (28 files), `vite build` green
+  (`assets/index-CUmnLBA2.js`, `assets/index-BMeo_sOX.css`); bot step8 plus
+  three full 150 s arcade runs (68 / 86 / 89 actions), zero console or page
+  errors.
+- Deployed from the repo root with `--no-build`, a fresh idempotency key and
+  update notes ("One door, one goal per night"): release
+  `d06f8029-5422-4792-862b-64b55cd24140`, deploy
+  `915514b0-9ce0-4da9-b424-c18bef7f24e2`, **SUB-16408**, certified and
+  auto-published 14:29 UTC (page shows Version 32.5). Allowance after:
+  1 of 5 deploys used (4 left, resets 17 Dec 14:27 UTC), 1 of 5 submissions,
+  1 of 10 playtests.
+- Live smoke on the published build (logged-out Chromium, fresh profile, game
+  frame `w8cjb2vi6wys.opengame.gg`):
+  - `assets/index-CUmnLBA2.js` is the script served;
+  - fresh title: promise line, `PLAY TODAY'S SERVICE`,
+    `150 seconds · no save`, `Menu`, sponsor line, no day line;
+  - Menu open: `TAKE THE PASS — NINE NIGHTS`, `NIGHT 1/9 · 5★ → LE MOSH ·
+    10★ → MOSH & SON`, season line, hint, CONTROLS, VOICE ON, HOW IT WORKS
+    (PREP), The brigade;
+  - CONTROLS: HOUSE MANUAL with full key rows (1–9, click, F, S / B / X, I,
+    E, M, T, H, K, D, R …);
+  - arcade brief: `ARCADE SLICE — 150 SECONDS`, PETRA / DIMITRI / ANWAR,
+    "Read the plate. Call it. Keep the brigade.", one `OPEN THE DOORS ↵`;
+  - service: status strip NIGHT 2 · SERVED 0 · EGO 10 · CLOSES IN · WALKED 0;
+    board SINKS, SAUCE, PASS, ROOM, SCREAM SPACE, VOICE ON U, BREAD G,
+    NEXT N, COMP C; pointer-lock veil `CLICK TO TAKE THE PASS`;
+  - zero console errors / exceptions.
+- Not verified: audio by ear, a full arcade run to the receipt on the live
+  build (the identical bundle reached the receipt in the sandbox bots), and
+  the day-streak plaque on the live build.

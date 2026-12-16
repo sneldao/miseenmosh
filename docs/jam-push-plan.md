@@ -146,6 +146,12 @@ second shipped ahead of the freeze:
   brief/Night 1 brief → Kitchen Book → opening → Night 1 manual, plus three
   full 150 s arcade runs to the receipt (68 / 86 / 89 actions, zero console
   or page errors). Audio is not verified by ear.
+- **Shipped as v43** (16 Dec): commit `d49becd` pushed to `main`; live as
+  release `d06f8029-5422-4792-862b-64b55cd24140`, **SUB-16408**, published
+  14:29 UTC (page Version 32.5) with update notes. Live smoke on the published
+  build green (served bundle, title, Menu, manual, arcade brief, service, zero
+  console errors — see `docs/deploy.md`, v43). 4 of 5 deploys remain for the
+  rolling day; the live build is the freeze candidate. No deploys 18 Dec.
 
 ## Schedule
 
