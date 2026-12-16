@@ -293,3 +293,101 @@ first 90 seconds and the cold open changes what it sees.
   `player/stats`), not something the OpenGame page can show.
 - Deploy allowance after: 3 of 5 left in the rolling day (resets 21:26 UTC).
 
+
+## v40 — L2 first-minute compression + L3 depth surfacing (11 Dec 2026)
+
+- Build key `l2l3-1797029504` → release `5922661e-1999-4dd8-b703-c5311afc865d`,
+  deploy `58a16c28-acc9-44f4-88fa-b7a294b78129`, **SUB-9855**, published
+  (certified 22:54 UTC; page shows Version 32.1). Live game origin
+  `https://w8cjb2vi6wys.opengame.gg`, page `opengame.io/g/9i7mjkmdx4`.
+- Live smoke through the real page (Play now → referrer-gated OOPIF, fresh
+  profile, 23:29 UTC):
+  - title copy present verbatim: promise line, `THE SEASON — nine nights ·
+    four guest chefs · four exams`, sponsor line, `PLAY TODAY'S SERVICE — 150s`;
+  - arcade → ARCADE SLICE brief → OPEN THE DOORS → service;
+  - pointer lock acquires on a click in first person (second click in two
+    runs; the first mousedown can land before the canvas owns activation —
+    no pointerlockerror); V releases the lock and drops to the room
+    (`reticle` gone);
+  - save/resume across a full browser restart: `CONTINUE — NIGHT 2`;
+  - zero console errors / exceptions.
+- Finding (pre-existing): `startService` calls `saveCareer` unconditionally
+  (`state.ts:2308`), so an **arcade** service persists `mem-career` even
+  though the arcade advertises "0 saves" and sets `hasSave:false`. On the next
+  visit the title offers `CONTINUE — NIGHT 2` and hides the arcade CTA and the
+  season line. Candidate one-line fix: `if (!s.arcade) saveCareer(...)` —
+  needs its own deploy, so not folded into the v40 release.
+
+## v41 — arcade must not write the career save (12 Dec 2026)
+
+- Fix for the v40 finding: `saveCareer` now returns early while
+  `useGame.getState().arcade` is true (`src/game/state.ts`, single choke
+  point), so no arcade path — start of service or settlement — can persist
+  `mem-career`. The guard sits next to the existing `saveBlocked` early
+  return; residency saves are untouched.
+- Sandbox build + full suite green (356/356 on node22, clean tree): dist
+  tarred off the sandbox, uploaded with `--no-build`, no findings beyond the
+  usual inconclusive three r187 heuristic.
+- Release `fcdb479d-f071-4850-9881-1f4861afad1c`, deploy
+  `0f43471b-3d39-4eaa-b3c7-eb222408fb36`, **SUB-9930**, auto-published
+  (certified 03:20 UTC) on `w8cjb2vi6wys.opengame.gg`.
+- Live smoke on the published build (fresh Chrome profile, OOPIF session,
+  real localStorage):
+  - arcade → ARCADE SLICE brief → OPEN THE DOORS → 9 s of service →
+    `mem-career` absent, no `mem-*` keys at all (pre-fix this wrote at
+    service start);
+  - full page reload → title still shows `PLAY TODAY'S SERVICE — 150s`,
+    `TAKE THE PASS — NINE NIGHTS` and the season line; no `CONTINUE`;
+  - residency → brief → OPEN THE DOORS → `mem-career` written (`night: 1`);
+    reload → `CONTINUE — NIGHT 1` resumes as before;
+  - zero console errors / exceptions.
+- Deploy allowance after: 1 of 5 left in the rolling day (resets 15:02 UTC).
+
+## v42 — day streak + a spoiler-free share line (14 Dec 2026)
+
+- Two owner-approved playability gaps from
+  [research/cooking-games-playability.md](research/cooking-games-playability.md):
+  1. **Day streak** — `src/game/habit.ts` (new): one finished service a day
+     increments the streak; one missed day freezes it, two reset it to one;
+     the day turns at 03:00 (grace for late services), not midnight; a
+     seven-day plaque is earned once and kept through resets. Its own key
+     (`mem-days`) — the arcade still writes no career. Settle hooks it right
+     after `submitBoard("streaks", …)` in `src/game/state.ts`; the title
+     shows `DAY n — KEEP IT` (`.title-days`), and the plaque raises one feed
+     line. `liveStreak` keeps claiming a streak through the grace day but
+     not after two.
+  2. **Share line** — `shareLine()` in `src/game/receipt.ts` prepends the
+     clipboard receipt with one spoiler-free line (stars, date, service
+     streak, day streak, link — no plate, no person, no narration), so the
+     receipt can be pasted anywhere without spoiling the game.
+- Sandbox build (mm-build, node22): `tsc -b` clean, vitest **370/370**
+  (28 files; +17 new), `vite build` green. AppleDouble `._*` files from a
+  macOS tar broke collection once — cleaned before the green run.
+- Release `3518eaa9-0097-412f-9caf-7f69b43b1a20`, deploy
+  `666396f5-8c18-4907-891e-c17920dda3aa`, **SUB-12623**, published
+  (live release `92a3cb2d`, page shows Version 32.4). Mistake worth
+  logging: the deploy command was run twice back to back, so an
+  earlier upload (deployment `0894a057`, SUB-12620) was superseded and
+  one deploy slot was wasted — 2 of 5 used for the day.
+- Live smoke on the published build (fresh Chrome profile, OOPIF session,
+  real partitioned storage):
+  - fresh title: arcade CTA, **no** `.title-days` (no streak yet);
+  - arcade, doors, then the 150 s clock unattended → review at 150 s;
+    `mem-days` written `{"last":"2026-12-14","streak":1,"best":1,
+    "plaque":false}`; `mem-career` still absent (v41 guard holds);
+  - full reload → title shows `DAY 1 — KEEP IT`, arcade CTA and season
+    line intact, no `CONTINUE`;
+  - seeded `mem-days` (streak 4) → title renders `DAY 4 — KEEP IT`
+    (DOM text + computed styles: full-screen card, opacity 1);
+  - zero console errors / exceptions.
+- Gaps in the visual proof, stated plainly: the outer-page
+  `Page.captureScreenshot` does not composite the game's title overlay at
+  the title screen (it does on the review screen, and the same gap exists
+  in the v40 release's screenshot), so the day line is proven in DOM and
+  layout, not in a pixel of that capture; the real player surface renders
+  the same card correctly (ego screenshot shows promise line + buttons).
+  The clipboard text itself (SHARE line, `day n` included) is covered by
+  unit tests only — the live COPY REVIEW button was not exercised.
+- Note for QA: an arcade run now legitimately leaves `mem-days` behind.
+  `mem-career` absence remains the arcade-isolation invariant; `mem-days`
+  presence is the habit working.

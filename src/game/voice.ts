@@ -14,13 +14,13 @@ import {
 
 const VOICE_KEY = "mem-voice";
 
-// silent by default: the screen already says it, and 37 Petra clips over the
-// copy is two channels saying the same thing. The U toggle / title menu opts in.
-let enabled = false;
+// on by default — the brigade talks, that is the product. The stored "off"
+// (U toggle / title menu) is the only thing that silences it.
+let enabled = true;
 try {
-  enabled = localStorage.getItem(VOICE_KEY) === "on";
+  enabled = localStorage.getItem(VOICE_KEY) !== "off";
 } catch {
-  /* private mode — voice stays off unless the player turns it on */
+  /* private mode — voice stays on unless the player turns it off */
 }
 
 export function voiceEnabled(): boolean {

@@ -21,6 +21,8 @@ export interface ReviewFacts {
   folkloreOutcome: FolkloreOutcome | null;
   persona: CriticPersona;
   isFinalNight: boolean;
+  /** one 150s daily slice — no tomorrow in this kitchen */
+  arcade?: boolean;
   /** the one that got away: a near-miss walkout, seconds from the pass */
   gotAway?: { dish: string; table: number } | null;
 }
@@ -79,8 +81,12 @@ export function buildServiceStory(f: ReviewFacts): ServiceStory {
     incident = `${f.served} dishes served, ${f.sentBack} sent back, ${f.smashed} smashed. ${f.screams} shout${f.screams === 1 ? "" : "s"} from the pass.`;
     consequence = "Before tomorrow’s doors open, check who needs rest and what the kitchen can afford.";
   }
-  if (f.isFinalNight)
+  if (f.arcade) {
+    consequence =
+      "Resets at midnight UTC, no save. The nine-night season is where tonight becomes a career.";
+  } else if (f.isFinalNight) {
     consequence = "The residency ends here. Your final accounts include tonight’s service.";
+  }
   const o = f.folkloreOutcome;
   const folkloreLine = o
     ? `Table ${o.table}, ${o.test} test: ${

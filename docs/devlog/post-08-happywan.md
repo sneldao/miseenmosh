@@ -81,6 +81,49 @@ opening; that format is carried by 4M-view channels.
       10 Dec 2026: `O1LWG2` sits at the end of the @papajimjam bio
       ("vibes\n\nO1LWG2"); verification passed; the code can be removed now.
 
+## Rejected 11 Dec — Step 4 wants voice-over or captions
+
+Meshy's review refused post 1156755: "your post has to Include voice-over or
+on-screen captions that explain the video." The energy cut's chips only
+*label* the concept block; nothing told a viewer what they were watching.
+
+Recut ready (12 Dec) and **posted 13 Dec 2026**:
+`docs/devlog/media/zaxis-08-voiced.mp4` —
+same 40.6 s cut with a six-line narrator voice-over (ElevenLabs, George) and
+burned-in captions transcribing the read. Bed is sidechain-ducked under the
+voice; master 1080×1920@30, h264+AAC 44.1 kHz, 24.4 MB, −14.6 LUFS /
+−2.1 dBTP (was −15.4). Source: [film/zaxis-bip-08](../../film/zaxis-bip-08)
+(`tools/gen-vo.mjs`, `tools/build-voiced.sh`, `tools/bip08-voiced.ass`,
+VO stems in `out/vo/`). Frame checks: caption band sits at y≈1620, clear of
+the burned end card and the chips.
+
+Voice-over script (timed to the cut):
+
+- 0.35: "One scream can empty this kitchen. Mise en Mosh."
+- 4.30: "Opening shots are AI concepts, labelled — not gameplay."
+- 8.55: "What you see now is the shipped build: five generated cooks, rigged
+  and animated from Meshy clips."
+- 16.00: "Send a plate back and a cook breaks. Push morale and the brigade
+  walks out. Every reaction fires from game state — never a timeline."
+- 26.45: "Ten text-to-motion tasks, six props, five bodies. About four
+  hundred kilobytes."
+- 32.20: "Mise en Mosh. Free in your browser. Made with Meshy. Play it
+  today."
+
+Posted 13 Dec 2026 from @papajimjam (owner approved the cut first):
+https://www.tiktok.com/@papajimjam/video/7718701333209042196 — same copy,
+`Disclose post content` → `Branded content` + `AI-generated content` labels
+on, cover uploaded from the 0:34 end-card frame (extracted still, 1080×1920),
+visibility Everyone. TikTok Studio showed "Content under review" right after
+posting (its own pipeline, not Meshy's). The rejected post 1156755 stays
+public and unedited.
+
+Step 4 re-registered 13 Dec 14:29 UTC (owner said go): post **1157199**,
+status **Reviewing**, both "One last check" confirmations (organic engagement,
+PayPal) ticked. Posted 08:23 UTC per the dashboard. Slot accounting is
+unclear for a rejected re-entry — assume it costs slot 09 unless the
+dashboard reopens 08 (see the ledger).
+
 ## Posted (10 Dec 2026)
 
 Live from @papajimjam at 10:28:

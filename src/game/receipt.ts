@@ -10,7 +10,27 @@ export type ReceiptContext = {
   venue: string;
   narration: string;
   signature: string;
+  /** the day streak, 0 when there is none to claim */
+  dayStreak?: number;
 };
+
+const MONTHS = [
+  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+];
+
+/** one line safe to paste anywhere: the result and the streak, no plate,
+ *  no names — the narration below it stays for people who watch the game */
+export function shareLine(r: Review, ctx: ReceiptContext, now: Date): string {
+  const date = `${now.getDate()} ${MONTHS[now.getMonth()]}`;
+  const bits = [
+    `${"★".repeat(r.stars)}${"☆".repeat(5 - r.stars)}`,
+    date,
+    `streak ×${r.bestStreak}`,
+  ];
+  if (ctx.dayStreak) bits.push(`day ${ctx.dayStreak}`);
+  return `SHARE — Mise en Mosh · ${bits.join(" · ")} · beat it: ${PLAY_URL}`;
+}
 
 /** the beats worth naming on the card, rarest first, capped so it stays a
  *  receipt and not a scoreboard. */
@@ -45,6 +65,7 @@ export function receiptText(
     `streak ×${r.bestStreak} · inspector ${r.spotted ? "CLOCKED" : "missed"}`;
   const moments = namedMoments(r);
   return (
+    `${shareLine(r, ctx, now)}\n` +
     `${header}\n` +
     `${"★".repeat(r.stars)}${"☆".repeat(5 - r.stars)}\n` +
     `${ctx.narration}\n` +

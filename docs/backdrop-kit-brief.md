@@ -230,8 +230,8 @@ DPR 1.5, `?bench=1` — window medians ≤ 17.5 ms, `unstable: false`. Re-read
 ```bash
 # before/after stills — same poses, same viewport, HUD hidden
 cd film/zaxis-video-01/v3/tools
-node harness.mjs still wide /Users/udingethe/Dev/miseenmosh/docs/backdrop-kit/probe/after-wide.png
-node harness.mjs still pass /Users/udingethe/Dev/miseenmosh/docs/backdrop-kit/probe/after-pass.png
+node harness.mjs still wide /Users/udingethe/Dev/games/miseenmosh/docs/backdrop-kit/probe/after-wide.png
+node harness.mjs still pass /Users/udingethe/Dev/games/miseenmosh/docs/backdrop-kit/probe/after-pass.png
 ```
 
 Review the pair side by side against the read tests, then the film's own style:

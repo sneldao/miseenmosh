@@ -4,16 +4,18 @@
  *  and state. Lines kept <90 chars to fit 480px layouts. */
 
 export const INTRO = {
-  titleSub: "STALL 86. 9 services. Spot the inspector. Keep the brigade.",
+  titleSub: "Spot the inspector. Keep the brigade.",
   titleHint: "Mouse + keyboard · bigger screen plays best",
   residencyLine: "NIGHT 1/9 · 5★ → LE MOSH · 10★ → MOSH & SON",
-  arcadeCta: "PLAY TODAY'S SERVICE — 150s",
+  arcadeCta: "PLAY TODAY'S SERVICE",
+  arcadeNote: "150 seconds · no save",
+  arcadeKicker: "ARCADE SLICE — 150 SECONDS",
   residencyCta: "TAKE THE PASS — NINE NIGHTS",
-  n1Head: "NIGHT 1 — STALL 86 · a street stall with delusions",
-  n1Why: "You're the chef because you're the only one who came back.",
-  beat1Head: "THE BRIGADE — say hello",
-  beat2Head: "TONIGHT — EARN THE PASS",
-  beat2Body: "Two Wellingtons. Turn one. Name what's wrong. Petra's watching.",
+  seasonLine: "THE SEASON — nine nights · four guest chefs · four exams",
+  sponsorLine: "Voices: ElevenLabs · Cast & room: Meshy · Dishes: fal",
+  n1Head: "NIGHT 1 — STALL 86",
+  n1Why:
+    "A street stall with delusions. You're the chef because you're the only one who came back.",
   bootLines: [
     "waking PETRA — grill, her tongs, her rules",
     "DIMITRI is holding a sauce — watch the pan, not the clock",

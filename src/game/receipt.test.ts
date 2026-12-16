@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { Review } from "./state";
-import { namedMoments, receiptText, PLAY_URL } from "./receipt";
+import { namedMoments, receiptText, shareLine, PLAY_URL } from "./receipt";
 
 const review = (over: Partial<Review> = {}): Review => ({
   stars: 4,
@@ -116,5 +116,45 @@ describe("receipt text", () => {
     );
     expect(text).toContain("night 5 review");
     expect(text).not.toContain("TODAY'S SERVICE");
+  });
+});
+
+describe("share line", () => {
+  const ctx = {
+    arcade: true,
+    dailyKey: "2026-12-14",
+    night: 2,
+    venue: "STALL 86",
+    narration: "The waiter dropped the ramekins and Anwar laughed.",
+    signature: "Beef Wellington",
+    dayStreak: 4,
+  };
+  const now = new Date(2026, 11, 14, 12);
+
+  it("is one line anyone can paste: result, date, streaks, link", () => {
+    const line = shareLine(review(), ctx, now);
+    expect(line.startsWith("SHARE — ")).toBe(true);
+    expect(line).toContain("★★★★☆");
+    expect(line).toContain("14 Dec");
+    expect(line).toContain("streak ×9");
+    expect(line).toContain("day 4");
+    expect(line).toContain(PLAY_URL);
+  });
+
+  it("spoils nothing: no plate, no person, no narration", () => {
+    const line = shareLine(review(), ctx, now);
+    expect(line).not.toContain("Wellington");
+    expect(line).not.toContain("Anwar");
+    expect(line).not.toContain("ramekins");
+  });
+
+  it("drops the day count when there is no streak to claim", () => {
+    const line = shareLine(review(), { ...ctx, dayStreak: 0 }, now);
+    expect(line).not.toContain("day ");
+  });
+
+  it("leads the receipt", () => {
+    const text = receiptText(review(), ctx, now);
+    expect(text.split("\n")[0]).toBe(shareLine(review(), ctx, now));
   });
 });

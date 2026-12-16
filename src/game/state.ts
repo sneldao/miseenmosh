@@ -1,6 +1,13 @@
 import { create } from "zustand";
 import { useStoreWithEqualityFn } from "zustand/traditional";
 import { mulberry32, daySeed, dayKeySeed, utcDayKey } from "./seed";
+import {
+  dayKeyFor,
+  liveStreak,
+  loadDayRecord,
+  recordDayPlayed,
+  saveDayRecord,
+} from "./habit";
 import { sfx, unlockAudio, setMasterMuted } from "./sound";
 import { speakBaked, speakChatter, speakChatterAnswer, speakChef, speakChefThen, speakChorus, speakLine, speakReview } from "./voice";
 import { initOg, submitBoard, unlockAch, trackEvent } from "./og";
@@ -872,7 +879,9 @@ function finishPlating(
       : 0;
   const grudgePenalty = cook?.grudge ? 4 : 0;
   // fired on the sear: kissed by the pan. rushed off early: raw in the middle.
-  const searBonus = t.sear === "golden" ? 8 : t.sear === "rushed" ? -6 : 0;
+  // never fired at all: the plate was taken when the timer ran out — no crust,
+  // no kiss. Skipping the fire is the one thing the pass never forgives.
+  const searBonus = t.sear === "golden" ? 8 : t.sear === "rushed" ? -6 : -14;
   // kissed by the edge: smouldering stations char beautifully and dangerously
   const edgeBonus = ctx.simmer ? 4 : 0;
   // the split sauce: whisked back (+6) or gone out broken (−8)
@@ -937,7 +946,10 @@ function finishPlating(
     sauce:
       (t.lesson === "split-jus" || t.lesson === "first-sauce") &&
       !t.requestedCorrection
-        ? "split"
+        ? // the lesson arrives split unless the player actually whisked it back
+          t.sauce === "saved"
+          ? "saved"
+          : "split"
         : t.sauce,
     recipeFinish: t.recipeFinish,
     correction,
@@ -1168,6 +1180,10 @@ interface GameState {
   lots: Lot[];
   menuBuffs: number[]; // per-station quality bonus for tonight
   hasSave: boolean;
+  /** consecutive days with a finished service — its own key, not the career */
+  dayStreak: number;
+  /** the seven-day plaque was earned; it outlives resets */
+  dayPlaque: boolean;
   canSave: boolean;
   /** why continuing is blocked (e.g. a save from a newer build) — shown on the title */
   saveIssue: string | null;
@@ -1180,6 +1196,10 @@ interface GameState {
   }) => void;
   startService: () => void;
   continueNext: () => void;
+  /** arcade receipt → one click back into a fresh service, no briefing */
+  retryArcade: () => void;
+  /** arcade receipt → open the nine-night residency (the season tour) */
+  bookSeasonTour: () => void;
   briefAction: (id: "drinks" | "gear" | "press") => void;
   meal: (i: number) => void;
   /** the kitchen book was opened this morning — the badge clears */
@@ -1483,6 +1503,9 @@ let saveBlocked = false;
 
 function saveCareer(career: Career, cooks: Cook[]) {
   if (saveBlocked) return;
+  // the daily arcade is a throwaway slice — persisting it turns the title's
+  // RUN THE ARCADE into CONTINUE — NIGHT 2 and strands the arcade CTA
+  if (useGame.getState().arcade) return;
   try {
     // transient mood/spikes never persist — they're tonight's weather, not history
     const stored = cooks.map(({ mood: _m, spikes: _sp, ...rest }) => rest);
@@ -1876,6 +1899,7 @@ export function oneOhOneTable(career: Career): number {
 }
 
 const bootSave = loadSave();
+const bootDays = loadDayRecord();
 
 // zustand v5 dropped the equality argument from the bound hook; components
 // that select a freshly built array (tickets, cooks) compare it themselves
@@ -1987,6 +2011,8 @@ export const useGame = create<GameState>((set, get) => ({
   lots: [],
   menuBuffs: [0, 0, 0],
   hasSave: !!bootSave,
+  dayStreak: liveStreak(bootDays, dayKeyFor()),
+  dayPlaque: !!bootDays?.plaque,
   canSave: !saveBlocked && canPersist(),
   saveIssue: saveBlocked ? NEWER_SAVE_MESSAGE : null,
 
@@ -2183,6 +2209,9 @@ export const useGame = create<GameState>((set, get) => ({
     sfx("slam");
     if (career.night === 1) {
       markIntroSeen();
+      speakLine(INTRO.serviceChyrons[0].text);
+    } else if (s.arcade) {
+      // the arcade's first plate gets Petra's voice too — less reading at the doors
       speakLine(INTRO.serviceChyrons[0].text);
     }
     const v = VENUES[career.venue];
@@ -2574,6 +2603,27 @@ export const useGame = create<GameState>((set, get) => ({
       moved101: false,
       review: null,
     });
+  },
+
+  // failure has to be cheap: one click from the receipt and the next slice is
+  // already running — no title, no briefing card, the same day's kitchen
+  retryArcade: () => {
+    const s = get();
+    if (s.phase !== "review" || !s.arcade || !s.review) return;
+    recordLegends(s.review);
+    set({ phase: "title", arcade: false, dailyKey: null });
+    get().enterResidency({ arcade: true });
+    get().startService();
+  },
+
+  // the receipt is the one moment the arcade player has nothing left to win —
+  // the season is the next thing to want, so it books from here
+  bookSeasonTour: () => {
+    const s = get();
+    if (s.phase !== "review" || !s.arcade || !s.review) return;
+    recordLegends(s.review);
+    set({ review: null });
+    get().start();
   },
 
   continueNext: () => {
@@ -3516,7 +3566,14 @@ export const useGame = create<GameState>((set, get) => ({
         });
         continue;
       }
-      if (t.state === "plating" && serviceTime >= t.plateAt) {
+      // a live split-sauce keeps its plate on the pass until the whisk window
+      // closes — the cook clock alone would finish the plate in ~4s and cut
+      // the promised 7s/12s window down to whatever was left on it
+      if (
+        t.state === "plating" &&
+        serviceTime >= t.plateAt &&
+        sauce?.ticketId !== t.id
+      ) {
         // the ready slot is occupied: the plate waits at plating until it frees,
         // keeping its original plateAt so cooling time isn't refunded
         if (
@@ -4868,6 +4925,7 @@ export const useGame = create<GameState>((set, get) => ({
         folkloreOutcome,
         persona,
         isFinalNight,
+        arcade: s.arcade,
         gotAway,
       });
       const review: Review = {
@@ -5001,6 +5059,20 @@ export const useGame = create<GameState>((set, get) => ({
       });
       submitBoard("service_stars", stars, String(s.career.night));
       submitBoard("streaks", bestStreak);
+      // the habit: a finished service a day keeps the day streak. Its own key,
+      // so the arcade still writes no career; one missed day freezes it
+      const beforeDays = loadDayRecord();
+      const days = recordDayPlayed(beforeDays, dayKeyFor());
+      saveDayRecord(days);
+      set({ dayStreak: days.streak, dayPlaque: days.plaque });
+      if (!beforeDays?.plaque && days.plaque)
+        set({
+          feed: pushFeed(
+            get().feed,
+            "Seven days at the pass. The plaque goes up over the door — it stays.",
+            "drama",
+          ),
+        });
       if (s.arcade && s.dailyKey) {
         // the daily board: one level per UTC day, so today's runs compare
         submitBoard("daily_stars", stars, s.dailyKey);
@@ -5157,11 +5229,14 @@ export const useGame = create<GameState>((set, get) => ({
       .replace("{D}", t.dish)
       .replace("{T}", String(t.table))
       .replace("{N}", String(Math.max(1, allDay)));
+    // the first-sauce lesson is taught over a 7s window in the residency; the
+    // arcade slice is one 150s service with no night 2 to teach it in, so the
+    // window stretches long enough to aim, find M and whisk
     const firstSauce =
       s.career.night === 2 &&
       t.lesson === "first-sauce" &&
       !t.requestedCorrection
-        ? { ticketId: t.id, until: s.serviceTime + 7 }
+        ? { ticketId: t.id, until: s.serviceTime + (s.arcade ? 12 : 7) }
         : null;
     set({
       tickets: s.tickets.map((x) =>

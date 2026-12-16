@@ -29,9 +29,9 @@ describe("fixed-step simulation timing", () => {
   });
 
   it("caps a long frame instead of spiralling through catch-up work", () => {
-    const run = runFrames(1, 1);
-    expect(run.steps).toBe(4);
-    expect(run.simulated).toBeCloseTo(0.4, 5);
+    const run = runFrames(2, 1);
+    expect(run.steps).toBe(10);
+    expect(run.simulated).toBeCloseTo(1, 5);
     expect(run.accumulated).toBeCloseTo(0, 5);
   });
 });

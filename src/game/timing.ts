@@ -1,5 +1,7 @@
 export const SIM_STEP = 0.1;
-export const MAX_FRAME_DELTA = 0.4;
+// one second of catch-up per frame: the sim only goes slow-motion below 1 fps
+// instead of below 2.5 fps, which is where software-rendered laptops live
+export const MAX_FRAME_DELTA = 1;
 
 export function advanceSimulation(
   accumulated: number,

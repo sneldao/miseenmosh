@@ -243,6 +243,9 @@ function companionParts(coat: string, grey: boolean): CompanionParts {
       userData={{ interact: { kind: "guest", id } }}
       onClick={(e) => {
         e.stopPropagation();
+        // first-person play accuses through the locked centre cursor; the unlocked
+        // click just takes the pass
+        if (useGame.getState().firstPerson && document.pointerLockElement == null) return;
         flagGuest(id);
       }}
       onPointerOver={(e) => {

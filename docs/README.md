@@ -20,6 +20,7 @@ Everything else supports one of those two.
 | [meshy-pipeline.md](meshy-pipeline.md)                 | Prop pipeline prompt → GLB → pass (Z-Axis evidence).                                                       |
 | [devlog/build-in-public.md](devlog/build-in-public.md) | Posting process: six-point gate, ten-slot ledger, retention to 31 Jan, capture rules.                      |
 | [z-axis-video-01.md](z-axis-video-01.md)               | Slot 01: the catastrophe cut, shot list, caption, acceptance before posting.                               |
+| [player-feedback-directions.md](player-feedback-directions.md) | Played feedback, 16 Dec: station takeovers (play the cook), the House Ledger (ambitions + trade-offs), and the cuts that answer the "it's complicated" read. Z-Axis window only. |
 
 ## Reference (read before building in that area)
 

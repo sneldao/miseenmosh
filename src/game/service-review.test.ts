@@ -229,6 +229,76 @@ describe("service story selection", () => {
     });
     expect(bankrupt.consequence).not.toMatch(/[Tt]omorrow/);
   });
+
+  it("the arcade slice closes on the daily reset, not on tomorrow's service", () => {
+    const daily = buildServiceStory({
+      ...baseFacts,
+      walkoutNames: [],
+      smashed: 0,
+      complaints: 0,
+      arcade: true,
+    });
+    expect(daily.headline).toBe("A SERVICE WITHOUT SHOUTING");
+    expect(daily.consequence).toContain("midnight UTC");
+    expect(daily.consequence).not.toMatch(/[Tt]omorrow/);
+  });
+
+  it("a live split sauce holds the plate until the whisk window closes", async () => {
+    const useGame = await freshGame();
+    // the lesson plate would otherwise finish cooking in ~4s and the 7s window
+    // (12s in the arcade) would never actually reach the player
+    const base = {
+      id: 1,
+      dish: "Lamb sauce (missing)",
+      table: 10,
+      station: 1,
+      age: 0,
+      state: "plating" as const,
+      plateAt: 0.5,
+      plateDur: 0.5,
+      byChef: false,
+      quality: -1,
+      verdict: null,
+      sear: null,
+      sauce: null,
+      lesson: "first-sauce" as const,
+    };
+    useGame.setState({
+      phase: "service",
+      paused: false,
+      serviceTime: 0,
+      tickets: [{ ...base }],
+      sauce: { ticketId: 1, until: 7 },
+    } satisfies Partial<State>);
+    useGame.getState().tick(1.5);
+    // the cook clock is long done, the sauce is not: the plate waits at plating
+    expect(useGame.getState().tickets[0].state).toBe("plating");
+    // whisked inside the window: the plate goes up smooth
+    useGame.getState().whisk();
+    useGame.getState().tick(0.1);
+    const saved = useGame.getState().tickets[0];
+    expect(saved.state).toBe("ready");
+    expect(saved.sauce).toBe("saved");
+    expect(saved.condition!.sauce).toBe("smooth");
+    expect(saved.quality).toBe(88);
+    // unwhisked: the window closes at 7s and the split stands
+    useGame.setState({
+      phase: "service",
+      paused: false,
+      serviceTime: 0,
+      tickets: [{ ...base }],
+      sauce: { ticketId: 1, until: 7 },
+    } satisfies Partial<State>);
+    useGame.getState().tick(6.5);
+    expect(useGame.getState().tickets[0].state).toBe("plating");
+    // the window closes at 7s: the split is recorded, the held plate follows
+    useGame.getState().tick(1);
+    expect(useGame.getState().tickets[0].sauce).toBe("split");
+    useGame.getState().tick(0.1);
+    const split = useGame.getState().tickets[0];
+    expect(split.state).toBe("ready");
+    expect(split.condition!.sauce).toBe("split");
+  });
 });
 
 describe("folklore narration", () => {

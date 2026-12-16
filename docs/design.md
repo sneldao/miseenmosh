@@ -744,7 +744,9 @@ Adopted rules:
   keywords and `(KEY)` hints as keycaps — reaction without re-reading.
 - **The manual is on demand — and it is a modal.** `?` opens the key card
   anywhere; it pauses service, owns all input (Escape/?/button close, Tab
-  stays inside) and restores the pause state it found.
+  stays inside) and restores the pause state it found. In service the card
+  lists only the verbs the night uses; the full manual opens from the title's
+  CONTROLS.
 - **Motion carries urgency, words carry verdicts.** In service, state
   changes animate first (new lines pop, dying tickets pulse, low-morale
   cooks tremble, sear zones glow); the hint line only speaks for
@@ -752,21 +754,32 @@ Adopted rules:
   replace narration in the feed (+6, +10, −8).
   N8+ auto-seats 101 (overridable) instead of adding an eighth decision.
 
-## Opening flow (21 Nov, taught-by-doing pass)
+## Opening flow (21 Nov taught-by-doing pass; cut to sparse text and six keys 16 Dec)
 
-- **Title is one decision.** Hero art + a single CTA (TAKE THE PASS, or
-  CONTINUE on a save). Everything else — controls, voice, PREP FIRST,
-  NEW RESIDENCY, cast bios, records — lives in a Menu disclosure that
-  never starts a run by keyboard.
-- **Night 1 stages the briefing.** `enterResidency` (the only start route
-  for mouse and keys) lands on a two-beat intro — the brigade + family meal,
-  then the contract + house rule (doors gated on the rule, KITCHEN BOOK one
-  click away). Only OPEN THE DOORS drops into service. The opening teaches
-  handle → read → decide through one real plate: serve Petra's sound Wellington,
-  call the next order, then turn and inspect the second plate before its verdict
-  controls unlock. Plate observations and the house standard explain what the
-  player is looking for; SERVE / SEND BACK / SMASH each produces an immediate
-  consequence and Petra response before ordinary service begins.
+- **Title is one door.** Hero art + one line (`Spot the inspector. Keep the
+  brigade.`) + a single CTA: `PLAY TODAY'S SERVICE` (the 150 s arcade slice,
+  `150 seconds · no save`), or `CONTINUE — NIGHT n` on a save. The nine-night
+  pass (`TAKE THE PASS — NINE NIGHTS`), the residency and season lines,
+  CONTROLS, VOICE, HOW IT WORKS (PREP) and the brigade live behind a `Menu`
+  disclosure. Space/Enter mirrors the visible door. After an arcade receipt
+  the residency is the primary next action (`BEGIN THE NINE NIGHTS`).
+- **Night 1 is one card, one goal.** Cast cards with their intros and the
+  contract (`EARN THE PASS`), then OPEN THE DOORS and KITCHEN BOOK. Side
+  order, family meal and the rest wait in the book. The opening still teaches
+  handle → read → decide through one real plate: serve Petra's sound
+  Wellington, call the next order, then turn and inspect the second plate
+  before its verdict controls unlock. SERVE / SEND BACK / SMASH each produces
+  an immediate consequence and Petra response before ordinary service begins.
+- **Returning nights are one goal.** `NIGHT n — venue · theme`, the theme
+  exam banner and the contract, plus OPEN THE DOORS and KITCHEN BOOK — side
+  order, vow, recipe call, coaching, family meal, feud and the last-night
+  card live in the book.
+- **Prompts arrive with their night.** Mechanics stay live, but the in-service
+  manual lists only the verbs the night uses (night 1: 1–9, click, F,
+  S/B/X, I, H, G, U, P, ?); walk/comp/next/whisk/fire/V arrive on night 2,
+  86/refuse on 5, folklore on 6 (tend from themed nights 3/4/6/8), table 101
+  on 7. The status strip is five numbers: NIGHT, SERVED, EGO, CLOSES IN,
+  WALKED.
 - **Waiting is free while learning.** Until `openingStep` clears, no
   service time, ticket aging, morale drain, misses, spawns, hazards,
   tells or events — only the active cook progresses. Scream, flag,
@@ -775,14 +788,13 @@ Adopted rules:
   (`firstPerson: false`); the V first-person view unlocks as usual once
   the opening is done. Pointer lock is never demanded.
 - **Controls arrive with their decision.** The HUD foregrounds the current
-  plate, station or guest. Scream, voice, bread, expedite and comp remain
-  available from the on-demand Controls book, but their permanent service
-  buttons appear only when relevant; no simultaneous utility rail competes with
-  a first verdict.
-- **Prep is a book, not a gate.** Returning nights show a compact
-  brigade card (cash/stars/services, names + mood, optional family
-  meal) with OPEN THE DOORS and KITCHEN BOOK — the latter holding the
-  full market/coaching/feud/vow/house-rule/last-night prep, optional.
+  plate, station or guest. On night 1 the permanent service buttons are
+  SCREAM, VOICE and BREAD only; NEXT, COMP and the stance bar appear from
+  night 2. Everything stays reachable from the manual (`?`), and no
+  simultaneous utility rail competes with a first verdict.
+- **Prep is a book, not a gate.** KITCHEN BOOK holds the whole morning —
+  side order, house rule (night 2), recipe call, market, coaching, feud, vow,
+  family meal and the last-night card. Nothing in it blocks OPEN THE DOORS.
 
 ## Walking the line — stance (25 Nov)
 

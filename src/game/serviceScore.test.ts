@@ -78,6 +78,7 @@ describe("the near-miss line", () => {
     const s = scoreService({ ...solid, avgQuality: 79 });
     expect(nearMissLine({ ...solid, avgQuality: 79 }, s)).toContain("third food star");
     expect(nearMissLine({ ...solid, avgQuality: 79 }, s)).toContain("79 on the pass");
+    expect(nearMissLine({ ...solid, avgQuality: 79 }, s)).toContain("Fire at the gold");
   });
 
   it("picks the smallest gap among food, service and brigade", () => {

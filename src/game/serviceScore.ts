@@ -61,7 +61,12 @@ export function nearMissLine(f: ServiceScoreFacts, s: ServiceScore): string | nu
     const gap = next - f.avgQuality;
     if (gap <= 5) {
       const star = next === 58 ? "first food star" : next === 72 ? "second food star" : "third food star";
-      cands.push({ gap, line: `${Math.ceil(gap)} point${Math.ceil(gap) === 1 ? "" : "s"} of heat from the ${star} — ${next} needed, ${Math.round(f.avgQuality)} on the pass.` });
+      const verb = next === 82
+        ? "Fire at the gold to earn it."
+        : next === 72
+          ? "Whisk the splits and fire at the gold."
+          : "Fire at the gold and serve it hot.";
+      cands.push({ gap, line: `${Math.ceil(gap)} point${Math.ceil(gap) === 1 ? "" : "s"} of heat from the ${star} — ${next} needed, ${Math.round(f.avgQuality)} on the pass. ${verb}` });
     }
   }
   if (f.served > 0 && f.avgHospitality < 72) {

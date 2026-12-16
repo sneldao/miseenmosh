@@ -1,11 +1,4 @@
-import {
-  KeyboardEvent as ReactKeyboardEvent,
-  ReactElement,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   useGame,
   useGameEq,
@@ -37,7 +30,13 @@ import { readyOg, ogHandleNow, onOgHandle } from "../game/og";
 import { petraCoachingNote, reviewNarration } from "../game/serviceReview";
 import { namedMoments, receiptText } from "../game/receipt";
 import { nightContract, lowestMoraleCook } from "../game/nightArc";
-import { SEASON, themeForNight, type SeasonTheme } from "../game/season";
+import {
+  CUISINES,
+  SEASON,
+  THEMES,
+  themeForNight,
+  type SeasonTheme,
+} from "../game/season";
 import { sideOrderFor, nearMissLine, formatReceiptStars } from "../game/serviceScore";
 import { buildEnding } from "../game/ending";
 import { ticketVisualSig, sameTickets } from "../game/ticketSig";
@@ -847,7 +846,10 @@ function ReviewCard() {
   const career = useGame((s) => s.career);
   const arcade = useGame((s) => s.arcade);
   const dailyKey = useGame((s) => s.dailyKey);
+  const dayStreak = useGame((s) => s.dayStreak);
   const continueNext = useGame((s) => s.continueNext);
+  const retryArcade = useGame((s) => s.retryArcade);
+  const bookSeasonTour = useGame((s) => s.bookSeasonTour);
   const [copied, setCopied] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
   if (!review) return null;
@@ -860,6 +862,7 @@ function ReviewCard() {
     venue: VENUES[career.venue].name,
     narration,
     signature: career.featuredDish ?? "Beef Wellington",
+    dayStreak,
   });
   const copy = async () => {
     try {
@@ -1032,18 +1035,27 @@ function ReviewCard() {
           );
         })()}
         <div className="rbtns main-action">
-          <button className="btn serve" onClick={continueNext}>
-            {arcade ? (
-              <>
-                BACK TO TITLE <span className="kbd">↵</span>
-              </>
-            ) : (
-              <>
-                NEXT MORNING <span className="kbd">↵</span>
-              </>
-            )}
-          </button>
+          {arcade ? (
+            <button className="btn serve" onClick={bookSeasonTour}>
+              BEGIN THE NINE NIGHTS <span className="kbd">↵</span>
+            </button>
+          ) : (
+            <button className="btn serve" onClick={continueNext}>
+              NEXT MORNING <span className="kbd">↵</span>
+            </button>
+          )}
         </div>
+        {arcade && (
+          <div className="rbtns">
+            <button className="btn" onClick={retryArcade}>
+              RUN IT AGAIN
+            </button>
+            <button className="btn ghost" onClick={continueNext}>
+              BACK TO TITLE
+            </button>
+          </div>
+        )}
+        {arcade && <SeasonTeaser />}
         <details className="review-details">
           <summary>Service details</summary>
           <div className="critic-line">{review.criticVerdict}</div>
@@ -1241,8 +1253,7 @@ function OpeningService() {
       )}
       {openingStep && !paused && (
         <div className="opening-keys">
-          the lesson runs on buttons — hotkeys take over after your first
-          verdict
+          buttons first — hotkeys after your verdict
         </div>
       )}
       <Stamp />
@@ -1292,21 +1303,7 @@ function ArcadeBrief() {
   return (
     <div className="brief-wrap">
       <div className="brief quick-brief arcade-brief">
-        <div className="arcade-kicker">ARCADE SLICE</div>
-        <div className="arcade-chips">
-          <span className="arcade-chip">
-            <b>150s</b>
-            <span>service</span>
-          </span>
-          <span className="arcade-chip">
-            <b>1</b>
-            <span>inspector</span>
-          </span>
-          <span className="arcade-chip quiet">
-            <b>0</b>
-            <span>saves</span>
-          </span>
-        </div>
+        <div className="arcade-kicker">{INTRO.arcadeKicker}</div>
         <div className="arcade-cast" aria-hidden>
           {cooks.map((c) => (
             <span key={c.id} className="arcade-cook">
@@ -1330,7 +1327,6 @@ function ArcadeBrief() {
  *  The title, the brigade, the contract and the room read top-to-bottom;
  *  the house rule and the family meal now wait until a service has been seen. */
 function NightOneBrief() {
-  const career = useGame((s) => s.career);
   const cooks = useGame((s) => s.cooks);
   const startService = useGame((s) => s.startService);
   const canSave = useGame((s) => s.canSave);
@@ -1351,52 +1347,27 @@ function NightOneBrief() {
     return () => window.removeEventListener("keydown", h);
   }, [startService]);
   if (bookOpen) return <PrepBook onBack={() => setBookOpen(false)} />;
-  const contract = nightContract(career.night);
   return (
     <div className="brief-wrap">
       <div className="brief quick-brief n1-single">
         <div className="bhead">{INTRO.n1Head}</div>
         <div className="bsub">{INTRO.n1Why}</div>
-        <div className="title-residency">{INTRO.residencyLine}</div>
-        <div className="bstats">
-          <span>
-            £<CountUp value={career.cash} />
-          </span>
-          <span>
-            ★ <CountUp value={career.stars} />
-          </span>
-        </div>
-        <div className="title-question">{contract.dilemma}</div>
-        <div className="mission">{INTRO.beat2Body}</div>
         <div className="cast row qcast">
           {cooks.map((c) => (
             <div
               key={c.id}
               className={`ccard qcook ${c.walkedOut ? "gone" : ""}`}
-              title={`${c.name} — morale ${Math.round(c.morale)} · skill ${Math.round(c.skill * 100)}`}
+              title={`${c.name} — ${moodOf(c)} · skill ${Math.round(c.skill * 100)}`}
             >
               <img src={CAST_IMG[c.name] ?? castCommis} alt={c.name} />
               <span className="cname">{c.name}</span>
               {CAST_INTRO[c.name] && (
                 <span className="intro">{CAST_INTRO[c.name]}</span>
               )}
-              <span className="mood" title={stageTip(c)}>
-                {moodOf(c)}
-              </span>
             </div>
           ))}
         </div>
         <NightContractCard />
-        {(() => {
-          const side = sideOrderFor(career.night);
-          return side ? (
-            <div className="side-order">
-              <div className="mhead">TONIGHT&apos;S SIDE ORDER</div>
-              {side.text}
-              <span className="cost"> · +{side.pay} ego if it lands</span>
-            </div>
-          ) : null;
-        })()}
         {!canSave && (
           <div className="bwarn">
             Progress won&apos;t persist — this browser blocks storage.
@@ -1506,9 +1477,7 @@ function NightContractCard() {
     career.recovery?.night === 6 ? career.recovery.cookName : weakest?.name;
   return (
     <div className="night-contract">
-      <div className="mhead">
-        NIGHT {contract.night} — {contract.name.toUpperCase()}
-      </div>
+      <div className="mhead">{contract.name.toUpperCase()}</div>
       <div className="ndilemma">{contract.dilemma}</div>
       <div className="ncondition">{contract.condition}</div>
       {career.night === 4 && (
@@ -1806,6 +1775,43 @@ function ThemeBanner({ theme }: { theme: SeasonTheme }) {
   );
 }
 
+/** the receipt's pitch for the season: four visiting chefs, their exams, and
+ *  the nine-night book — the depth the arcade player hasn't met yet */
+const EXAM_LINE: Record<SeasonTheme["nodRule"], string> = {
+  tapas: "Twelve warm, nothing cold",
+  sauce: "Eighty on every sauce",
+  together: "All four at once",
+  precision: "Every course, in order",
+};
+
+function SeasonTeaser() {
+  return (
+    <div className="season-teaser">
+      <div className="st-kicker">AFTER THE SLICE — THE SEASON TOUR</div>
+      <div className="st-line">
+        Four visiting chefs. Four exams at the pass.
+      </div>
+      <div className="st-chefs">
+        {CUISINES.map((id) => {
+          const t = THEMES[id];
+          return (
+            <div
+              key={id}
+              className={`st-chef ${id}`}
+              title={`${t.chef.name} — ${t.twist}`}
+            >
+              <span className="st-cuisine">{t.label}</span>
+              <span className="st-name">{t.chef.name}</span>
+              <span className="st-exam">{EXAM_LINE[t.nodRule]}</span>
+            </div>
+          );
+        })}
+      </div>
+      <SeasonStrip night={3} />
+    </div>
+  );
+}
+
 /** the visiting chef's exam, live on the pass: called, counted, kept or missed */
 function ThemeMoment() {
   const tp = useGame((s) => s.themePlay);
@@ -1892,102 +1898,15 @@ function ThemeMoment() {
   );
 }
 
+/** Returning nights: one goal on the card — the contract — and the book for
+ *  everything else (recipe, house rule, feud, market, side order, meal). */
 function QuickBrief({ onBook }: { onBook: () => void }) {
   const career = useGame((s) => s.career);
   const theme = themeForNight(career.night);
   const cooks = useGame((s) => s.cooks);
-  const feud = useGame((s) => s.feud);
   const startService = useGame((s) => s.startService);
   const canSave = useGame((s) => s.canSave);
   const v = VENUES[career.venue];
-  const mealDone = (career.mealNight ?? -1) >= career.night;
-  const side = sideOrderFor(career.night);
-  const recipeDone = (career.recipeHistory ?? []).some(
-    (e) => e.night === career.night,
-  );
-  // the contract only needs an answer on the nights it actually asks one
-  const contractDone =
-    (career.night !== 4 || career.attentionNight === 4) &&
-    (career.night !== 6 || career.recovery?.night === 6) &&
-    (career.night !== 7 || !!career.seating101);
-
-  // One beat open at a time, in a fixed order. The strip is the progress
-  // indicator — how much is left is spatial, not a scroll — and the first
-  // beat still waiting on an answer is the one that opens.
-  const beats: { id: string; label: string; done: boolean; body: ReactElement }[] =
-    [
-      {
-        id: "contract",
-        label: "CONTRACT",
-        done: contractDone,
-        body: <NightContractCard />,
-      },
-    ];
-  if (career.night >= 2)
-    beats.push({
-      id: "recipe",
-      label: "WELLINGTON",
-      done: recipeDone,
-      body: <RecipeRow />,
-    });
-  if (side)
-    beats.push({
-      id: "side",
-      label: "SIDE ORDER",
-      done: false,
-      body: (
-        <div className="side-order">
-          <div className="mhead">TONIGHT'S SIDE ORDER</div>
-          {side.text}
-          <span className="cost"> · +{side.pay} ego if it lands</span>
-        </div>
-      ),
-    });
-  if (feud)
-    beats.push({
-      id: "feud",
-      label: "PROBLEM",
-      done: feud.resolved,
-      body: <FeudPanel />,
-    });
-  if (career.night === 2)
-    beats.push({
-      id: "rule",
-      label: "HOUSE RULE",
-      done: !!career.mutator,
-      body: <HouseRuleChoice />,
-    });
-  beats.push({
-    id: "meal",
-    label: "FAMILY MEAL",
-    done: mealDone,
-    body: <FamilyMeal />,
-  });
-
-  const [open, setOpen] = useState(
-    () => (beats.find((b) => !b.done) ?? beats[0]).id,
-  );
-  const active = beats.find((b) => b.id === open) ?? beats[0];
-  // roving tabindex needs roving keys, or the closed beats become
-  // keyboard-unreachable — arrows walk the strip, as the role promises
-  const onTabKey = (e: ReactKeyboardEvent<HTMLDivElement>) => {
-    const i = beats.findIndex((b) => b.id === active.id);
-    const step =
-      e.key === "ArrowRight" || e.key === "ArrowDown"
-        ? 1
-        : e.key === "ArrowLeft" || e.key === "ArrowUp"
-          ? -1
-          : 0;
-    let next: number | null = null;
-    if (step) next = (i + step + beats.length) % beats.length;
-    else if (e.key === "Home") next = 0;
-    else if (e.key === "End") next = beats.length - 1;
-    if (next === null) return;
-    e.preventDefault();
-    const id = beats[next].id;
-    setOpen(id);
-    document.getElementById(`beat-tab-${id}`)?.focus();
-  };
   return (
     <div className="brief-wrap">
       <div className="brief quick-brief">
@@ -1995,71 +1914,8 @@ function QuickBrief({ onBook }: { onBook: () => void }) {
           NIGHT {career.night} — {v.name}
           {theme ? ` · ${theme.label}` : ""}
         </div>
-        <div className="title-question">
-          {nightContract(career.night).dilemma}
-        </div>
         {theme && <ThemeBanner theme={theme} />}
-        <div className="bstats">
-          <span>
-            £<CountUp value={career.cash} />
-          </span>
-          <span>
-            ★ <CountUp value={career.stars} />
-          </span>
-        </div>
-        <SeasonStrip night={career.night} />
-        <div className="cast row qcast">
-          {cooks.map((c) => (
-            <div
-              key={c.id}
-              className={`ccard qcook ${c.walkedOut ? "gone" : ""}`}
-              title={`${c.name} — morale ${Math.round(c.morale)} · skill ${Math.round(c.skill * 100)}`}
-            >
-              <img src={CAST_IMG[c.name] ?? castCommis} alt={c.name} />
-              <span className="cname">
-                {c.name}
-                {c.trauma > 0 && (
-                  <span className="scar">
-                    {" ✕".repeat(Math.min(3, c.trauma))}
-                  </span>
-                )}
-              </span>
-              <span className="mood">{moodOf(c)}</span>
-            </div>
-          ))}
-        </div>
-        <div
-          className="beat-tabs"
-          role="tablist"
-          aria-label="Tonight's beats"
-          onKeyDown={onTabKey}
-        >
-          {beats.map((b) => (
-            <button
-              key={b.id}
-              role="tab"
-              id={`beat-tab-${b.id}`}
-              aria-selected={b.id === active.id}
-              aria-controls={`beat-panel-${b.id}`}
-              tabIndex={b.id === active.id ? 0 : -1}
-              className={`beat-tab${b.id === active.id ? " on" : ""}${b.done ? " done" : ""}`}
-              onClick={() => setOpen(b.id)}
-            >
-              <span className="beat-mark" aria-hidden>
-                {b.done ? "✓" : "•"}
-              </span>
-              {b.label}
-            </button>
-          ))}
-        </div>
-        <div
-          className="beat-body"
-          role="tabpanel"
-          id={`beat-panel-${active.id}`}
-          aria-labelledby={`beat-tab-${active.id}`}
-        >
-          {active.body}
-        </div>
+        <NightContractCard />
         {!canSave && (
           <div className="bwarn">
             Progress won't persist — this browser blocks storage.
@@ -2099,8 +1955,6 @@ function PrepBook({ onBack }: { onBack: () => void }) {
   const coach = useGame((s) => s.coach);
   const setMenu = useGame((s) => s.setMenu);
   const chooseVow = useGame((s) => s.chooseVow);
-  const meal = useGame((s) => s.meal);
-  const mealDone = (career.mealNight ?? -1) >= career.night;
   const feed = useGame((s) => s.feed);
   const startService = useGame((s) => s.startService);
   const canSave = useGame((s) => s.canSave);
@@ -2190,6 +2044,18 @@ function PrepBook({ onBack }: { onBack: () => void }) {
           </div>
         )}
         <NightContractCard />
+        {(() => {
+          const side = sideOrderFor(career.night);
+          return side ? (
+            <div className="side-order">
+              <div className="mhead">TONIGHT&apos;S SIDE ORDER</div>
+              {side.text}
+              <span className="cost"> · +{side.pay} ego if it lands</span>
+            </div>
+          ) : null;
+        })()}
+        {career.night === 2 && <HouseRuleChoice />}
+        {career.night >= 2 && <RecipeRow />}
         {nightTake && (
           <div className="btake">
             Last night: £{nightTake.covers} covers − £{nightTake.food} food − £
@@ -2246,7 +2112,7 @@ function PrepBook({ onBack }: { onBack: () => void }) {
                       </span>
                     )}
                   </span>
-                  <span className="mood">
+                  <span className="mood" title={stageTip(c)}>
                     {moodOf(c)} · skill {Math.round(c.skill * 100)}
                   </span>
                   {career.night === 1 && CAST_INTRO[c.name] && (
@@ -2256,47 +2122,7 @@ function PrepBook({ onBack }: { onBack: () => void }) {
               ))}
             </div>
             {/* family meal: eaten standing up, before doors — the heart before the shouting */}
-            <div className="market">
-              <div className="mhead">FAMILY MEAL — eaten standing up</div>
-              {mealDone ? (
-                <div className="ltaken">
-                  bowls licked. yesterday stays yesterday.
-                </div>
-              ) : (
-                <>
-                  <button className="btn lbtn" onClick={() => meal(0)}>
-                    PRAISE THEM{" "}
-                    <span className="cost">
-                      +12 morale all · clears grudges
-                    </span>
-                  </button>
-                  <button className="btn lbtn" onClick={() => meal(1)}>
-                    THE CRISPY BIT GOES TO THE LOWEST{" "}
-                    <span className="cost">
-                      +25 them, +6 rest · clears grudges
-                    </span>
-                  </button>
-                  <button className="btn lbtn dim" onClick={() => meal(2)}>
-                    EAT IN SILENCE{" "}
-                    <span className="cost">
-                      −1 trauma where it hurts · clears grudges
-                    </span>
-                  </button>
-                  {(career.lastReview?.avgQuality ?? 100) < 58 &&
-                    (career.lastReview?.walkoutNames?.length ?? 0) === 0 && (
-                      <button
-                        className="btn lbtn chef-eats"
-                        onClick={() => meal(3)}
-                      >
-                        EAT THE CRISPY BIT YOURSELF{" "}
-                        <span className="cost">
-                          +10 morale all · the pass holds its head up
-                        </span>
-                      </button>
-                    )}
-                </>
-              )}
-            </div>
+            <FamilyMeal />
             {career.night >= 2 && (
               <div className="market">
                 <div className="mhead">COACHING — one session a night</div>
@@ -2724,7 +2550,8 @@ function useHotkeys() {
         )
           return;
         e.preventDefault();
-        s.enterResidency();
+        // the keyboard opens the same single door as the title button
+        s.enterResidency(s.hasSave ? {} : { arcade: true });
         return;
       }
       if (s.phase === "briefing" && e.key === "Enter") return; // briefing components own Enter
@@ -2751,7 +2578,10 @@ function useHotkeys() {
         )
           return;
         e.preventDefault();
-        s.continueNext();
+        // Enter follows the printed primary action: the tour on an arcade
+        // receipt, the next morning in the residency
+        if (s.arcade) s.bookSeasonTour();
+        else s.continueNext();
         return;
       }
       if (s.phase !== "service") return;
@@ -2852,34 +2682,77 @@ function useHotkeys() {
   }, []);
 }
 
+/** Six-key opening: the manual only lists the verbs tonight actually asks
+ *  for. Mechanics are never gated — future verbs stay live on the keyboard
+ *  and join the manual on the night they first matter. From the title (not
+ *  in a service) the whole manual shows so returning players can find a key. */
+function glossaryRows(night: number, inService: boolean): [string, string][] {
+  if (!inService) {
+    return [
+      ["1–9", "call the docket on the rail"],
+      ["click", "fire · collect · flag the inspector"],
+      ["F", "fire or collect the aimed ticket"],
+      ["S / B / X", "serve · send back · smash the plate"],
+      ["I", "inspect the held plate"],
+      ["E", "86 the dish — night 5"],
+      ["M", "whisk a split sauce"],
+      ["T", "move table 101 mid-rush — night 7"],
+      ["H", "shoo BEEFCAKES' runner"],
+      ["K", "smother a station fire"],
+      ["D", "refuse a request — night 5"],
+      ["R", "fix the folklore — night 6 · tend a reduction"],
+      ["C", "comp the hanging table (£20 champagne) — night 2"],
+      ["G", "bread service (£3 settles a hanging table)"],
+      ["N", "wave the next order through (+2 pressure) — night 2"],
+      ["Q / W · 0", "walk the line · back to the pass — night 2"],
+      ["V", "first-person pass view"],
+      ["U", "brigade voices on / off"],
+      ["P / Esc", "pause"],
+      ["?", "this card"],
+    ];
+  }
+  const rows: [string, string][] = [
+    ["1–9", "call the docket on the rail"],
+    ["click", "fire · collect · flag the inspector"],
+    ["F", "fire or collect the aimed ticket"],
+    ["S / B / X", "serve · send back · smash the plate"],
+    ["I", "inspect the held plate"],
+    ["H", "shoo BEEFCAKES' runner"],
+    ["G", "bread service — £3 settles a hanging table"],
+  ];
+  if (night >= 2) {
+    rows.push(
+      ["M", "whisk back a splitting sauce"],
+      ["C", "comp the hanging table — £20 champagne"],
+      ["N", "wave the next order through — +2 pressure"],
+      ["K", "smother a station fire"],
+      ["Q / W · 0", "walk the line · back to the pass"],
+      ["V", "first-person pass view"],
+    );
+  }
+  if (night >= 6)
+    rows.push(["R", "fix the folklore · tend a visiting chef's reduction"]);
+  else if (themeForNight(night))
+    rows.push(["R", "tend a visiting chef's reduction"]);
+  if (night >= 5)
+    rows.push(
+      ["E", "86 the dish — displaced covers count as misses"],
+      ["D", "refuse a request · refuse-with-grace (cold plate)"],
+    );
+  if (night >= 7) rows.push(["T", "move table 101 mid-rush"]);
+  rows.push(
+    ["U", "brigade voices on / off"],
+    ["P / Esc", "pause"],
+    ["?", "this card"],
+  );
+  return rows;
+}
+
 function Glossary() {
   const toggleGlossary = useGame((s) => s.toggleGlossary);
-  const rows: [string, string][] = [
-    ["1–9", "plate rail ticket to pass"],
-    [
-      "S / B / X",
-      "serve (collects a ready plate if the pass is empty) · send back · smash the held plate",
-    ],
-    ["F", "fire / collect the aimed ticket"],
-    ["I", "inspect the held plate"],
-    ["E", "86 the dish — displaced covers count as misses"],
-    ["M", "fix a split sauce — held plate or live pot"],
-    ["T", "move 101 mid-rush"],
-    ["H", "shoo BEEFCAKES' runner"],
-    ["K", "smother a station fire"],
-    ["D", "refuse request · refuse-with-grace (cold plate)"],
-    ["R", "fix the folklore (fork/glass/coat)"],
-    ["C", "comp the hanging table (£20 champagne)"],
-    ["G", "bread service (£3; buys patience, not quality)"],
-    ["N", "wave the next order in early (+2 station pressure)"],
-    ["U", "brigade voices on/off"],
-    ["click table", "flag the inspector (before dessert)"],
-    ["Q / W", "walk the line, night 2+ — sinks · sauce · pass · room"],
-    ["0", "back to the pass"],
-    ["P / Esc", "pause"],
-    ["V", "first-person pass view"],
-    ["?", "this card"],
-  ];
+  const night = useGame((s) => s.career.night);
+  const inService = useGame((s) => s.phase === "service");
+  const rows = glossaryRows(night, inService);
   const closeBtn = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
@@ -2906,7 +2779,7 @@ function Glossary() {
         onClick={(e) => e.stopPropagation()}
       >
         <div className="ghead" id="controls-title">
-          HOUSE MANUAL — ? to close
+          HOUSE MANUAL
         </div>
         {rows.map(([k, v]) => (
           <div key={k} className="grow">
@@ -2935,6 +2808,8 @@ export default function HUD() {
   }, [initPlatform]);
   const enterResidency = useGame((s) => s.enterResidency);
   const hasSave = useGame((s) => s.hasSave);
+  const dayStreak = useGame((s) => s.dayStreak);
+  const dayPlaque = useGame((s) => s.dayPlaque);
   const saveIssue = useGame((s) => s.saveIssue);
   const career = useGame((s) => s.career);
   // the ghost target: the house best lives in legends, refreshed per night —
@@ -2949,9 +2824,6 @@ export default function HUD() {
   const judge = useGame((s) => s.judge);
   const scream = useGame((s) => s.scream);
   const served = useGame((s) => s.served);
-  const sentBack = useGame((s) => s.sentBack);
-  const smashed = useGame((s) => s.smashed);
-  const screams = useGame((s) => s.screams);
   const misses = useGame((s) => s.misses);
   const ego = useGame((s) => s.ego);
   // whole seconds: every gate below (bread cooldown, hints, the clock) reads
@@ -2982,6 +2854,7 @@ export default function HUD() {
   const toggleGlossary = useGame((s) => s.toggleGlossary);
   const togglePause = useGame((s) => s.togglePause);
   const firstPerson = useGame((s) => s.firstPerson);
+  const arcade = useGame((s) => s.arcade);
   const aim = useGame((s) => s.aim);
   const locked = usePointerLocked();
   // tonight's live food average — the star thresholds made visible
@@ -3085,6 +2958,11 @@ export default function HUD() {
             decoding="async"
           />
           <div className="title-promise">{INTRO.titleSub}</div>
+          {dayStreak > 0 && (
+            <div className="title-days">
+              DAY {dayStreak} — KEEP IT{dayPlaque ? " · PLAQUE UP" : ""}
+            </div>
+          )}
           {hasSave ? (
             <button
               className="btn title-play"
@@ -3110,17 +2988,7 @@ export default function HUD() {
               >
                 {INTRO.arcadeCta}
               </button>
-              <button
-                className="btn ghost title-secondary"
-                disabled={!!saveIssue}
-                title="Nine nights, a career, and a save"
-                onClick={() => {
-                  preloadKitchenModels();
-                  enterResidency();
-                }}
-              >
-                {INTRO.residencyCta}
-              </button>
+              <div className="title-hint">{INTRO.arcadeNote}</div>
             </>
           )}
           {matVisible && (
@@ -3130,13 +2998,27 @@ export default function HUD() {
                 : `THE BACK DOOR — sixty quid under the mat. £${useGame.getState().career.cash} in the pocket.`}
             </div>
           )}
-          {!hasSave && <div className="title-hint">{INTRO.titleHint}</div>}
-          {!hasSave && (
-            <div className="title-residency">{INTRO.residencyLine}</div>
-          )}
           <details className="title-menu">
             <summary>Menu</summary>
             <div className="title-menu-panel">
+              {!hasSave && (
+                <>
+                  <button
+                    className="btn ghost title-secondary"
+                    disabled={!!saveIssue}
+                    title="Nine nights, a career, and a save"
+                    onClick={() => {
+                      preloadKitchenModels();
+                      enterResidency();
+                    }}
+                  >
+                    {INTRO.residencyCta}
+                  </button>
+                  <div className="title-residency">{INTRO.residencyLine}</div>
+                  <div className="title-season">{INTRO.seasonLine}</div>
+                </>
+              )}
+              {!hasSave && <div className="title-hint">{INTRO.titleHint}</div>}
               <button className="btn" onClick={toggleGlossary}>
                 CONTROLS
               </button>
@@ -3262,6 +3144,9 @@ export default function HUD() {
         </div>
       )}
       {/* rendered outside the overflowing title panel so the warning is always visible */}
+      {phase === "title" && (
+        <div className="title-sponsors">{INTRO.sponsorLine}</div>
+      )}
       {phase === "title" && saveIssue && (
         <p className="save-issue" role="alert">
           {saveIssue}
@@ -3310,21 +3195,21 @@ export default function HUD() {
               <div className="hint">
                 {atPass
                   ? "Hold right mouse to look at the plate."
-                  : live.some((t) => t.state === "ready")
-                    ? "A plate is up — aim at it and click."
-                    : live.some((t) => t.state === "plating")
-                      ? "Aim at the cooking dish and click to fire; wait for the gold."
-                      : railAll.length > 0
-                        ? `Orders on the rail — aim at a docket, or press 1–${Math.min(9, railAll.length)}.`
-                        : runner && !runner.fled
-                          ? "Runner on the floor — H shoos them."
-                          : request
-                            ? `Table ${request.table} wants it ${request.mod} — D refuses.`
-                            : sauce
-                              ? "The sauce is splitting — M whisks it."
+                  : sauce
+                    ? "The sauce is splitting — M whisks it."
+                    : runner && !runner.fled
+                      ? "Runner on the floor — H shoos them."
+                      : request
+                        ? `Table ${request.table} wants it ${request.mod} — D refuses.`
+                        : live.some((t) => t.state === "ready")
+                          ? "A plate is up — aim at it and click."
+                          : live.some((t) => t.state === "plating")
+                            ? "Let it cook to the gold, then click to fire."
+                            : railAll.length > 0
+                              ? `Orders on the rail — aim at a docket, or press 1–${Math.min(9, railAll.length)}.`
                               : serviceTime - breadAt >= 18
                                 ? "G — bread service settles a hanging table."
-                                : nextTicketIn > 6
+                                : career.night >= 2 && nextTicketIn > 6
                                   ? "N — call the next order in early."
                                   : !criticFlagged && serviceTime < 100
                                     ? "Spot the inspector — aim and click."
@@ -3345,12 +3230,12 @@ export default function HUD() {
                     urgent: true,
                   },
                   sauce && {
-                    text: "That sauce is splitting — WHISK it (M)!",
+                    text: "The sauce is splitting — M whisks it.",
                     urgent: true,
                   },
                   themePlay?.state === "open" &&
                     themePlay.beat === "reduction" && {
-                      text: "The visiting chef's reduction is breaking — reach the SAUCE station and TEND it (R)!",
+                      text: "The reduction's breaking — TEND it at sauce (R)!",
                       urgent: true,
                     },
                   !atPass &&
@@ -3364,20 +3249,15 @@ export default function HUD() {
                     text: `Orders on the rail — keys 1–${Math.min(9, railAll.length)} call them in.`,
                   },
                   serviceTime - breadAt >= 18 && {
-                    text: "Bread service (G) — a basket settles the hanging table.",
+                    text: "G — bread service settles a hanging table.",
                   },
-                  nextTicketIn > 6 && {
-                    text: "Quiet pass — N waves the next order in early.",
-                  },
+                  career.night >= 2 &&
+                    nextTicketIn > 6 && {
+                      text: "N — call the next order in early.",
+                    },
                   !criticFlagged &&
                     serviceTime < 100 && {
                       text: "Spot the inspector — click them.",
-                    },
-                  // lowest priority: only speaks when nothing is live, which is
-                  // exactly the moment a new player says "what am I meant to do"
-                  career.night === 1 &&
-                    serviceTime < 90 && {
-                      text: "Good service: dockets called before they burn, fired at the gold, the inspector spotted. Bad: a cold plate, or a table left hanging until it walks. Keys: 1–9 call · F fire/collect · S serve · ? for all.",
                     },
                 ].filter((h): h is { text: string; urgent?: boolean } => !!h);
                 return (
@@ -3401,10 +3281,6 @@ export default function HUD() {
                 <span className="sval">{served}</span>
               </span>
               <span className="stat">
-                <span className="slabel">SMASHED</span>
-                <span className="sval">{smashed}</span>
-              </span>
-              <span className="stat">
                 <span className="slabel">EGO</span>
                 <span className="sval">{Math.round(ego)}</span>
               </span>
@@ -3418,18 +3294,8 @@ export default function HUD() {
                 </span>
               </span>
               <span className="stat">
-                <span className="slabel">BACK</span>
-                <span className="sval">{sentBack}</span>
-              </span>
-              <span className="stat">
                 <span className="slabel">WALKED</span>
                 <span className="sval">{misses}</span>
-              </span>
-              <span className="stat">
-                <span className="slabel">SCREAMS</span>
-                <span className="sval">
-                  {screams === 0 ? "SILENT" : screams}
-                </span>
               </span>
             </div>
             {/* outside the two-column grid: a full-width span inside a
@@ -3478,14 +3344,14 @@ export default function HUD() {
             {!firstPerson && <Ticker />}
           </div>
           <div className="house-actions">
-            <StanceBar />
+            {career.night >= 2 && <StanceBar />}
             <button
               className="btn scream"
               title="Hold Space to charge; costs morale"
               onClick={() => scream(1)}
             >
               SCREAM <span className="kbd">SPACE</span>{" "}
-              <span className="cost">hold to charge · costs morale</span>
+              <span className="cost">hold to charge</span>
             </button>
             <button
               className="btn voice"
@@ -3511,46 +3377,34 @@ export default function HUD() {
                 {career.cash < 3
                   ? "need £3"
                   : serviceTime - breadAt < 18
-                    ? `basket out · ${Math.ceil(18 - (serviceTime - breadAt))}s`
-                    : "£3 · the hanging table settles"}
+                    ? `out · ${Math.ceil(18 - (serviceTime - breadAt))}s`
+                    : "£3"}
               </span>
             </button>
-            <button
-              className={`btn expedite${career.night < 2 ? " locked" : ""}`}
-              title="Wave the next order through — +2 station pressure"
-              disabled={
-                career.night < 2 ||
-                !!openingStep ||
-                nextTicketReady ||
-                live.length >= 9
-              }
-              onClick={() => expedite()}
-            >
-              NEXT <span className="kbd">N</span>{" "}
-              {career.night < 2 ? (
-                <span className="ntwo">NIGHT 2</span>
-              ) : (
-                <span className="cost">
-                  {nextTicketReady ? "printing…" : `fire now · +2 pressure`}
-                </span>
-              )}
-            </button>
-            <button
-              className={`btn comp${career.night < 2 ? " locked" : ""}`}
-              title="£20 · the room exhales"
-              disabled={career.night < 2 || comped || career.cash < 20}
-              onClick={() => compTable()}
-            >
-              COMP <span className="kbd">C</span>{" "}
-              {career.night < 2 ? (
-                <span className="ntwo">NIGHT 2</span>
-              ) : (
-                <span className="cost">
-                  £20
-                  <span className="utility-explainer"> · the room exhales</span>
-                </span>
-              )}
-            </button>
+            {career.night >= 2 && (
+              <>
+                <button
+                  className="btn expedite"
+                  title="Wave the next order through — +2 station pressure"
+                  disabled={!!openingStep || nextTicketReady || live.length >= 9}
+                  onClick={() => expedite()}
+                >
+                  NEXT <span className="kbd">N</span>{" "}
+                  <span className="cost">
+                    {nextTicketReady ? "printing…" : "wave in"}
+                  </span>
+                </button>
+                <button
+                  className="btn comp"
+                  title="£20 · the room exhales"
+                  disabled={comped || career.cash < 20}
+                  onClick={() => compTable()}
+                >
+                  COMP <span className="kbd">C</span>{" "}
+                  <span className="cost">£20</span>
+                </button>
+              </>
+            )}
           </div>
           <VowRibbon />
           <FolkloreBar />

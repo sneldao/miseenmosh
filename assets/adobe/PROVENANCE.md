@@ -2,7 +2,7 @@
 
 Generated 2026-12-07 during the Adobe Creative Cloud Pro trial, browser-only
 (no desktop installs). Composited locally with Pillow
-(`/Users/udingethe/Dev/assetforge/miseenmosh_assets.py` — re-runnable).
+(`/Users/udingethe/Dev/tools/assetforge/miseenmosh_assets.py` — re-runnable).
 
 ## Generation
 

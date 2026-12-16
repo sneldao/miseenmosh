@@ -51,7 +51,7 @@ through the **ElevenLabs API** (`eleven_turbo_v2_5`):
 ELEVENLABS_API_KEY=... node scripts/elevenlabs-bake.mjs
 ```
 
-17 takes land in `public/voice/` (~276 KB total) and ship inside the
+97 takes land in `public/voice/` (~2.3 MB total) and ship inside the
 bundle — the game never calls the API at runtime, so it plays offline and
 draws its first frame with no server, exactly as the jam requires. The
 runtime wiring lives in `src/game/voice.ts`: the chorus answers your
