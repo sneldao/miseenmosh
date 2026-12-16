@@ -1,7 +1,8 @@
 # The First Bite and the final pass — freeze integration plan (v44 / v45)
 
 Written 16 Dec 2026, for the 17 Dec freeze build. Status: **Wave 1 built as
-v44; Wave 2 (v45) not started.**
+v44 (commit 95e6e3f, live as SUB-16938, Version 32.6); Wave 2 (v45) not
+started.**
 Parts I–II (§1–§11) are the First Bite itself, the one new emotional beat
 going into the freeze candidate after v43 (live as SUB-16408, Version 32.5).
 Part III (§12–§17) is the rest of the Gusteau's ("A Pinch of Paris") gold,

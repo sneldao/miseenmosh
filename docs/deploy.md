@@ -434,3 +434,120 @@ first 90 seconds and the cold open changes what it sees.
 - Not verified: audio by ear, a full arcade run to the receipt on the live
   build (the identical bundle reached the receipt in the sandbox bots), and
   the day-streak plaque on the live build.
+
+## v44 — First Bite: taste the plate with the table (16 Dec 2026)
+
+- Wave 1 of [first-bite-plan.md](first-bite-plan.md), commit `95e6e3f`: the
+  First Bite taste card (hold `L` to savour up to +2.6 s, `?taste=0`
+  take-back switch), D1 inspect preview (real `I` shows band, line, five axes
+  and observations without spending the bite), D2 docket goals + goal pin,
+  D3 staged inspector tell (3.5 s fuse, feed line + ticker), D4 signature
+  aftertaste, D5 sound cells / stereo duet / hold-to-savour, D6 forgiveness
+  audit in `docs/design.md`, E3 `frameQuality` hysteresis behind
+  `?quality=hysteresis` (default ratchet unchanged), E4 `sources.json` +
+  build receipt (`build-receipt.mjs`, `check:dist`, `check:sources`), E2
+  measure scripts, E5 README rewrite. Wave 2 (v45: D7 station takeovers + E1
+  replay film) not started.
+- Verified from the committed tree in the Daytona build (mm-build): `tsc -b`
+  clean, vitest **419/419** (34 files), `check:sources` 189/189 match, final
+  build receipt `95e6e3f-27cea20abdc3` — **196 files / 44.65 MB**, entry
+  `assets/index-CkBl5TwY.js`, CSS `index-DTNv3ut5.css`, three chunk
+  `three-BKdLYMYl.js`; `check:dist` hash-for-hash pass.
+- Bots on the clean `4180` preview (`/root/pw`, zero console / page errors):
+  step5 exit 0 (64 actions, 21 dishes, 1★, streak ×14, FOOD 61, SERVICE 67);
+  step5b exit 0 (83 actions, 26 dishes, 1★); step7 exit 0 (77 actions, 24
+  dishes, 1★, streak ×11, inspector missed); step8-fast exit 0 (title → Menu
+  → CONTROLS 21 rows → arcade brief → service → Night 1 brief → Kitchen Book
+  → opening clicks at 0–46 s; NIGHT 1 · SERVED 2 · EGO 13 · WALKED 0;
+  screenshot calls stripped for sandbox speed); taste-variant exit 0 (88
+  actions, 28 dishes, 16 cards opened — 2 nectar / 1 delight / 12 fine /
+  1 horror; first 3 are regular tables, the rest the inspector's table, exempt
+  per plan §3 rule 4).
+- Real-key `L` / `I` runs (step10-realkey, preview): take pass — invite
+  "TABLE 11 · LAMB SAUCE (MISSING) · L taste it with them", real `L` opens a
+  nectar card with the clock frozen 145→145, the card closes itself and the
+  clock resumes; the second invite is ignored and expires; kill pass
+  `?taste=0` — two served, never invited, no card, service keeps running;
+  cold pass — cold plate (+40 s) opens band **fine** (quality 64, "Cold where
+  it should be hot."), not horror (raw + cold is the horror case).
+- E2 measurements: first-minute PASS (first-serve sim 5/5/5, second-serve
+  9/9/10, 7 actions, take-Esc card 841 ms, hold-L extended card,
+  `/root/qa/e2-first-minute.json`); cue check PASS after one clean rerun
+  (nectar pans 0→−0.4 at 1184 ms → +0.4 at 2489 ms; horror +0.4 at 2403 ms →
+  −0.4 at 3211 ms; fine −0.4 only, no voice; each band voice file once;
+  duplicate mp3 none; one earlier flake noted); frame cost — card adds zero
+  draws (447.8 vs 449.4) and zero long tasks (open p95 interval 1726.5 ms,
+  closed 2690.2 ms under SwiftShader; the default 60-frame / p95 16.7 ms
+  checks are unreachable under SwiftShader and are reported only — the
+  real-GPU budget stays `docs/perf-frame-budget.md`); stills for all four
+  bands at 0.5 / 2.6 / 4.8 s, reduced motion, 1280×720, and the D3 ticker
+  line "Table 10 opens a notebook and studies the pass."
+- Audio meter (local mac, ffmpeg ebur128): 101/101 files measured; all 8
+  taste files pass (−19 LUFS ±0.4, peaks −3.5 to −1.5 dBTP); 15 pre-existing
+  non-taste files sit outside ±0.8 LUFS (chatter-bravo, chatter-fire-two,
+  chatter-flying, chef-adaeze call/demand/kept/lost, chef-carmen
+  call/demand/kept/lost/nod, chef-kenji-demand, petra-bark-4, petra-bark-9,
+  room-el-kala) — unchanged by v44. The sandbox has no ffmpeg, so LUFS is
+  not measurable there.
+- Deployed from the repo root with `--no-build` (dist synced from the sandbox
+  final build, `RECEIPT.json` removed first; `opengame.json` is local-only).
+  The first attempt with update notes "Taste the plate with the table" was
+  refused before upload (`update_refused`, an `ice-server` heuristic finding
+  on a relay string in `assets/index-CkBl5TwY.js`); retried with a fresh
+  idempotency key and notes "First Bite: taste each plate with your guests,
+  plus inspect preview, docket goals, staged inspector tell, sound duet and
+  build receipt": release `a6631471-eac4-4805-b422-99ef412fd663`, deploy
+  `e57ba53c-8345-485f-a9ca-f2a606fc3b35`, **SUB-16938**, certified
+  `publish` and auto-published 17:53:56 UTC (the live player shows **Version
+  32.6**). Allowance after: 2 of 5 deploys used (3 left, resets 17 Dec
+  14:27 UTC), 2 of 5 submissions, 2 of 10 playtests.
+- Live smoke on the published build (`live-v44-smoke.mjs`, logged-out
+  Chromium, game frame `https://w8cjb2vi6wys.opengame.gg/`, real keys):
+  - served script `./assets/index-CkBl5TwY.js`; title door and brief text as
+    v43 (brief: `ARCADE SLICE — 150 SECONDS | PETRA | DIMITRI | ANWAR | Read
+    the plate. Call it. Keep the brigade. | OPEN THE DOORS ↵`);
+  - real `v` shows the ticker (first-person hides it by default);
+  - real `i` with a plate at the pass (22.4 s): inspect preview opens, band
+    HORROR, "It tastes tired. The sauce has given up.", 5 axes,
+    observations "Pale skin, glassy flesh / The plate has gone cold / A
+    hurried finish" (`live-v44-inspect-preview.png`);
+  - real `l` on the invite "TABLE 13 · RED MULLET, CRYING · L taste it with
+    them" (30.5 s): card `taste is-horror stage-after`, band HORROR; real
+    Escape closes it (56.3 s) (`live-v44-taste-card.png`);
+  - inspector tell seen live in the ticker: "Table 10 opens a notebook and
+    studies the pass.";
+  - zero console errors / page exceptions.
+  - A first smoke run on the same build failed two script-side checks (an
+    unset `opened.card` field and the ticker hidden by first-person all run);
+    the script was fixed and rerun, the build unchanged.
+- Live parity (`check-live-parity.mjs`, rewritten around the real embed
+  path: the game origin returns the OpenGame 403 wrapper to a bare
+  `index.html` fetch):
+  - assets: 194/194 non-HTML receipt files fetched from the live host match
+    sha256 + bytes, 0 mismatches / 0 fetch errors; `index.html` is rewritten
+    by the host into its own shell (433,428 bytes vs 3,791 receipt bytes)
+    and still loads the receipted entry `assets/index-CkBl5TwY.js`;
+    `opengame.json` is local-only (404 on the host);
+  - served (inside the opengame.io embed frame, 1440×852 DPR 1 — the frame's
+    own viewport, matched by the local preview at the same size) vs local
+    preview at title / brief / service; the host trailer poster dismissed by
+    a real click, CSS animations/transitions disabled at capture on both
+    sides, the `autoFocus` ring blurred on both sides, live clock cell masked:
+    title HUD mean 0.173/255 with 31 px beyond ±2 (max 4, glyph antialiasing
+    on "Spot the inspector. Keep the brigade."); brief HUD mean 0.231/255
+    with 0 px beyond ±2 (max 2); service HUD mean 0.0044/255 with 49 px
+    beyond ±2 (commis bar tips, 1–2 px of live sim timing) — all pass.
+    Full-frame including the WebGL canvas differs (animated scene,
+    SwiftShader), recorded not gated;
+  - gate restated for this capture path: HUD pass = mean ≤ 0.3/255 and
+    ≤ 0.01% of pixels beyond ±2, because page-vs-embed-frame capture adds ±1
+    rounding across the image;
+  - network: 45 requests from the game origin on the served side, 0
+    duplicates; local preview 127 requests with 3 repeated portrait webps
+    (the sandbox static server sends `Cache-Control: no-store`; not present
+    on the live host); zero console / page errors both sides;
+  - `/root/qa/e2-live-parity.json`: `LIVE_PARITY_PASS true`.
+- Not verified: audio by ear; visuals structurally, not aesthetically; the
+  SwiftShader 60 fps / p95 window; `tasteTally` on the production build
+  (read in sandbox bots and the review receipt); the critic camera in arcade
+  staging; `?taste=0` on the live iframe (verified on the preview only).

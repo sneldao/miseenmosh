@@ -152,6 +152,24 @@ second shipped ahead of the freeze:
   build green (served bundle, title, Menu, manual, arcade brief, service, zero
   console errors — see `docs/deploy.md`, v43). 4 of 5 deploys remain for the
   rolling day; the live build is the freeze candidate. No deploys 18 Dec.
+- **Shipped as v44 — First Bite, Wave 1** (16 Dec): commit `95e6e3f` pushed
+  to `main`; `tsc -b` clean, vitest 34 files / 419 tests, `check:sources`
+  189/189, build receipt `95e6e3f-27cea20abdc3` (196 files / 44.65 MB, entry
+  `assets/index-CkBl5TwY.js`), `check:dist` match. Bots on the 4180 preview
+  green: step5 / 5b / 7 full 150 s arcade runs, step8-fast title → Menu →
+  manual → arcade → Night 1 brief → Kitchen Book → opening, taste-variant
+  (16 cards: 2 nectar / 1 delight / 12 fine / 1 horror), real-key `L` / `I`
+  take / kill (`?taste=0`) / cold (band fine) passes, E2 first-minute and cue
+  checks, stills for all four bands. Live as release
+  `a6631471-eac4-4805-b422-99ef412fd663`, **SUB-16938**, certified and
+  auto-published 17:53 UTC (page Version 32.6). Live smoke green with real
+  keys (V ticker, I preview HORROR, L taste card HORROR + Escape close,
+  inspector tell line live, zero errors); live parity green (194/194 assets
+  hash-match, HUD layers match, no duplicate game requests). 2 of 5 deploys
+  used (3 left, resets 17 Dec 14:27 UTC), 2 of 5 submissions, 2 of 10
+  playtests — see `docs/deploy.md`, v44. Audio not verified by ear; visuals
+  structurally, not aesthetically. Wave 2 (v45: D7 station takeovers + E1
+  replay film) not started.
 
 ## Schedule
 
