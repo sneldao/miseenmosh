@@ -168,8 +168,31 @@ second shipped ahead of the freeze:
   hash-match, HUD layers match, no duplicate game requests). 2 of 5 deploys
   used (3 left, resets 17 Dec 14:27 UTC), 2 of 5 submissions, 2 of 10
   playtests — see `docs/deploy.md`, v44. Audio not verified by ear; visuals
-  structurally, not aesthetically. Wave 2 (v45: D7 station takeovers + E1
-  replay film) not started.
+  structurally, not aesthetically.
+- **Shipped as v45 — Step into their hands, Wave 2** (16 Dec): commit
+  `c87a892` pushed to `main`; `tsc -b` clean, vitest 36 files / 433 tests,
+  `check:sources` 192/192, build receipt `c87a892-46a085cb8c5b` (199 files /
+  44.69 MB, entry `assets/index-CdZ9vJS2.js`), `check:dist` match. D7 Z1
+  station takeovers behind `?takeover=0` (catch / whisk / stay invites and
+  beats, 2.5 s offer, 2.2 s beat, three baked voices) and E1 host-stepped
+  deterministic replay (`film/replays/first-bite.json` + golden snapshots +
+  per-beat stills; dev-only installation, stripped from production). Dev-
+  preview verification: staged three kinds at their anchors with stills,
+  real keepsake path + real `l` (stay), `?takeover=0` take-back, real-key
+  taste `step10-realkey` `ONLY=take` (REALKEY_PASS true), perf no new draws
+  during the warp (pass view 482–483 → warp 230 → after 433 draw calls,
+  paused service at anchor, zero real errors). Bots on the 4180 preview
+  green: step5 / 5b / 7 full 150 s arcade runs, step8-fast opening,
+  taste-variant (10 cards: 1 nectar / 9 fine). Live as release
+  `0dbde2d0-e7f6-4c99-8aaf-fd7e1b5fa2f1`, **SUB-17434**, certified and
+  auto-published 23:01 UTC (page Version 32.7). Live smoke green with real
+  keys (served entry, real `l` no-op without an offer, real `l` → taste card
+  nectar + Escape close, real `v` ticker, takeover UI strings in the served
+  bundle, three takeover voices served 200, zero errors); live parity green
+  (197/197 assets hash-match, HUD title/brief/service match, no duplicate
+  game requests). See `docs/deploy.md`, v45. Audio not verified by ear;
+  visuals structurally, not aesthetically; a takeover itself was not played
+  on the live build (verified on the dev preview only).
 
 ## Schedule
 

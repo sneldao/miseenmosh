@@ -1,8 +1,8 @@
 # The First Bite and the final pass — freeze integration plan (v44 / v45)
 
 Written 16 Dec 2026, for the 17 Dec freeze build. Status: **Wave 1 built as
-v44 (commit 95e6e3f, live as SUB-16938, Version 32.6); Wave 2 (v45) not
-started.**
+v44 (commit 95e6e3f, live as SUB-16938, Version 32.6); Wave 2 built as v45
+(commit c87a892, live as SUB-17434, Version 32.7).**
 Parts I–II (§1–§11) are the First Bite itself, the one new emotional beat
 going into the freeze candidate after v43 (live as SUB-16408, Version 32.5).
 Part III (§12–§17) is the rest of the Gusteau's ("A Pinch of Paris") gold,
@@ -950,6 +950,13 @@ shippable freeze candidate on its own**; v45 only adds.
    night, bots, perf (no new draws during warp), build receipt.
 10. Deploy v45 with fresh key, notes **"Step into their hands"**; live
     smoke on the published build; log + push docs.
+
+Both waves shipped on 16 Dec: v44 → SUB-16938 (Version 32.6, 17:53 UTC),
+v45 → SUB-17434 (Version 32.7, 23:01 UTC). The first v45 attempt with the
+short note was refused before upload by the `ice-server` heuristic (same as
+v44); retried once with a fresh key and a longer note. The freeze candidate
+is v45; v43 remains the rollback target; `?taste=0`, `?takeover=0` and
+`?quality=ratchet` stay as take-back flags. See [deploy.md](deploy.md).
 
 **Deploy budget.** v43 used 1 of 5 (16 Dec 14:27 UTC). v44 + v45 = 3 of 5;
 one slot is held for a rollback inside the window. If the rolling day has

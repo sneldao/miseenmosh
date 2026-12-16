@@ -551,3 +551,151 @@ first 90 seconds and the cold open changes what it sees.
   SwiftShader 60 fps / p95 window; `tasteTally` on the production build
   (read in sandbox bots and the review receipt); the critic camera in arcade
   staging; `?taste=0` on the live iframe (verified on the preview only).
+
+## v45 — Step into their hands (16 Dec 2026)
+
+- Wave 2 of [first-bite-plan.md](first-bite-plan.md), commit `c87a892`
+  (pushed to `main`; previous `5564bd9`): D7 Z1 station takeovers — catch /
+  whisk / stay invites and beats, `TAKEOVER_OFFER_SECONDS` 2.5 s,
+  `TAKEOVER_BEAT_SECONDS` 2.2 s, `TAKEOVER_CLOSE_GUARD_MS` 350 ms, anchors
+  catch `[-2.65, 1.9, 0.85]` / whisk `[-0.9, 1.82, 0.75]` / stay
+  `[2.65, 1.92, 0.9]`, quotes “Caught it.” / “I saw it split.” /
+  “I'm staying.”, `stationCameras.ts`, FirstPerson camera override,
+  `TakeoverVignette.tsx` + `.takeover` CSS, real `l` opens a takeover offer
+  first and else the taste offer, `?takeover=0` take-back (the keepsake still
+  resolves, never offered or opened), three baked ElevenLabs lines
+  `voice/takeover-{petra,dimitri,anwar}.mp3` + manifest +
+  `speakTakeover`; E1 host-stepped deterministic replay (`src/game/replay.ts`
+  + tests, `film/replays/first-bite.json`, `scripts/replay-film.mjs` →
+  `first-bite.snapshots.json` + one PNG per beat, golden-file test, DEV-only
+  install in `App.tsx`, `KitchenScene.tsx` replay hold; `StationWarp.tsx`
+  and `Speak` voice-stem path removed). Also 8 unit-test mock fixes
+  (`speakTakeover: vi.fn()` in existing suites).
+- Verified from the committed tree in the Daytona build (2-core / 2 GB
+  sandbox, `BUILD_COMMIT=c87a892 BUILD_DIRTY=0`): `tsc -b` clean, vitest
+  **433/433** (36 files), `check:sources` 192/192 match, final receipt
+  `c87a892-46a085cb8c5b` — **199 files / 44.69 MB** (46,864,837 bytes),
+  entry `assets/index-CdZ9vJS2.js`, CSS `index-c8ml85Ni.css`, three chunk
+  `three-BKdLYMYl.js`; `check:dist` hash-for-hash pass; the three takeover
+  mp3s are in the dist. (Receipt kept out of the deployed dist.)
+- Takeover verification on the dev preview (`?capture=1`, replay-held
+  service, real keys; scripts `/root/pw/takeover-stills.mjs`,
+  `/root/pw/takeover-perf.mjs`; logs `/root/qa/takeover-stills.log`,
+  `takeover-real.log`, `takeover-perf.log`):
+  - staged, three kinds: catch — invite "PETRA · CAUGHT IT L take Petra's
+    hands", beat eyebrow "PETRA'S HANDS · BEEF WELLINGTON", line “Caught
+    it.”, sub "PETRA caught the split before the pass did. The plate is whole
+    because of these hands.", hint "any key or click for the pass", medallion
+    `/assets/recraft/cast-gilliam/petra-512.webp`, eye `[-2.65, 1.9, 0.85]`;
+    whisk — "DIMITRI · SAVED THE SAUCE", "DIMITRI'S HANDS · LAMB SAUCE
+    (MISSING)", “I saw it split.”, eye `[-0.9, 1.82, 0.75]`; stay — "ANWAR ·
+    STAYED", "ANWAR'S HANDS", “I'm staying.”, eye `[2.65, 1.92, 0.9]`; each
+    beat closes on its own timer, the pass rig is returned and can be
+    re-passed, the card sits inside the 1280×720 viewport; stills
+    `/root/qa/takeover-{catch,whisk,stay}-{invite,beat}.png`;
+  - real keepsake path: station-2 Anwar `honored` with morale ≤ 12 fired
+    the stay offer through the real tick path; real `l` opened
+    `takeover is-stay` at `[2.65, 1.92, 0.9]`, its timer closed it, paused
+    false after, eye returned `[0, 2.19, 4.03]`, Anwar `{honoredUsed: true,
+    walkedOut: false, rescues: 1}` (`takeover-stay-real-{invite,beat}.png`);
+  - `?takeover=0`: keepsake resolved (`honoredUsed: true`, `walkedOut:
+    false`, `rescues: 1`), `inviteInDom: false`, `inviteEver: false`,
+    `takeoverOffer: false`;
+  - perf (replay-held arcade, 8 hand-ticked captured frames per window):
+    pass view 482–483 draw calls (1.42M tris, eye `[0, 1.86, 3.27]`) → warp
+    230 draw calls ×8, no new draws (1.50M tris, paused, phase service, eye
+    at the anchor) → after 433 draw calls ×8 (1.98M tris, paused false, eye
+    `[0, 1.74, 3.02]`); zero real errors (one known dev-only React
+    `fetchPriority` warning from `HUD.tsx`); `PERF_PASS true`.
+- Bots on the clean `4180` preview (static server on the final dist, zero
+  console / page errors; logs `/root/qa/v45-step*.log`,
+  `v45-taste-variant.log`): step5 exit 0 (64 actions, 21 dishes, 0★, FOOD
+  54, SERVICE 67, "SILENT SERVICE", WALL_USED 247); step5b exit 0 (83
+  actions, 26 dishes, 2★, streak ×26, FOOD 68, SERVICE 68, WALL_USED 152);
+  step7 exit 0 (87 actions, 27 dishes, 2★, streak ×27, FOOD 68, SERVICE 67,
+  review at 259 s wall); step8-fast exit 0 (title face → menu → N1 manual →
+  arcade brief → service → Night 1 brief → Kitchen Book; NIGHT 1 SERVED 2
+  EGO 13 WALKED 0; ERRORS []); taste-variant exit 0 (86 actions, 27 dishes,
+  10 cards opened — 1 nectar / 9 fine; WALL_USED 329); real-key taste pass
+  (`ONLY=take node step10-realkey.mjs`) exit 0, REALKEY_PASS true: invite
+  "TABLE 11 · LAMB SAUCE (MISSING) L taste it with them" → card nectar
+  opened at 13.5 s wall, clock frozen 146→146, card closed itself, clock
+  resumed 146→145, second invite ignored and expired.
+- Audio meter (local mac, ffmpeg ebur128; 104/104 files measured): 89 ok /
+  15 FAIL — the same 15 pre-existing non-taste files as v44; the three new
+  takeover voices pass: `takeover-anwar` −19.1 LUFS / −1.4 dBTP (13 KB),
+  `takeover-dimitri` −19.0 / −1.4 (13 KB), `takeover-petra` −19.0 / −3.9
+  (10 KB).
+- Deployed from the repo root with `--no-build` (dist synced from the
+  sandbox final build, `RECEIPT.json` removed; `opengame.json` local-only).
+  First attempt, notes "Step into their hands", was refused before upload
+  (`update_refused`: the `ice-server` heuristic finding on the relay name
+  in `assets/index-CdZ9vJS2.js:4`, same class as v44; nothing uploaded).
+  Retried once with a fresh idempotency key and notes "Step into their
+  hands: station takeovers behind the pass, the restartable replay film,
+  and the First Bite taste card with your guests": release
+  `0dbde2d0-e7f6-4c99-8aaf-fd7e1b5fa2f1`, operation/deploy
+  `21602a5d-746e-4399-84b6-fea8c56bab8f`, **SUB-17434**, certified
+  `publish`, published 23:01:53 UTC; live page
+  `https://opengame.io/g/9i7mjkmdx4` shows **Version 32.7**. Allowance
+  after: playtests 3 of 10 (7 left, resets 17 Dec 14:28 UTC), submissions 3
+  of 10, deploys 1 of 10 in the new day window (resets 17 Dec 22:59 UTC).
+- Live smoke on the published build (`live-v45-smoke.mjs`, logged-out
+  Chromium with SwiftShader flags, game frame
+  `https://w8cjb2vi6wys.opengame.gg/`, real keys; log
+  `/root/qa/live-v45-smoke.log`, JSON `/root/qa/live-v45-smoke.json`):
+  - page Version 32.7; served script `./assets/index-CdZ9vJS2.js`; title
+    "Spot the inspector. Keep the brigade. / PLAY TODAY'S SERVICE"; brief
+    "ARCADE SLICE — 150 SECONDS | PETRA | DIMITRI | ANWAR | Read the plate.
+    Call it. Keep the brigade. | OPEN THE DOORS ↵"; service ["NIGHT 2",
+    "SERVED 0", "EGO 10", "CLOSES IN 2:28", "WALKED 0"];
+  - real `l` with no offer is a no-op (`lNoOfferNoop true`); real `v` shows
+    the ticker (`tickerShown true`); real `l` on the invite "TABLE 11 ·
+    LAMB SAUCE (MISSING) L taste it with them" (first attempt, 7.7 s wall,
+    SERVED 1) opened `taste is-nectar stage-lift`, band **NECTAR**; real
+    Escape closed it (17.2 s wall); screenshot
+    `/root/qa/live-v45-taste-card.png` shows the card "TABLE 11 · DIMITRI'S
+    HAND / Lamb sauce (missing) / NECTAR" under the Version 32.7 header;
+  - served bundle from the live host (200, 554,783 bytes) contains
+    `takeover-invite is-`, `takeover-card`, the three
+    `voice/takeover-*.mp3` paths and “I saw it split.”; the three voices
+    served 200 `audio/mpeg` (ID3: petra 9,793 / dimitri 13,050 / anwar
+    12,897 bytes); no takeover invite fired in the smoke run (not reachable
+    in a first session without the keepsake);
+  - zero console errors / page exceptions;
+  - a first smoke run on the same build failed the taste-card checks only
+    because the sandbox's slow headless frame (~1.2 s per key event) let the
+    4 s offer expire before the `l` keydown landed, and the script did not
+    retry; the build was unchanged; the script was hardened (SwiftShader
+    flags, confirm `.taste` before recording an open, retry on the next
+    invite, ticker after the card, `./` entry compare) and the rerun passed
+    on the first invite.
+- Live parity (`check-live-parity.mjs`, receipt `c87a892-46a085cb8c5b`):
+  - assets: 197/197 non-HTML receipted files fetched from the live host
+    match sha256 + bytes, 0 mismatches / 0 fetch errors; `index.html` is
+    host-rewritten (433,428 bytes) and still loads the receipted entry;
+    `opengame.json` local-only (404);
+  - served vs local preview at 1440×852 DPR 1 (clock cell masked, CSS
+    animations disabled, autoFocus blurred both sides): title HUD mean
+    0.173/255, 31 px beyond ±2 (max 4); brief 0.231/255, 0 px (max 2);
+    service mean 0.0015/255, 14 px beyond ±2 (0.0011%, max 143 — one
+    commis-bar tip at bbox x161–166 y797–822) — all pass; full frame incl.
+    canvas differs (animated scene, SwiftShader), recorded not gated;
+  - network: 45 game-origin requests on the served side, 0 duplicates;
+    local preview 127 requests with 3 repeated portrait webps (local
+    `no-store` preview); zero console / page errors both sides;
+  - first run failed the service HUD gate by 0.0001 point (123 px, 0.0101%,
+    commis bar tips plus a hint digit; clock 5 s adrift because the live
+    frame's clock reads were slow and the loop waited for an exact `2:29`);
+    the harness clock-settle loop was changed to break at-or-past `2:29`
+    (gate unchanged), rerun passed — `/root/qa/e2-live-parity.json`:
+    `LIVE_PARITY_PASS true`.
+- Not verified: audio by ear (takeover voices baked and meter-checked
+  only); visuals structurally, not aesthetically (the three takeover beats
+  were inspected as stills at their anchors, not watched in motion at
+  speed); a takeover on the published build through the live iframe (the
+  keepsake trigger needs a twice-praised station at low morale — staged and
+  real keepsake paths verified on the dev preview; the live smoke confirms
+  the takeover UI strings in the served bundle and the voices served);
+  `?takeover=0` on the live iframe (verified on the preview only); the
+  SwiftShader 60 fps / p95 window; real GPU.
