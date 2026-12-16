@@ -22,6 +22,16 @@ export type ServiceEvent = { at: number } & (
   | { kind: "critic-tell"; table: number; tell: TellKind }
   | { kind: "critic-flag"; result: "correct" | "wrong" | "late"; table?: number }
   | { kind: "folklore"; test: FolkloreKind; result: FolkloreResult; table: number }
+  | {
+      kind: "taste";
+      ticketId: number;
+      dish: string;
+      table: number;
+      cookName: string;
+      band: "nectar" | "delight" | "fine" | "horror";
+      quality: number;
+      signature?: boolean;
+    }
 );
 
 export type FolkloreOutcome = Extract<ServiceEvent, { kind: "folklore" }>;

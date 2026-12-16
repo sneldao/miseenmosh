@@ -2,6 +2,7 @@ import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import { useGame, useGameEq } from "../game/state";
+import { tellShowing, tellStage } from "../game/attention";
 import { useReducedMotion } from "./artDirection";
 import { AnimationAction, AnimationMixer, Bone, Box3, BufferGeometry, Group, LoopRepeat, Mesh, MeshStandardMaterial, SkinnedMesh } from "three";
 import CharacterGLB from "./CharacterGLB";
@@ -150,12 +151,28 @@ function companionParts(coat: string, grey: boolean): CompanionParts {
     if (!g) return;
     // the tell is what the critic actually does: notebook, phone, or a
     // lean over the place setting — identity stays hidden until flagged.
-    const telling = g.tellAt >= 0 && st.serviceTime - g.tellAt < 3.5;
+    // staged: eyes (0–0.8s) → turn (0.8–1.6s) → body (1.6–3.5s)
+    const age = g.tellAt >= 0 ? st.serviceTime - g.tellAt : -1;
+    const stage = tellStage(age);
+    const telling = stage === "turn" || stage === "body";
+    const echo = !!st.tasteEcho && st.tasteEcho.table === g.table && (() => {
+      const a = st.serviceTime - st.tasteEcho.at;
+      return a >= 0.4 && a < 3.2;
+    })();
     if (phone.current) phone.current.visible = telling && g.tellKind === "phone";
     if (notebook.current) notebook.current.visible = telling && g.tellKind === "notebook";
     // modest forward lean: reading the notebook, or studying the setting
     const leaning = telling && (g.tellKind === "notebook" || g.tellKind === "inspect");
-    if (body.current) body.current.rotation.x += leaning ? 0.2 : 0;
+    if (body.current) {
+      body.current.rotation.x += leaning ? 0.2 : 0;
+      // eyes stage: the head finds the tell before the hand commits
+      if (stage === "eyes") {
+        body.current.rotation.y += 0.14;
+        body.current.rotation.x += 0.06;
+      }
+      // taste echo: a neighbouring table glances at the plate being tasted
+      if (echo) body.current.rotation.y += 0.18;
+    }
     const snapping = telling && g.tellKind === "phone" && (reduced ? true : t % 0.8 < 0.1);
     if (flash.current) {
       (flash.current.material as MeshStandardMaterial).emissiveIntensity = snapping ? (reduced ? 0.7 : 6) : 0;
@@ -614,10 +631,16 @@ export function GuestGLB({
         a.tellKind === b.tellKind),
   );
   const feed = useGame((s) => s.feed);
-  // a derived boolean: it flips exactly when the tell starts and ends
+  // a derived boolean: it flips exactly when the staged tell starts and ends
   const telling = useGame((s) => {
     const g = s.guests.find((x) => x.id === id);
-    return !!g && g.tellAt >= 0 && s.serviceTime - g.tellAt < 3.5;
+    if (!g) return false;
+    if (tellShowing(s.serviceTime - g.tellAt)) return true;
+    // the room glances at a plate being tasted — the table, then its neighbours
+    const e = s.tasteEcho;
+    if (!e) return false;
+    const age = s.serviceTime - e.at;
+    return age >= 0.4 && age < 3.2 && Math.abs(e.table - g.table) <= 1;
   });
   // the couple's arc, read off their own beat lines like the capsule body
   // does: a fight pulls the sad clip, making up pulls the warm one

@@ -39,6 +39,8 @@ export function namedMoments(r: Review): string[] {
   if (r.spotted) m.push("CLOCKED THE INSPECTOR");
   if (r.stars === 5) m.push("FIVE STARS");
   if (r.silent) m.push("SILENT SERVICE");
+  if (r.tasted && r.tasted.signature > 0)
+    m.push(`SIGNATURE NOTICED ×${r.tasted.signature}`);
   if (r.bestStreak >= 8) m.push(`STREAK ×${r.bestStreak}`);
   if (r.covers >= 8 && r.walkouts === 0) m.push("BRIGADE INTACT");
   if (r.covers >= 8 && r.sentBack === 0) m.push("NOTHING SENT BACK");
@@ -64,6 +66,18 @@ export function receiptText(
     `${r.complaints} complaints · ${r.smashed} smashed · ${r.walkouts} walkouts · ${r.screams} screams · ` +
     `streak ×${r.bestStreak} · inspector ${r.spotted ? "CLOCKED" : "missed"}`;
   const moments = namedMoments(r);
+  const t = r.tasted;
+  const bites =
+    t && t.taken > 0
+      ? `FIRST BITES — ${t.taken} taken (${[
+          t.nectar ? `${t.nectar} nectar` : "",
+          t.delight ? `${t.delight} delight` : "",
+          t.fine ? `${t.fine} fine` : "",
+          t.horror ? `${t.horror} horror` : "",
+        ]
+          .filter(Boolean)
+          .join(" · ")})\n`
+      : "";
   return (
     `${shareLine(r, ctx, now)}\n` +
     `${header}\n` +
@@ -71,6 +85,7 @@ export function receiptText(
     `${ctx.narration}\n` +
     (r.themeLine ? `${r.themeLine}\n` : "") +
     (moments.length ? `MOMENTS — ${moments.join(" · ")}\n` : "") +
+    bites +
     `HOUSE SIGNATURE — ${ctx.signature}\n` +
     `${stats}\n` +
     `Beat my pass — ${PLAY_URL}`

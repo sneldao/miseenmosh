@@ -8,8 +8,22 @@ import {
   recordDayPlayed,
   saveDayRecord,
 } from "./habit";
-import { sfx, unlockAudio, setMasterMuted } from "./sound";
-import { speakBaked, speakChatter, speakChatterAnswer, speakChef, speakChefThen, speakChorus, speakLine, speakReview } from "./voice";
+import { sfx, unlockAudio, setMasterMuted, duckAmbience, playCookCell } from "./sound";
+import { speakBaked, speakChatter, speakChatterAnswer, speakChef, speakChefThen, speakChorus, speakLine, speakReview, speakTaste } from "./voice";
+import { tasteCuePlan } from "./audioPlan";
+import {
+  TASTE_FINE_SECONDS,
+  TASTE_OFFER_SECONDS,
+  TASTE_SECONDS,
+  bandOf,
+  canOfferTaste,
+  emptyTally,
+  tasteDisabledByUrl,
+  verdictLine,
+  type TasteOffer,
+  type TasteSession,
+  type TasteTally,
+} from "./taste";
 import { initOg, submitBoard, unlockAch, trackEvent } from "./og";
 import {
   earnsNod,
@@ -97,6 +111,13 @@ import {
   reviewNarration,
 } from "./serviceReview";
 import { resolveSideOrder, sideOrderFor } from "./serviceScore";
+import {
+  commitGoal,
+  creditGoal,
+  goalFor,
+  harmlessMismatch,
+  type GoalPin,
+} from "./docketGoals";
 import { scoreService } from "./serviceScore";
 import {
   nightContract,
@@ -281,6 +302,8 @@ export interface Review {
   themeLine?: string;
   /** the visitor gave the nod — the night's own win condition */
   chefNod?: boolean;
+  /** the first bite tally from tonight's service */
+  tasted?: TasteTally;
 }
 
 const DISHES: { name: string; station: number }[] = [
@@ -1148,6 +1171,19 @@ interface GameState {
       recipeFinish?: RecipeFinish;
     }[];
   } | null;
+  /** the first bite: an offered plate waiting for the chef to lean in */
+  tasteOffer: TasteOffer | null;
+  /** the open taste card — pauses service like the glossary */
+  taste: TasteSession | null;
+  tastedDishes: string[];
+  tasteCount: number;
+  tasteTally: TasteTally;
+  /** the table the room just watched someone taste from — guests glance over */
+  tasteEcho: { table: number; at: number } | null;
+  /** the night's one pinned goal — the first committed docket of the service */
+  goalPin: GoalPin | null;
+  /** goals already credited tonight, so a batch cannot pay twice */
+  creditedGoals: string[];
   /** bounded narrative history of this service — feeds the factual review */
   events: ServiceEvent[];
   /** how tonight's folklore test actually ended, kept even when history evicts it */
@@ -1255,6 +1291,9 @@ interface GameState {
   flagGuest: (id: number) => void;
   togglePause: () => void;
   toggleGlossary: () => void;
+  /** lean in: open the offered plate's taste card, freezing service */
+  openTaste: () => void;
+  closeTaste: () => void;
   /** curtain call → verdict: the graduation's second moment */
   dismissEndingCurtain: () => void;
   /** eight-six, typed at the title: sixty quid under the back door mat */
@@ -1951,6 +1990,14 @@ export const useGame = create<GameState>((set, get) => ({
   inspectionTurn: 0,
   correction: null,
   lastDelivery: null,
+  tasteOffer: null,
+  taste: null,
+  tastedDishes: [],
+  tasteCount: 0,
+  tasteTally: emptyTally(),
+  tasteEcho: null,
+  goalPin: null,
+  creditedGoals: [],
   tableServeAt: {},
   runner: null,
   request: null,
@@ -2059,6 +2106,14 @@ export const useGame = create<GameState>((set, get) => ({
         inspecting: false,
         correction: null,
         lastDelivery: null,
+        tasteOffer: null,
+        taste: null,
+        tastedDishes: [],
+        tasteCount: 0,
+        tasteTally: emptyTally(),
+        tasteEcho: null,
+        goalPin: null,
+        creditedGoals: [],
         feed: [],
       });
       return;
@@ -2109,6 +2164,14 @@ export const useGame = create<GameState>((set, get) => ({
         inspectionTurn: 0,
         correction: null,
         lastDelivery: null,
+        tasteOffer: null,
+        taste: null,
+        tastedDishes: [],
+        tasteCount: 0,
+        tasteTally: emptyTally(),
+        tasteEcho: null,
+        goalPin: null,
+        creditedGoals: [],
         glossary: false,
         glossaryResume: false,
         ego: 10,
@@ -2175,6 +2238,14 @@ export const useGame = create<GameState>((set, get) => ({
       inspectionTurn: 0,
       correction: null,
       lastDelivery: null,
+      tasteOffer: null,
+      taste: null,
+      tastedDishes: [],
+      tasteCount: 0,
+      tasteTally: emptyTally(),
+      tasteEcho: null,
+      goalPin: null,
+      creditedGoals: [],
       glossary: false,
       glossaryResume: false,
       ego: 10,
@@ -2527,6 +2598,14 @@ export const useGame = create<GameState>((set, get) => ({
       inspectionTurn: 0,
       correction: null,
       lastDelivery: null,
+      tasteOffer: null,
+      taste: null,
+      tastedDishes: [],
+      tasteCount: 0,
+      tasteTally: emptyTally(),
+      tasteEcho: null,
+      goalPin: null,
+      creditedGoals: [],
       firstPerson: coldOpen ? false : s.firstPerson,
       serviceTime: 0,
       served: 0,
@@ -3391,7 +3470,12 @@ export const useGame = create<GameState>((set, get) => ({
   tick: (dt) => {
     const s = get();
     if (s.phase !== "service" || s.paused) return;
+    // the taste card freezes the whole pass, like the glossary
+    if (s.taste) return;
     const serviceTime = s.serviceTime + dt;
+    if (s.tasteOffer && serviceTime - s.tasteOffer.at > TASTE_OFFER_SECONDS) {
+      set({ tasteOffer: null });
+    }
     const rng = s.rng;
     const criticTable = s.guests.find((g) => g.isCritic)?.table ?? -1;
     let {
@@ -4884,6 +4968,11 @@ export const useGame = create<GameState>((set, get) => ({
         sideLine = side.line;
         feed = pushFeed(feed, sideLine, "good", "THE PASS");
       }
+      let creditedGoals = [...s.creditedGoals];
+      if (side)
+        creditedGoals = creditGoal(creditedGoals, `side:${side.order.id}`).credited;
+      if (vow && vowLine?.includes("HELD"))
+        creditedGoals = creditGoal(creditedGoals, `vow:${vow}`).credited;
       // the accounts answer the question the review can't fudge: does the residency end here?
       const v2 = VENUES[s.career.venue];
       const lastNight2 = s.career.night + 1 > MAX_NIGHTS;
@@ -4927,6 +5016,7 @@ export const useGame = create<GameState>((set, get) => ({
         isFinalNight,
         arcade: s.arcade,
         gotAway,
+        tasted: s.tasteTally,
       });
       const review: Review = {
         stars,
@@ -4960,6 +5050,7 @@ export const useGame = create<GameState>((set, get) => ({
         headline: story.headline,
         themeLine,
         chefNod: theme ? chefNod : undefined,
+        tasted: s.tasteTally,
       };
       sfx("review");
       const readReview = () =>
@@ -5005,6 +5096,7 @@ export const useGame = create<GameState>((set, get) => ({
         feed,
         serviceTime,
         sideFlags: fireIgnited ? { ...s.sideFlags, fire: true } : s.sideFlags,
+        creditedGoals,
         // the whole tick's worth of state commits with the review — the morning
         // after must read the same night the reviewer just saw
         ego,
@@ -6221,7 +6313,7 @@ export const useGame = create<GameState>((set, get) => ({
 
   judge: (v, options) => {
     const s = get();
-    if (s.phase !== "service" || s.paused || s.glossary || s.correction) return;
+    if (s.phase !== "service" || s.paused || s.glossary || s.correction || s.taste) return;
     if (s.stance !== "pass") {
       set({
         feed: pushFeed(
@@ -6331,6 +6423,8 @@ export const useGame = create<GameState>((set, get) => ({
         );
       }
       let req = s.request;
+      const activeRequestMod =
+        req && req.ticketId === plate.id ? req.mod : null;
       let ms: { at: number; text: string } | null = null;
       // coursing changes hospitality, never the condition of the food on the plate
       let tableServeAt = s.tableServeAt;
@@ -6647,6 +6741,80 @@ export const useGame = create<GameState>((set, get) => ({
                 "THE REGULARS",
               )
             : feed;
+      // --- the first bite: offer this table's plate to the pass ---
+      // chips come from the same serve locals that wrote the feed line
+      const tasteChips: string[] = [];
+      if (foodQuality >= 72) {
+        tasteChips.push("CLEAN PLATE CLUB");
+        if (cook && !cook.walkedOut) tasteChips.push(`${cook.name} +3 MORALE`);
+        if (streak > 0) tasteChips.push(`STREAK ×${streak}`);
+      } else if (foodQuality < 45) {
+        tasteChips.push("A COMPLAINT", "STREAK BROKEN");
+        if (cook) tasteChips.push(`${cook.name} −5 MORALE`);
+      } else {
+        tasteChips.push("THE ROOM IS QUIET");
+      }
+      if (tipAt !== s.tipAt) tasteChips.push("A TIP UNDER THE GLASS");
+      const isCriticPlate = criticTable != null && plate.table === criticTable;
+      const offerIt =
+        !options?.batch &&
+        canOfferTaste(
+          {
+            phase: s.phase,
+            openingStep: s.openingStep,
+            paused: s.paused,
+            glossary: s.glossary,
+            tasteOpen: !!s.taste,
+            tastedDishes: s.tastedDishes,
+            tasteCount: s.tasteCount,
+            disabled: tasteDisabledByUrl(),
+          },
+          { dish: plate.dish, critic: isCriticPlate },
+        );
+      const tasteOfferNext: TasteOffer | null = offerIt
+        ? {
+            ticketId: plate.id,
+            dish: plate.dish,
+            table: plate.table,
+            at: s.serviceTime,
+            critic: isCriticPlate,
+            cookName: plate.byChef ? "THE CHEF" : (cook?.name ?? "THE CHEF"),
+            quality: foodQuality,
+            condition: plate.condition ?? conditionFromCooking(plate.dish, 60),
+            recipeFinish: plate.recipeFinish,
+            signatureNoticed:
+              plate.dish === "Beef Wellington" &&
+              plate.recipeFinish === "herb" &&
+              foodQuality >= 72,
+            chips: tasteChips.slice(0, 3),
+          }
+        : null;
+      const tasteTallyNext = tasteOfferNext
+        ? { ...s.tasteTally, offered: s.tasteTally.offered + 1 }
+        : s.tasteTally;
+      const tasteCountNext = tasteOfferNext ? s.tasteCount + 1 : s.tasteCount;
+      const servedGoal = goalFor({
+        dish: plate.dish,
+        table: plate.table,
+        requestMod: activeRequestMod,
+        night: s.career.night,
+        vow: s.career.vow,
+      });
+      const goalPinNext = commitGoal(s.goalPin, {
+        kind: options?.batch ? "batch" : "serve",
+        goal: servedGoal,
+        ticketId: plate.id,
+        table: plate.table,
+        at: s.serviceTime,
+      });
+      const mismatch = harmlessMismatch(
+        plate.table,
+        servedGoal?.id ?? null,
+        s.goalPin?.goalId ?? null,
+      );
+      const feedWithGoals = mismatch
+        ? pushFeed(feedNext, mismatch, "info", "THE PASS")
+        : feedNext;
       set({
         tickets: ticketsNext,
         served,
@@ -6656,10 +6824,11 @@ export const useGame = create<GameState>((set, get) => ({
         hospitalityCount,
         cooks,
         career,
-        feed: feedNext,
+        feed: feedWithGoals,
         ego,
         streak,
         bestStreak,
+        goalPin: goalPinNext,
         criticServed,
         criticQ,
         criticHospitalityQ,
@@ -6671,6 +6840,9 @@ export const useGame = create<GameState>((set, get) => ({
         request: req,
         wellingtonRun,
         trilogyTonight,
+        tasteOffer: tasteOfferNext ?? s.tasteOffer,
+        tasteTally: tasteTallyNext,
+        tasteCount: tasteCountNext,
         openingStep: s.openingStep === "serve" ? "call" : null,
         openingTurned: false,
         nextTicketIn: s.openingStep === "judge" ? 8 : s.nextTicketIn,
@@ -7001,14 +7173,82 @@ export const useGame = create<GameState>((set, get) => ({
     });
   },
 
+  openTaste: () => {
+    const s = get();
+    const o = s.tasteOffer;
+    if (!o || s.phase !== "service" || s.taste || s.glossary) return;
+    const band = bandOf(o.quality);
+    const session: TasteSession = {
+      ...o,
+      band,
+      startedAt: performance.now(),
+      duration: band === "fine" ? TASTE_FINE_SECONDS : TASTE_SECONDS,
+      resumePaused: s.paused,
+    };
+    const tally: TasteTally = {
+      ...s.tasteTally,
+      taken: s.tasteTally.taken + 1,
+      nectar: s.tasteTally.nectar + (band === "nectar" ? 1 : 0),
+      delight: s.tasteTally.delight + (band === "delight" ? 1 : 0),
+      fine: s.tasteTally.fine + (band === "fine" ? 1 : 0),
+      horror: s.tasteTally.horror + (band === "horror" ? 1 : 0),
+      signature: s.tasteTally.signature + (o.signatureNoticed ? 1 : 0),
+    };
+    set({
+      taste: session,
+      tasteOffer: null,
+      paused: true,
+      tastedDishes: s.tastedDishes.includes(o.dish)
+        ? s.tastedDishes
+        : [...s.tastedDishes, o.dish],
+      tasteTally: tally,
+      tasteEcho: { table: o.table, at: s.serviceTime },
+      events: appendServiceEvent(s.events, {
+        kind: "taste",
+        at: s.serviceTime,
+        ticketId: o.ticketId,
+        dish: o.dish,
+        table: o.table,
+        cookName: o.cookName,
+        band,
+        quality: o.quality,
+        signature: o.signatureNoticed || undefined,
+      }),
+    });
+    duckAmbience(TASTE_SECONDS);
+    for (const cue of tasteCuePlan(band, o.cookName)) {
+      const fire = () => {
+        if (cue.kind === "cookCell") playCookCell(o.cookName, { pan: cue.pan, vol: cue.vol });
+        else sfx(cue.kind, { pan: cue.pan, vol: cue.vol });
+      };
+      if (cue.at <= 0) fire();
+      else setTimeout(fire, cue.at * 1000);
+    }
+    if (band !== "fine") {
+      const ticketId = o.ticketId;
+      setTimeout(() => {
+        const cur = get();
+        if (cur.taste?.ticketId !== ticketId) return;
+        speakTaste(band, ticketId, verdictLine(o.dish, band), 0.4);
+      }, 2450);
+    }
+  },
+
+  closeTaste: () => {
+    const s = get();
+    if (!s.taste) return;
+    set({ taste: null, paused: s.taste.resumePaused });
+  },
+
   togglePause: () => {
     const s = get();
-    if (s.phase !== "service" || s.glossary) return;
+    if (s.phase !== "service" || s.glossary || s.taste) return;
     set({ paused: !s.paused });
   },
 
   toggleGlossary: () => {
     const s = get();
+    if (s.taste) return;
     if (s.glossary) {
       set({
         glossary: false,

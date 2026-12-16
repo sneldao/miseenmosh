@@ -8,6 +8,8 @@ vi.mock("./sound", () => ({
   sfx: vi.fn(),
   unlockAudio: vi.fn(),
   setMasterMuted: vi.fn(),
+  duckAmbience: vi.fn(),
+  playCookCell: vi.fn(),
 }));
 vi.mock("./voice", () => ({
   speakBaked: vi.fn(),
@@ -15,6 +17,7 @@ vi.mock("./voice", () => ({
   speakChatter: vi.fn(),
   speakChatterAnswer: vi.fn(),
   speakLine: vi.fn(),
+  speakTaste: vi.fn(),
   speakReview: vi.fn(),
   speakChef: vi.fn(),
   speakChefThen: vi.fn((_v: string, _p: string, _t: string, after: () => void) => after()),

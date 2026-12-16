@@ -58,6 +58,10 @@ import castCommis from "../../assets/recraft/cast-gilliam/commis-512.webp";
 import marketSign from "../../assets/recraft/paper-cookery/market-sign-512.webp";
 import { CRITIC_CARDS } from "../game/criticCards";
 import { CRITICS } from "../game/critics";
+import { tellStage } from "../game/attention";
+import { TASTE_CLOSE_GUARD_MS, previewPlate } from "../game/taste";
+import { statedRequirements } from "../game/docketGoals";
+import { TasteAxes, TasteInvite, TasteVignette, TASTE_BAND_LABEL } from "./TasteVignette";
 import receiptPaper from "../../assets/fal/artifacts/receipt-slice.webp";
 
 const CAST_IMG: Record<string, string> = {
@@ -253,6 +257,18 @@ function PassPanel({
   const setInspecting = useGame((s) => s.setInspecting);
   const inspecting = useGame((s) => s.inspecting);
   const correction = useGame((s) => s.correction);
+  const request = useGame((s) => s.request);
+  const night = useGame((s) => s.career.night);
+  const vow = useGame((s) => s.career.vow ?? null);
+  const goalPin = useGame((s) => s.goalPin);
+  const requestMod = request?.ticketId === plate.id ? request.mod : null;
+  const requirements = statedRequirements({
+    dish: plate.dish,
+    table: plate.table,
+    requestMod,
+    night,
+    vow,
+  });
   // count and whisk progress as derived values: the raw ticket list and the
   // running clock repaint ten times a second otherwise
   const peers = useGame(
@@ -287,6 +303,11 @@ function PassPanel({
       className={`pass-actions pass-panel${inspecting ? " inspecting" : ""}${firstPerson ? " fp" : ""}`}
     >
       <div className="pp-info">
+        {goalPin && (
+          <div className="goal-pin" title="First committed goal of the night">
+            PINNED · {goalPin.label}
+          </div>
+        )}
         <div className="plate-note">
           {plate.dish}
           {finish === "herb" ? " · herb finish" : ""}
@@ -300,13 +321,31 @@ function PassPanel({
       </div>
       {inspecting && (
         <div className="plate-inspect">
+          {(() => {
+            if (!plate.condition) return null;
+            const pv = previewPlate(plate.dish, plate.condition);
+            return (
+              <div className={`taste-preview is-${pv.band}`}>
+                <div className="taste-preview-head">
+                  <span className="taste-preview-label">THE TABLE WILL SAY</span>
+                  <span className="taste-band">{TASTE_BAND_LABEL[pv.band]}</span>
+                </div>
+                <div className="taste-preview-line">{pv.verdict}</div>
+                <TasteAxes axes={pv.axes} />
+              </div>
+            );
+          })()}
           {observations.slice(1).map((o) => (
             <div key={o} className="plate-obs">
               {o}
             </div>
           ))}
-          <div className="plate-std">
-            House standard: {dishProfile(plate.dish).standard}
+          <div className="docket-reqs">
+            {requirements.map((r) => (
+              <span key={r.id} className={`goal-chip is-${r.id}`}>
+                {r.text}
+              </span>
+            ))}
           </div>
           <button
             className="btn ghost sm"
@@ -673,8 +712,7 @@ function MenuPicker({
 
 function CriticCam() {
   const guests = useGame((s) => s.guests);
-  // the tell clock only prints whole seconds
-  const serviceTime = useGame((s) => Math.floor(s.serviceTime));
+  const serviceTime = useGame((s) => s.serviceTime);
   const criticFlagged = useGame((s) => s.criticFlagged);
   const criticSpotted = useGame((s) => s.criticSpotted);
   const criticServed = useGame((s) => s.criticServed);
@@ -684,6 +722,17 @@ function CriticCam() {
   if (!cg) return null;
   const ago =
     cg.tellAt >= 0 ? Math.max(0, Math.round(serviceTime - cg.tellAt)) : -1;
+  const stage = cg.tellAt >= 0 ? tellStage(serviceTime - cg.tellAt) : "quiet";
+  const tellWord =
+    stage === "eyes"
+      ? "LOOKING"
+      : stage === "turn"
+        ? "TURNING"
+        : stage === "body"
+          ? "TELL!"
+          : ago < 0
+            ? "QUIET"
+            : `LAST TELL ${ago}s`;
   const status = criticLeft ? "GONE" : criticServed > 0 ? "FED" : "EATING";
   return (
     <div
@@ -693,8 +742,7 @@ function CriticCam() {
       <span className="cam-dot" />
       CAM 3{kidNoticed ? " · NOTICED" : ""} · TABLE{" "}
       {criticFlagged && criticSpotted ? cg.table : "???"} · {cg.tells} TELL
-      {cg.tells === 1 ? "" : "S"} ·{" "}
-      {ago < 0 ? "QUIET" : ago < 5 ? "TELL!" : `LAST TELL ${ago}s`} · {status}
+      {cg.tells === 1 ? "" : "S"} · {tellWord} · {status}
     </div>
   );
 }
@@ -929,6 +977,16 @@ function ReviewCard() {
             ["BRIGADE", `${review.brigadeStars}/1`],
           ];
           if (review.penalties > 0) lines.push(["LOSSES", `−${review.penalties}`]);
+          if (review.tasted && review.tasted.taken > 0) {
+            const t = review.tasted;
+            const beats = [
+              t.nectar ? `${t.nectar} nectar` : "",
+              t.delight ? `${t.delight} delight` : "",
+              t.fine ? `${t.fine} fine` : "",
+              t.horror ? `${t.horror} horror` : "",
+            ].filter(Boolean);
+            lines.push(["FIRST BITES", `${t.taken} taken${beats.length ? ` · ${beats.join(" · ")}` : ""}`]);
+          }
           return (
             <div className="score-lines">
               {lines.map(([k, v]) => (
@@ -2529,6 +2587,16 @@ function useHotkeys() {
     const onKey = (e: KeyboardEvent) => {
       if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
       const s = useGame.getState();
+      // the taste card owns input while it is open: closes on Escape, Space or
+      // Enter once the 500 ms guard has passed; L is hold-to-savour (vignette)
+      if (s.taste) {
+        if (e.key === "Escape" || e.key === " " || e.key === "Enter") {
+          e.preventDefault();
+          if (performance.now() - s.taste.startedAt >= TASTE_CLOSE_GUARD_MS)
+            s.closeTaste();
+        }
+        return;
+      }
       // the controls modal owns input entirely — Escape/? close it, nothing else passes
       if (s.glossary) {
         if (e.key === "Escape" || e.key === "?") {
@@ -2609,6 +2677,11 @@ function useHotkeys() {
       }
       if (s.paused) return;
       const k = e.key.toLowerCase();
+      // lean in: L opens the offered plate's taste card (the invitation drains)
+      if (k === "l" && s.tasteOffer) {
+        s.openTaste();
+        return;
+      }
       // walk the line: Q toward the sinks, W toward the room, 0 back to the pass
       if (k === "0") {
         s.setStance("pass");
@@ -2694,6 +2767,7 @@ function glossaryRows(night: number, inService: boolean): [string, string][] {
       ["F", "fire or collect the aimed ticket"],
       ["S / B / X", "serve · send back · smash the plate"],
       ["I", "inspect the held plate"],
+      ["L", "taste the plate with the table — optional"],
       ["E", "86 the dish — night 5"],
       ["M", "whisk a split sauce"],
       ["T", "move table 101 mid-rush — night 7"],
@@ -2726,6 +2800,7 @@ function glossaryRows(night: number, inService: boolean): [string, string][] {
       ["C", "comp the hanging table — £20 champagne"],
       ["N", "wave the next order through — +2 pressure"],
       ["K", "smother a station fire"],
+      ["L", "taste the plate with the table — optional"],
       ["Q / W · 0", "walk the line · back to the pass"],
       ["V", "first-person pass view"],
     );
@@ -2850,6 +2925,7 @@ export default function HUD() {
   const streak = useGame((s) => s.streak);
   const qualitySum = useGame((s) => s.qualitySum);
   const paused = useGame((s) => s.paused);
+  const taste = useGame((s) => s.taste);
   const openingStep = useGame((s) => s.openingStep);
   const toggleGlossary = useGame((s) => s.toggleGlossary);
   const togglePause = useGame((s) => s.togglePause);
@@ -3411,7 +3487,8 @@ export default function HUD() {
           <Chorus />
           <Stamp />
           <Milestone />
-          {paused && (
+          <TasteInvite />
+          {paused && !taste && (
             <div
               className="paused"
               role="button"
@@ -3430,6 +3507,7 @@ export default function HUD() {
               PAUSED — TAP OR PRESS P TO RESUME
             </div>
           )}
+          <TasteVignette />
         </>
       )}
       {phase === "review" && <ReviewCard />}

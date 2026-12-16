@@ -1,0 +1,37 @@
+{
+  "takes": {
+    "taste-nectar-0": {
+      "text": "Oh. Oh, that is the dish.",
+      "file": "taste-nectar-0.mp3"
+    },
+    "taste-nectar-1": {
+      "text": "More. Please.",
+      "file": "taste-nectar-1.mp3"
+    },
+    "taste-delight-0": {
+      "text": "That is a proper plate.",
+      "file": "taste-delight-0.mp3"
+    },
+    "taste-delight-1": {
+      "text": "Chef. That one sings.",
+      "file": "taste-delight-1.mp3"
+    },
+    "taste-fine-0": {
+      "text": "That will do, chef.",
+      "file": "taste-fine-0.mp3"
+    },
+    "taste-fine-1": {
+      "text": "Clean plate. Fair enough.",
+      "file": "taste-fine-1.mp3"
+    },
+    "taste-horror-0": {
+      "text": "What happened here?",
+      "file": "taste-horror-0.mp3"
+    },
+    "taste-horror-1": {
+      "text": "I cannot eat this.",
+      "file": "taste-horror-1.mp3"
+    }
+  },
+  "baked_by": "scripts/elevenlabs-taste.mjs (ElevenLabs eleven_turbo_v2_5; the table's guests)"
+}

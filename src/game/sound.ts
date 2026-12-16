@@ -1,6 +1,8 @@
 // Tiny synth SFX — zero assets, everything baked. ctx unlocks on the
 // first user gesture (BEGIN SERVICE / keypress).
 
+import { cookCellFor } from "./audioPlan";
+
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
 let sfxBus: GainNode | null = null;
@@ -155,7 +157,10 @@ export type Sfx =
   | "chop"
   | "boardTap"
   | "doorbell"
-  | "pen";
+  | "pen"
+  | "tasteLift"
+  | "tasteBloom"
+  | "tasteCollapse";
 
 export interface SfxOpts {
   /** -1 (far left, grill) .. +1 (far right, pastry) */
@@ -391,7 +396,36 @@ export function sfx(kind: Sfx, opts: SfxOpts = {}) {
       noise(t + 0.21, 0.09, 0.26, 2400, bus);
       noise(t + 0.38, 0.06, 0.2, 2800, bus);
       break;
+    case "tasteLift":
+      // the fork lifts — a soft rising swell, the room leans in
+      osc("sine", 520, 760, t, 0.35, 0.16, bus);
+      osc("triangle", 1040, 1140, t + 0.05, 0.25, 0.05, bus);
+      break;
+    case "tasteBloom":
+      // the dish lands — a warm D-minor bloom from the table's side
+      osc("triangle", 587.33, 587.33, t, 0.5, 0.16, bus);
+      osc("triangle", 880, 880, t + 0.08, 0.55, 0.12, bus);
+      osc("sine", 1174.66, 1174.66, t + 0.16, 0.6, 0.07, bus);
+      break;
+    case "tasteCollapse":
+      // it falls apart on the tongue — a sagging detuned pair
+      osc("sawtooth", 220, 110, t, 0.5, 0.14, bus);
+      osc("triangle", 233.08, 98, t + 0.04, 0.6, 0.12, bus);
+      noise(t, 0.18, 0.12, 300, bus);
+      break;
   }
+}
+
+/** A cook's three-note D-minor cell — the kitchen's side of the taste card. */
+export function playCookCell(cookName: string, opts: SfxOpts = {}) {
+  if (!ctx || ctx.state !== "running") return;
+  const t = ctx.currentTime + 0.01;
+  const bus = out(opts.pan ?? 0, opts.vol ?? 1);
+  cookCellFor(cookName).forEach((f, i) => {
+    const at = t + i * 0.11;
+    osc("triangle", f, f, at, 0.22, 0.16, bus);
+    osc("sine", f * 2, f * 2, at, 0.16, 0.04, bus);
+  });
 }
 
 // ---------------------------------------------------------------------------

@@ -90,14 +90,20 @@ export function voiceDiagnostics() {
   };
 }
 
-function routeBaked(v: BakedVoice) {
+function routeBaked(v: BakedVoice, pan = 0) {
   if (v.routed) return;
   const ac = audioContext();
   const out = voiceOutput();
   if (!ac || !out) return;
   try {
     const src = ac.createMediaElementSource(v.el);
-    src.connect(out);
+    if (pan) {
+      const p = ac.createStereoPanner();
+      p.pan.value = Math.max(-1, Math.min(1, pan));
+      src.connect(p).connect(out);
+    } else {
+      src.connect(out);
+    }
     v.src = src;
     v.routed = true;
   } catch {
@@ -182,6 +188,7 @@ function playBakedFile(
   deadKey: string,
   cache: (v: BakedVoice) => void,
   onDone?: () => void,
+  opts: { pan?: number } = {},
 ): boolean {
   if (!enabled || isMasterMuted() || namedDead.has(deadKey)) {
     lastBakedFailure = !enabled
@@ -207,7 +214,7 @@ function playBakedFile(
       bakedByFile[file] = v;
       cache(v);
     }
-    routeBaked(v);
+    routeBaked(v, opts.pan ?? 0);
     v.el.currentTime = 0;
     const dur =
       Number.isFinite(v.el.duration) && v.el.duration > 0
@@ -322,6 +329,28 @@ export function speakChorus(line: string, over: boolean) {
 export function speakLine(text: string, seed = 1) {
   if (playBakedByName(text.trim())) return;
   say(text.slice(0, 140), { pitch: 0.9, rate: 1.0, seed });
+}
+
+/** The table's side of a taste card — two takes per band, baked by
+ *  scripts/elevenlabs-taste.mjs. The fine band stays unvoiced. */
+export const TASTE_VOICE: Record<"nectar" | "delight" | "fine" | "horror", string[]> = {
+  nectar: ["voice/taste-nectar-0.mp3", "voice/taste-nectar-1.mp3"],
+  delight: ["voice/taste-delight-0.mp3", "voice/taste-delight-1.mp3"],
+  fine: ["voice/taste-fine-0.mp3", "voice/taste-fine-1.mp3"],
+  horror: ["voice/taste-horror-0.mp3", "voice/taste-horror-1.mp3"],
+};
+
+export function speakTaste(
+  band: keyof typeof TASTE_VOICE,
+  seed: number,
+  fallbackText: string,
+  pan = 0.4,
+): boolean {
+  if (band === "fine") return false;
+  const list = TASTE_VOICE[band];
+  const file = list[Math.abs(Math.floor(seed)) % list.length];
+  if (playBakedFile(file, `dead-${file}`, () => {}, undefined, { pan })) return true;
+  return say(fallbackText, { pitch: 1, rate: 1.0, seed });
 }
 
 // --- service chatter: the room working -------------------------------------

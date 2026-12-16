@@ -918,3 +918,31 @@ copy tweak.
   at 450 ms. Profile that long frame; the per-spawn texture upload and the
   10 Hz `Plates` re-render are the named suspects. Numbers and limits:
   [perf note](perf-frame-budget.md).
+
+## Forgiveness audit (v44, D6) — where the kitchen never punishes you twice
+
+Every envelope below already existed before Wave 1; this table is the audit
+record (no behaviour changed), with the code each one lives in. Anything a
+player can hesitate over has a window that is longer than the hesitation.
+
+| Envelope | What it forgives | Where it lives | Value |
+|---|---|---|---|
+| Whisk window (split sauce) | Time to notice a split and press `M` before it goes out broken | `state.ts` split interrupt / plating hold | 7 s first split of a run (`sauceGentled`), 12 s in arcade, 4 s after; a live split keeps its plate at plating until the window closes |
+| Whisk hold (hands) | Committing to the whisk instead of the pass | `state.ts` `whisk()`, `SAUCE_CORRECTION_SECONDS` | 2.4 s at the pass, halved to 1.2 s when the chef is already at the sauce station |
+| Opening's free waiting | Reading the first plate as long as you like | `state.ts` `openingStep` tick branch | Service clock only advances to the plating time; nothing expires, nothing spawns, no penalty for waiting |
+| Opening's two lessons | Serving before inspecting the flawed second plate | `state.ts` `judge` opening guards | The opening accepts only the verb each plate teaches |
+| First Bite offer | Deciding whether to taste | `TasteInvite` / `tick` | 4.0 s of service time before the offer fades; tasting is always optional |
+| First Bite card | Reading the verdict; savouring the finish | `taste.ts`, `TasteVignette` | 5.4 s card (3.6 s for fine), service paused while open, `L` held extends up to +2.6 s (`TASTE_HOLD_MAX`) |
+| Card close guard | Accidentally dismissing the card on the click that opened it | `TASTE_CLOSE_GUARD_MS` in `HUD.tsx` / `TasteVignette` | 500 ms; `Esc`/`Space`/`Enter`/click close only after it, and the auto-close never eats the dismissal |
+| Tasting is never scored | Missing the card costs nothing; the plate's verdict is already sealed | `state.ts` `openTaste`/`closeTaste` | Only the tally moves (`tastedDishes`, `tasteTally`); no service/quality/hospitality change |
+| Inspect preview | Spending the bite to look | `HUD.tsx` `.plate-inspect`, `previewPlate` | `I` previews band/verdict/axes without pausing, consuming or marking the dish |
+| Docket requirements | Guessing hidden rules | `docketGoals.ts` `statedRequirements` | ≤3 plain chips: house standard, active request, touching night goal |
+| Goal pin mismatch | Serving toward a different goal than the pin | `docketGoals.ts` `harmlessMismatch` | Full normal consequences plus one plain feed beat; no penalty, no retarget, no double credit |
+| Pointer lock on night 1 | Being captured by the mouse on the teaching night | `FirstPerson.tsx`, `HUD.tsx` `locked = night < 2` | Pointer lock is only requested on click inside first person; denial falls back to the fixed pass view |
+
+Gaps noticed and recorded, not changed (none cheap and in `taste.ts`):
+- The taste offer's 4.0 s runs on the service clock, so it also ticks while
+  the chef is in first person or inspecting; the card itself pauses service
+  once opened. Watched, not changed — the offer is optional either way.
+- `L` hold-to-savour listens on `window`; losing the tab (blur) releases the
+  hold and the remaining card time drains normally. Intended, recorded only.

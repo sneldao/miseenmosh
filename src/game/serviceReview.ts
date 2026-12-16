@@ -1,5 +1,6 @@
 import { criticAssessment, type CriticPersona } from "./critics";
 import type { ServiceEvent, FolkloreOutcome } from "./serviceEvents";
+import type { TasteTally } from "./taste";
 
 export interface ReviewFacts {
   night: number;
@@ -25,6 +26,8 @@ export interface ReviewFacts {
   arcade?: boolean;
   /** the one that got away: a near-miss walkout, seconds from the pass */
   gotAway?: { dish: string; table: number } | null;
+  /** the first bite: what the room tasted, optional, absent means never offered */
+  tasted?: TasteTally;
 }
 
 export interface ServiceStory {
@@ -99,6 +102,18 @@ export function buildServiceStory(f: ReviewFacts): ServiceStory {
               : o.result
       }.`
     : undefined;
+  const tasted = f.tasted;
+  if (tasted && tasted.taken > 0) {
+    const beats = [
+      tasted.nectar ? `${tasted.nectar} nectar` : "",
+      tasted.delight ? `${tasted.delight} delight` : "",
+      tasted.fine ? `${tasted.fine} fine` : "",
+      tasted.horror ? `${tasted.horror} horror` : "",
+    ].filter(Boolean);
+    incident += ` You tasted ${tasted.taken} plate${tasted.taken === 1 ? "" : "s"} with the room${
+      beats.length ? ` — ${beats.join(", ")}` : ""
+    }${tasted.signature ? `; the herb finish was noticed ×${tasted.signature}` : ""}.`;
+  }
   return {
     headline,
     incident,

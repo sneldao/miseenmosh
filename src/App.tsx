@@ -8,7 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { Canvas, useThree } from "@react-three/fiber";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import {
   PerformanceMonitor,
   type PerformanceMonitorApi,
@@ -16,6 +16,7 @@ import {
 import KitchenScene from "./scene/KitchenScene";
 import { LOOK } from "./scene/artDirection";
 import { initialRatchet, nextDpr } from "./scene/adaptiveDpr";
+import { createGovernor } from "./scene/frameQuality";
 import { useGame } from "./game/state";
 import HUD from "./hud/HUD";
 import BootOverlay from "./hud/BootOverlay";
@@ -101,10 +102,37 @@ const adaptiveBounds = (): [number, number] => [50, 59];
  * monitor is remounted per night (`key={night}`), so the next service starts
  * from full resolution and a fresh sample window.
  */
+function qualityMode(): "hysteresis" | "ratchet" {
+  try {
+    return new URLSearchParams(location.search).get("quality") === "hysteresis"
+      ? "hysteresis"
+      : "ratchet";
+  } catch {
+    return "ratchet";
+  }
+}
+
+function HysteresisGovernor() {
+  const setDpr = useThree((state) => state.setDpr);
+  const initialDpr = useThree((state) => state.viewport.initialDpr);
+  const governor = useRef(createGovernor());
+  useFrame((_, dt) => {
+    const decision = governor.current.push(dt);
+    if (!decision) return;
+    setDpr(
+      Math.max(ADAPTIVE_DPR_FLOOR, initialDpr * governor.current.applied),
+    );
+  });
+  return null;
+}
+
 function AdaptiveResolution() {
   const setDpr = useThree((state) => state.setDpr);
   const initialDpr = useThree((state) => state.viewport.initialDpr);
   const ratchet = useRef(initialRatchet(initialDpr));
+  // ?quality=hysteresis opts into the governor; the ratchet stays the default
+  // and the take-back until a measured comparison says otherwise
+  if (qualityMode() === "hysteresis") return <HysteresisGovernor />;
   const onChange = useCallback(
     (api: PerformanceMonitorApi) => {
       const next = nextDpr(

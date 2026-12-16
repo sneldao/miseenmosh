@@ -1385,6 +1385,50 @@ button.ticket {
   color: #6a5a44;
   font-size: 0.72rem;
 }
+.docket-reqs {
+  display: flex;
+  flex-direction: column;
+  gap: 0.22rem;
+  margin: 0.15rem 0;
+}
+.goal-chip {
+  display: inline-block;
+  font-size: 0.68rem;
+  line-height: 1.25;
+  padding: 0.16rem 0.42rem;
+  border-radius: 3px;
+  border: 1px solid rgba(74, 58, 38, 0.28);
+  background: rgba(255, 246, 226, 0.55);
+  color: #4a3a26;
+  width: fit-content;
+}
+.goal-chip.is-standard {
+  font-style: italic;
+  border-color: rgba(74, 58, 38, 0.16);
+  background: transparent;
+  color: #6a5a44;
+}
+.goal-chip.is-request {
+  border-color: rgba(160, 82, 24, 0.55);
+  color: #8a3f10;
+  font-weight: 600;
+}
+.goal-chip.is-goal {
+  border-color: rgba(120, 92, 20, 0.55);
+  color: #6c4f08;
+  font-weight: 600;
+}
+.goal-pin {
+  display: inline-block;
+  font-size: 0.64rem;
+  letter-spacing: 0.04em;
+  padding: 0.14rem 0.4rem;
+  margin-bottom: 0.18rem;
+  border-radius: 3px;
+  background: rgba(120, 92, 20, 0.14);
+  color: #6c4f08;
+  font-weight: 600;
+}
 .pass-panel .plate-verbs {
   display: flex;
   flex-wrap: wrap;
@@ -3781,5 +3825,315 @@ button.ticket:disabled:hover {
     margin-top: 0.6rem;
     padding: 0.7rem 0 0.35rem;
     background: linear-gradient(180deg, rgba(244, 234, 210, 0), #f4ead2 30%);
+  }
+}
+
+/* ---- the first bite: invite, card, inspect preview ---- */
+.taste-invite {
+  position: absolute;
+  left: 50%;
+  bottom: 5.8rem;
+  transform: translateX(-50%);
+  z-index: 36;
+  min-width: 15rem;
+  max-width: min(26rem, 84vw);
+  background: rgba(18, 13, 9, 0.9);
+  border: 1px solid rgba(224, 138, 42, 0.55);
+  border-radius: 4px;
+  overflow: hidden;
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.45);
+  animation: taste-invite-in 0.28s ease-out;
+}
+@keyframes taste-invite-in {
+  from { opacity: 0; transform: translate(-50%, 8px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+.taste-prompt {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.18rem;
+  width: 100%;
+  padding: 0.5rem 0.9rem 0.42rem;
+  background: none;
+  border: none;
+  color: #f4ead2;
+  font-family: "ticket", "Courier New", monospace;
+  cursor: pointer;
+}
+.taste-where {
+  font-size: 0.64rem;
+  letter-spacing: 0.16em;
+  color: #ffd9a0;
+}
+.taste-act {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+}
+.taste-drain {
+  height: 2px;
+  background: rgba(244, 234, 210, 0.14);
+}
+.taste-drain span {
+  display: block;
+  height: 100%;
+  width: 100%;
+  transform-origin: left center;
+  background: linear-gradient(90deg, #e08a2a, #ffd76a);
+}
+
+.taste {
+  --taste-accent: #ffd76a;
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.4rem;
+  background: rgba(10, 8, 7, 0.82);
+  cursor: pointer;
+  animation: taste-scrim-in 0.25s ease-out;
+}
+@keyframes taste-scrim-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.taste.is-nectar { --taste-accent: #ffd76a; }
+.taste.is-delight { --taste-accent: #ffd9a0; }
+.taste.is-fine { --taste-accent: #c9b48a; }
+.taste.is-horror { --taste-accent: #ff8a7a; }
+.taste-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 7vh;
+  background: #050403;
+  pointer-events: none;
+}
+.taste-bar.top { top: 0; }
+.taste-bar.bottom { bottom: 0; }
+.taste-card {
+  position: relative;
+  width: min(34rem, 92vw);
+  max-height: 86vh;
+  overflow-y: auto;
+  padding: 1.5rem 1.8rem 1.4rem;
+  background: linear-gradient(180deg, rgba(28, 21, 15, 0.96), rgba(16, 12, 9, 0.96));
+  border: 1px solid rgba(224, 138, 42, 0.4);
+  border-radius: 6px;
+  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.55);
+  color: #f4ead2;
+  font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  cursor: default;
+  text-align: center;
+}
+.taste-eyebrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  font-family: "ticket", "Courier New", monospace;
+  font-size: 0.66rem;
+  letter-spacing: 0.16em;
+  color: #c9b48a;
+}
+.taste-medallion {
+  width: 1.7rem;
+  height: 1.7rem;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1px solid rgba(224, 138, 42, 0.6);
+  background: #2a1f15;
+}
+.taste-critic {
+  color: #ff8a7a;
+  border: 1px solid rgba(255, 90, 74, 0.5);
+  border-radius: 3px;
+  padding: 0.05rem 0.3rem;
+  letter-spacing: 0.1em;
+}
+.taste-dish {
+  margin-top: 0.7rem;
+  font-size: 1.75rem;
+  line-height: 1.15;
+  letter-spacing: 0.01em;
+  color: #fff3dd;
+}
+.taste-band {
+  margin-top: 0.3rem;
+  font-family: "ticket", "Courier New", monospace;
+  font-size: 0.68rem;
+  letter-spacing: 0.3em;
+  color: var(--taste-accent, #ffd76a);
+}
+.taste-axes {
+  display: flex;
+  flex-direction: column;
+  gap: 0.26rem;
+  margin: 0.85rem auto 0;
+  max-width: 20rem;
+  text-align: left;
+}
+.taste-axis {
+  display: grid;
+  grid-template-columns: 3.6rem 1fr;
+  align-items: center;
+  gap: 0.5rem;
+}
+.taste-axis-label {
+  font-family: "ticket", "Courier New", monospace;
+  font-size: 0.6rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.72;
+}
+.taste-track {
+  display: block;
+  height: 5px;
+  border-radius: 3px;
+  background: rgba(244, 234, 210, 0.14);
+  overflow: hidden;
+}
+.taste-fill {
+  display: block;
+  height: 100%;
+  transform: scaleX(var(--v, 0.5));
+  transform-origin: left center;
+  background: var(--taste-accent, #ffd76a);
+  transition: transform 0.55s cubic-bezier(0.2, 0.7, 0.2, 1);
+  transition-delay: calc(var(--i, 0) * 90ms);
+}
+.taste .taste-fill {
+  transform: scaleX(0);
+}
+.taste.stage-bite .taste-fill,
+.taste.stage-verdict .taste-fill,
+.taste.stage-after .taste-fill {
+  transform: scaleX(var(--v, 0.5));
+}
+.taste-note {
+  margin-top: 0.85rem;
+  font-style: italic;
+  font-size: 0.86rem;
+  color: #d8c7a4;
+}
+.taste-verdict {
+  margin-top: 0.75rem;
+  font-size: 1.12rem;
+  line-height: 1.35;
+  color: #fff3dd;
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 0.45s ease, transform 0.45s ease;
+}
+.taste.stage-verdict .taste-verdict,
+.taste.stage-after .taste-verdict {
+  opacity: 1;
+  transform: translateY(0);
+}
+.taste-after {
+  margin-top: 0.55rem;
+  font-size: 0.84rem;
+  font-style: italic;
+  color: #c9b48a;
+  opacity: 0;
+  animation: taste-fade-in 0.5s ease-out forwards;
+}
+@keyframes taste-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.taste-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.36rem;
+  justify-content: center;
+  margin-top: 0.7rem;
+}
+.taste-chip {
+  font-family: "ticket", "Courier New", monospace;
+  font-size: 0.6rem;
+  letter-spacing: 0.12em;
+  padding: 0.16rem 0.42rem;
+  border: 1px solid rgba(224, 138, 42, 0.45);
+  border-radius: 3px;
+  color: #ffd9a0;
+  background: rgba(224, 138, 42, 0.08);
+}
+.taste-hint {
+  margin-top: 0.9rem;
+  font-family: "ticket", "Courier New", monospace;
+  font-size: 0.58rem;
+  letter-spacing: 0.1em;
+  color: #9c8a6b;
+}
+.taste-timer {
+  height: 2px;
+  margin-top: 0.55rem;
+  background: rgba(244, 234, 210, 0.1);
+  overflow: hidden;
+}
+.taste-timer span {
+  display: block;
+  height: 100%;
+  width: 100%;
+  transform-origin: left center;
+  background: var(--taste-accent, #ffd76a);
+  opacity: 0.7;
+}
+.taste-preview {
+  --taste-accent: #ffd76a;
+  margin: 0.35rem 0 0.5rem;
+  padding: 0.45rem 0.55rem 0.5rem;
+  border: 1px solid rgba(224, 138, 42, 0.35);
+  border-radius: 4px;
+  background: rgba(20, 14, 10, 0.45);
+}
+.taste-preview.is-nectar { --taste-accent: #ffd76a; }
+.taste-preview.is-delight { --taste-accent: #ffd9a0; }
+.taste-preview.is-fine { --taste-accent: #c9b48a; }
+.taste-preview.is-horror { --taste-accent: #ff8a7a; }
+.taste-preview-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+.taste-preview-label {
+  font-size: 0.56rem;
+  letter-spacing: 0.16em;
+  opacity: 0.65;
+}
+.taste-preview .taste-band {
+  margin-top: 0;
+  font-size: 0.6rem;
+}
+.taste-preview-line {
+  margin: 0.25rem 0 0.4rem;
+  font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  font-size: 0.82rem;
+  line-height: 1.3;
+  color: #ffe6b0;
+}
+.taste-preview .taste-axes {
+  margin: 0;
+  max-width: none;
+  gap: 0.16rem;
+}
+.taste-preview .taste-track {
+  height: 4px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .taste,
+  .taste-invite,
+  .taste-after,
+  .taste *,
+  .taste-invite * {
+    animation: none !important;
+    transition: none !important;
   }
 }

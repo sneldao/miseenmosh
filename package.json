@@ -5,10 +5,13 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build && cp opengame.json dist/",
+    "build": "tsc -b && vite build && cp opengame.json dist/ && node scripts/build-receipt.mjs",
     "preview": "vite preview",
     "test": "vitest run",
-    "check:audio": "node scripts/check-audio-mix.mjs"
+    "check:audio": "node scripts/check-audio-mix.mjs",
+    "sources": "node scripts/build-sources.mjs",
+    "check:sources": "node scripts/check-sources.mjs",
+    "check:dist": "node scripts/check-dist.mjs"
   },
   "dependencies": {
     "@opengamehq/sdk": "^0.5.1",
