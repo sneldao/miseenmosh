@@ -9,8 +9,14 @@ import {
   saveDayRecord,
 } from "./habit";
 import { sfx, unlockAudio, setMasterMuted, duckAmbience, playCookCell } from "./sound";
-import { speakBaked, speakChatter, speakChatterAnswer, speakChef, speakChefThen, speakChorus, speakLine, speakReview, speakTaste } from "./voice";
+import { speakBaked, speakChatter, speakChatterAnswer, speakChef, speakChefThen, speakChorus, speakLine, speakReview, speakTaste, speakTakeover } from "./voice";
 import { tasteCuePlan } from "./audioPlan";
+import {
+  TAKEOVER_OFFER_SECONDS,
+  takeoverDisabledByUrl,
+  type TakeoverOffer,
+  type TakeoverSession,
+} from "./takeover";
 import {
   TASTE_FINE_SECONDS,
   TASTE_OFFER_SECONDS,
@@ -1180,6 +1186,9 @@ interface GameState {
   tasteTally: TasteTally;
   /** the table the room just watched someone taste from — guests glance over */
   tasteEcho: { table: number; at: number } | null;
+  /** Z1 station takeovers: offered when a keepsake resolves, L steps in */
+  takeoverOffer: TakeoverOffer | null;
+  takeover: TakeoverSession | null;
   /** the night's one pinned goal — the first committed docket of the service */
   goalPin: GoalPin | null;
   /** goals already credited tonight, so a batch cannot pay twice */
@@ -1230,7 +1239,7 @@ interface GameState {
     prep?: boolean;
     arcade?: boolean;
   }) => void;
-  startService: () => void;
+  startService: (seed?: number) => void;
   continueNext: () => void;
   /** arcade receipt → one click back into a fresh service, no briefing */
   retryArcade: () => void;
@@ -1294,6 +1303,9 @@ interface GameState {
   /** lean in: open the offered plate's taste card, freezing service */
   openTaste: () => void;
   closeTaste: () => void;
+  /** step into a cook's hands for the keepsake rescue beat, freezing service */
+  openTakeover: () => void;
+  closeTakeover: () => void;
   /** curtain call → verdict: the graduation's second moment */
   dismissEndingCurtain: () => void;
   /** eight-six, typed at the title: sixty quid under the back door mat */
@@ -1996,6 +2008,8 @@ export const useGame = create<GameState>((set, get) => ({
   tasteCount: 0,
   tasteTally: emptyTally(),
   tasteEcho: null,
+  takeoverOffer: null,
+  takeover: null,
   goalPin: null,
   creditedGoals: [],
   tableServeAt: {},
@@ -2112,6 +2126,8 @@ export const useGame = create<GameState>((set, get) => ({
         tasteCount: 0,
         tasteTally: emptyTally(),
         tasteEcho: null,
+        takeoverOffer: null,
+        takeover: null,
         goalPin: null,
         creditedGoals: [],
         feed: [],
@@ -2170,6 +2186,8 @@ export const useGame = create<GameState>((set, get) => ({
         tasteCount: 0,
         tasteTally: emptyTally(),
         tasteEcho: null,
+        takeoverOffer: null,
+        takeover: null,
         goalPin: null,
         creditedGoals: [],
         glossary: false,
@@ -2244,6 +2262,8 @@ export const useGame = create<GameState>((set, get) => ({
       tasteCount: 0,
       tasteTally: emptyTally(),
       tasteEcho: null,
+      takeoverOffer: null,
+      takeover: null,
       goalPin: null,
       creditedGoals: [],
       glossary: false,
@@ -2271,7 +2291,7 @@ export const useGame = create<GameState>((set, get) => ({
     });
   },
 
-  startService: () => {
+  startService: (seed?: number) => {
     unlockAudio();
     const s = get();
     if (s.phase !== "briefing" || s.saveIssue) return;
@@ -2303,7 +2323,7 @@ export const useGame = create<GameState>((set, get) => ({
           );
     if (s.cooks.length === 0) saveCareer(career, roster);
     const side = sideOrderFor(career.night);
-    const rng = mulberry32(daySeed() + career.night * 104729);
+    const rng = mulberry32(seed ?? (daySeed() + career.night * 104729));
     const criticId = Math.floor(rng() * 5);
     // teaching order, not rotation: GILLIAM N1–5 (noise), MADAME V N6–8 (fork), KID N9 (graduation).
     // The night's intended critic always overrides a stale saved persona.
@@ -2604,6 +2624,8 @@ export const useGame = create<GameState>((set, get) => ({
       tasteCount: 0,
       tasteTally: emptyTally(),
       tasteEcho: null,
+      takeoverOffer: null,
+      takeover: null,
       goalPin: null,
       creditedGoals: [],
       firstPerson: coldOpen ? false : s.firstPerson,
@@ -3470,11 +3492,19 @@ export const useGame = create<GameState>((set, get) => ({
   tick: (dt) => {
     const s = get();
     if (s.phase !== "service" || s.paused) return;
-    // the taste card freezes the whole pass, like the glossary
-    if (s.taste) return;
+    // the taste card and the takeover beat freeze the whole pass, like the glossary
+    if (s.taste || s.takeover) return;
     const serviceTime = s.serviceTime + dt;
     if (s.tasteOffer && serviceTime - s.tasteOffer.at > TASTE_OFFER_SECONDS) {
       set({ tasteOffer: null });
+    }
+    let takeoverOfferNext: TakeoverOffer | null = s.takeoverOffer;
+    if (
+      takeoverOfferNext &&
+      serviceTime - takeoverOfferNext.at > TAKEOVER_OFFER_SECONDS
+    ) {
+      takeoverOfferNext = null;
+      set({ takeoverOffer: null });
     }
     const rng = s.rng;
     const criticTable = s.guests.find((g) => g.isCritic)?.table ?? -1;
@@ -3713,6 +3743,14 @@ export const useGame = create<GameState>((set, get) => ({
               dish: t.dish,
             });
             sfx("bell");
+            if (!takeoverDisabledByUrl())
+              takeoverOfferNext = {
+                cookId: cook.id,
+                cookName: cook.name,
+                kind: "catch",
+                dish: t.dish,
+                at: serviceTime,
+              };
             const kept = coolCondition(
               t.dish,
               conditionFromCooking(t.dish, 60, {
@@ -3898,6 +3936,14 @@ export const useGame = create<GameState>((set, get) => ({
             dish: st.dish,
           });
           sfx("whisk", { pan: STATION_PAN[st.station] ?? 0 });
+          if (!takeoverDisabledByUrl())
+            takeoverOfferNext = {
+              cookId: dimi.id,
+              cookName: dimi.name,
+              kind: "whisk",
+              dish: st.dish,
+              at: serviceTime,
+            };
         } else {
           sauce = null;
           st.sauce = "split";
@@ -4511,6 +4557,14 @@ export const useGame = create<GameState>((set, get) => ({
             action: "stay",
           });
           sfx("bell");
+          if (!takeoverDisabledByUrl())
+            takeoverOfferNext = {
+              cookId: c.id,
+              cookName: c.name,
+              kind: "stay",
+              dish: "",
+              at: serviceTime,
+            };
           return {
             ...c,
             morale: 15,
@@ -5136,6 +5190,7 @@ export const useGame = create<GameState>((set, get) => ({
         folkloreOutcome,
         gotAway,
         review,
+        takeoverOffer: null,
         // night ends: incomplete corrections die quietly — no invented success
         correction: null,
         inspecting: false,
@@ -5259,6 +5314,7 @@ export const useGame = create<GameState>((set, get) => ({
       events,
       folkloreOutcome,
       gotAway,
+      takeoverOffer: takeoverOfferNext,
       criticQ: s.criticQ,
       criticHospitalityQ: s.criticHospitalityQ + folkloreHospitalityQ,
       criticHospitalityCount:
@@ -7176,7 +7232,7 @@ export const useGame = create<GameState>((set, get) => ({
   openTaste: () => {
     const s = get();
     const o = s.tasteOffer;
-    if (!o || s.phase !== "service" || s.taste || s.glossary) return;
+    if (!o || s.phase !== "service" || s.taste || s.glossary || s.takeoverOffer || s.takeover) return;
     const band = bandOf(o.quality);
     const session: TasteSession = {
       ...o,
@@ -7240,15 +7296,34 @@ export const useGame = create<GameState>((set, get) => ({
     set({ taste: null, paused: s.taste.resumePaused });
   },
 
+  openTakeover: () => {
+    const s = get();
+    const o = s.takeoverOffer;
+    if (!o || s.phase !== "service" || s.takeover || s.taste || s.glossary) return;
+    const session: TakeoverSession = {
+      ...o,
+      startedAt: performance.now(),
+      resumePaused: s.paused,
+    };
+    set({ takeover: session, takeoverOffer: null, paused: true });
+    speakTakeover(o.kind);
+  },
+
+  closeTakeover: () => {
+    const s = get();
+    if (!s.takeover) return;
+    set({ takeover: null, paused: s.takeover.resumePaused });
+  },
+
   togglePause: () => {
     const s = get();
-    if (s.phase !== "service" || s.glossary || s.taste) return;
+    if (s.phase !== "service" || s.glossary || s.taste || s.takeover) return;
     set({ paused: !s.paused });
   },
 
   toggleGlossary: () => {
     const s = get();
-    if (s.taste) return;
+    if (s.taste || s.takeover) return;
     if (s.glossary) {
       set({
         glossary: false,

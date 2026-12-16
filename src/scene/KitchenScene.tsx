@@ -847,6 +847,9 @@ export default function KitchenScene() {
   }, []);
   const simAccum = useRef(0);
   useFrame((_, dt) => {
+    // film/replay harness (dev only, stripped from production builds): the
+    // replay stepper owns tick() while the hold is set
+    if (import.meta.env.DEV && (window as unknown as { __replayHold?: boolean }).__replayHold) return;
     simAccum.current = advanceSimulation(simAccum.current, dt, tick);
   });
   return (

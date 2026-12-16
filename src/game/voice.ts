@@ -6,6 +6,11 @@
 
 import { BRIGADE_RESPONSES } from "./barks";
 import {
+  TAKEOVER_LINE,
+  TAKEOVER_VOICE_FILE,
+  type TakeoverKind,
+} from "./takeover";
+import {
   audioContext,
   duckAmbience,
   isMasterMuted,
@@ -351,6 +356,18 @@ export function speakTaste(
   const file = list[Math.abs(Math.floor(seed)) % list.length];
   if (playBakedFile(file, `dead-${file}`, () => {}, undefined, { pan })) return true;
   return say(fallbackText, { pitch: 1, rate: 1.0, seed });
+}
+
+/** Z1 station takeovers: the cook's one line as the camera warps to them. */
+export function speakTakeover(kind: TakeoverKind): boolean {
+  const file = TAKEOVER_VOICE_FILE[kind];
+  if (playBakedFile(file, `dead-${file}`, () => {})) return true;
+  const text = TAKEOVER_LINE[kind];
+  return say(text, {
+    pitch: kind === "stay" ? 1.05 : kind === "whisk" ? 0.85 : 0.95,
+    rate: 1.0,
+    seed: kind === "whisk" ? 2 : kind === "stay" ? 5 : 1,
+  });
 }
 
 // --- service chatter: the room working -------------------------------------

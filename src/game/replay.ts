@@ -1,0 +1,287 @@
+/** E1 — host-stepped deterministic replay (dev only).
+ *
+ * A scene is a declarative timeline: fixed 1/60 s steps of the real store,
+ * started from a seeded `startService(seed)` so the same kitchen comes back
+ * every run. Action steps call the same store actions the hotkeys call; key
+ * and pointer steps go through the real DOM listeners. Named beats record a
+ * small snapshot (`{ t, phase, served, lastQuality, tasteBand, paused }`)
+ * which doubles as a golden-file regression when written by
+ * `scripts/replay-film.mjs`.
+ *
+ * Stripped from production: App only imports this behind `import.meta.env.DEV`
+ * and sets `window.__replayHold` so KitchenScene's live tick loop yields.
+ */
+
+import type { useGame } from "./state";
+
+export const REPLAY_STEP = 1 / 60;
+
+export interface ReplayBeat {
+  beat?: string;
+  /** ask the capture script for a telemetry frame grab at this beat */
+  grab?: boolean;
+}
+
+export interface ReplayActionStep extends ReplayBeat {
+  t: number;
+  kind: "action";
+  name: string;
+  args?: unknown[];
+}
+
+export interface ReplayKeyStep extends ReplayBeat {
+  t: number;
+  kind: "press" | "down" | "up";
+  key: string;
+}
+
+export interface ReplayPointerStep extends ReplayBeat {
+  t: number;
+  kind: "pointer";
+  x: number;
+  y: number;
+  button?: number;
+}
+
+export type ReplayStep = ReplayActionStep | ReplayKeyStep | ReplayPointerStep;
+
+export interface ReplayScene {
+  name: string;
+  seed: number;
+  start: "arcade" | { night: number };
+  steps: ReplayStep[];
+}
+
+export interface ReplaySnapshot {
+  name: string;
+  t: number;
+  phase: string;
+  served: number;
+  lastQuality: number | null;
+  tasteBand: string | null;
+  paused: boolean;
+  takeover: string | null;
+}
+
+export type ReplayStore = Pick<typeof useGame, "getState" | "setState">;
+
+type GameState = ReturnType<ReplayStore["getState"]>;
+
+function snapshotOf(name: string, t: number, s: GameState): ReplaySnapshot {
+  const plates = s.lastDelivery?.plates ?? [];
+  const last = plates[plates.length - 1];
+  let tasteBand: string | null = s.taste?.band ?? null;
+  if (!tasteBand) {
+    for (let i = s.events.length - 1; i >= 0; i--) {
+      const ev = s.events[i];
+      if (ev.kind === "taste") {
+        tasteBand = ev.band;
+        break;
+      }
+    }
+  }
+  return {
+    name,
+    t: Math.round(t * 1000) / 1000,
+    phase: s.phase,
+    served: s.served,
+    lastQuality: last ? Math.round(last.quality) : null,
+    tasteBand,
+    paused: !!s.paused,
+    takeover: s.takeover?.kind ?? null,
+  };
+}
+
+function dispatchKey(type: "keydown" | "keyup", key: string) {
+  if (typeof window === "undefined" || typeof KeyboardEvent === "undefined") return;
+  window.dispatchEvent(new KeyboardEvent(type, { key, bubbles: true, cancelable: true }));
+}
+
+function dispatchPointer(step: ReplayPointerStep) {
+  if (typeof window === "undefined") return;
+  const canvas = typeof document !== "undefined" ? document.querySelector("canvas") : null;
+  const target: EventTarget = canvas ?? window;
+  const init = {
+    clientX: step.x,
+    clientY: step.y,
+    button: step.button ?? 0,
+    bubbles: true,
+    cancelable: true,
+  };
+  const Ctor =
+    typeof PointerEvent !== "undefined"
+      ? PointerEvent
+      : typeof MouseEvent !== "undefined"
+        ? MouseEvent
+        : null;
+  if (!Ctor) return;
+  target.dispatchEvent(new Ctor("pointerdown", init));
+  target.dispatchEvent(new Ctor("pointerup", init));
+}
+
+/** Start the store at the scene's opening state. */
+export function startScene(store: ReplayStore, scene: ReplayScene): void {
+  const s0 = store.getState();
+  if (scene.start === "arcade") {
+    if (s0.phase !== "title" && s0.phase !== "ending") store.setState({ phase: "title" });
+    store.getState().enterResidency({ arcade: true });
+  } else if (typeof scene.start === "object" && scene.start && "night" in scene.start) {
+    store.getState().resetCareer();
+    const night = Math.max(1, Math.floor(scene.start.night));
+    if (night !== store.getState().career.night) {
+      store.setState({
+        career: {
+          ...store.getState().career,
+          night,
+          mealNight: night,
+        },
+      });
+    }
+  }
+  store.getState().startService(scene.seed);
+}
+
+export interface ReplayPlayer {
+  /** reset the store and begin the scene */
+  start(): void;
+  /** advance to and execute the next named beat; null when the scene is done */
+  next(): ReplaySnapshot | null;
+  /** drain every remaining step and return all snapshots */
+  run(): ReplaySnapshot[];
+  snapshots(): ReplaySnapshot[];
+  readonly frame: number;
+  readonly finished: boolean;
+}
+
+export function createReplayPlayer(store: ReplayStore, scene: ReplayScene): ReplayPlayer {
+  // stable sort by time so authoring order is preserved at equal t
+  const steps = scene.steps
+    .map((step, index) => ({ step, index }))
+    .sort((a, b) => a.step.t - b.step.t || a.index - b.index)
+    .map((x) => x.step);
+  const recorded: ReplaySnapshot[] = [];
+  let cursor = 0;
+  let frame = 0;
+  let started = false;
+
+  function advanceTo(t: number) {
+    const target = Math.max(frame, Math.round(t * 60));
+    while (frame < target) {
+      store.getState().tick(REPLAY_STEP);
+      frame++;
+    }
+  }
+
+  function apply(step: ReplayStep) {
+    if (step.kind === "action") {
+      const state = store.getState() as unknown as Record<string, unknown>;
+      const fn = state[step.name];
+      if (typeof fn !== "function") {
+        throw new Error(`replay: unknown action "${step.name}" at t=${step.t}`);
+      }
+      (fn as (...args: unknown[]) => void).apply(store.getState(), step.args ?? []);
+    } else if (step.kind === "press") {
+      dispatchKey("keydown", step.key);
+      dispatchKey("keyup", step.key);
+    } else if (step.kind === "down") {
+      dispatchKey("keydown", step.key);
+    } else if (step.kind === "up") {
+      dispatchKey("keyup", step.key);
+    } else if (step.kind === "pointer") {
+      dispatchPointer(step);
+    }
+  }
+
+  function start() {
+    recorded.length = 0;
+    cursor = 0;
+    frame = 0;
+    started = true;
+    startScene(store, scene);
+  }
+
+  function next(): ReplaySnapshot | null {
+    if (!started) start();
+    while (cursor < steps.length) {
+      const step = steps[cursor++];
+      advanceTo(step.t);
+      apply(step);
+      if (step.beat) {
+        const snap = snapshotOf(step.beat, step.t, store.getState());
+        recorded.push(snap);
+        return snap;
+      }
+    }
+    return null;
+  }
+
+  function run(): ReplaySnapshot[] {
+    while (next()) {
+      /* drain */
+    }
+    return [...recorded];
+  }
+
+  return {
+    start,
+    next,
+    run,
+    snapshots: () => [...recorded],
+    get frame() {
+      return frame;
+    },
+    get finished() {
+      return cursor >= steps.length;
+    },
+  };
+}
+
+interface ReplayWindow {
+  __replay?: {
+    load: (scene: ReplayScene) => { name: string; steps: number };
+    next: () => ReplaySnapshot | null;
+    runToEnd: () => ReplaySnapshot[];
+    snapshots: () => ReplaySnapshot[];
+    grab: (frames?: number) => Promise<unknown>;
+    release: () => void;
+  };
+  __replayHold?: boolean;
+  __miseReadOnly?: { capture?: (frames?: number) => Promise<unknown> };
+}
+
+/** Install the dev-only `window.__replay` controller. Returns an uninstaller. */
+export function installReplay(store: ReplayStore): () => void {
+  if (typeof window === "undefined") return () => {};
+  const w = window as unknown as ReplayWindow;
+  let player: ReplayPlayer | null = null;
+  const api: NonNullable<ReplayWindow["__replay"]> = {
+    load(scene) {
+      w.__replayHold = true;
+      player = createReplayPlayer(store, scene);
+      player.start();
+      return { name: scene.name, steps: scene.steps.length };
+    },
+    next() {
+      return player ? player.next() : null;
+    },
+    runToEnd() {
+      return player ? player.run() : [];
+    },
+    snapshots() {
+      return player ? player.snapshots() : [];
+    },
+    async grab(frames = 12) {
+      const ro = w.__miseReadOnly;
+      if (!ro?.capture) return null;
+      return ro.capture(frames);
+    },
+    release() {
+      w.__replayHold = false;
+    },
+  };
+  w.__replay = api;
+  return () => {
+    if (w.__replay === api) delete w.__replay;
+    delete w.__replayHold;
+  };
+}

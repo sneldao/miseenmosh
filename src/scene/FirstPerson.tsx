@@ -24,6 +24,7 @@ import FoodModel from "./FoodModel";
 import PlateCorrection from "./PlateCorrection";
 import { INK, LINE_SHIFT, PASS_Z, useReducedMotion } from "./artDirection";
 import { canStartOrder } from "../game/culinary";
+import { takeoverCamera } from "./stationCameras";
 
 /**
  * Phase 1 — the first-person pass.
@@ -510,13 +511,29 @@ export default function FirstPerson() {
       }
     }
 
+    // Z1 station takeover: one beat in the cook's hands. Applied after the
+    // pass rig commits, inside the same frame — the moment the beat closes
+    // the pass rig owns the lens again.
+    if (s.takeover) {
+      const view = takeoverCamera(s.takeover.kind);
+      sc.dummy.position.set(view.pos[0], view.pos[1], view.pos[2]);
+      sc.dummy.up.set(0, 1, 0);
+      sc.dummy.lookAt(view.look[0], view.look[1], view.look[2]);
+      camera.position.copy(sc.dummy.position);
+      camera.quaternion.copy(sc.dummy.quaternion);
+      if (Math.abs(pc.fov - view.fov) > 0.01) {
+        pc.fov = view.fov;
+        pc.updateProjectionMatrix();
+      }
+    }
+
     // --- hands ride the camera, always slightly below the eyeline
     lift.current +=
       ((s.inspecting ? 1 : 0) - lift.current) * (1 - Math.exp(-d * 9));
     const lv = lift.current;
     const h = hands.current;
     if (h) {
-      h.visible = blend.current > 0.15;
+      h.visible = blend.current > 0.15 && !s.takeover;
       h.position.copy(camera.position);
       h.quaternion.copy(camera.quaternion);
       h.translateY(-0.26 + lv * 0.05 - (1 - blend.current) * 0.5);

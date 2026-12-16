@@ -1,0 +1,189 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import firstBite from "../../film/replays/first-bite.json";
+import firstBiteGolden from "../../film/replays/first-bite.snapshots.json";
+import type { ReplayScene } from "./replay";
+
+vi.mock("./sound", () => ({
+  sfx: vi.fn(),
+  unlockAudio: vi.fn(),
+  setMasterMuted: vi.fn(),
+  duckAmbience: vi.fn(),
+  playCookCell: vi.fn(),
+}));
+vi.mock("./voice", () => ({
+  speakBaked: vi.fn(),
+  speakChorus: vi.fn(),
+  speakChatter: vi.fn(),
+  speakChatterAnswer: vi.fn(),
+  speakLine: vi.fn(),
+  speakTaste: vi.fn(),
+  speakTakeover: vi.fn(),
+  speakReview: vi.fn(),
+  speakChef: vi.fn(),
+  speakChefThen: vi.fn((_v: string, _p: string, _t: string, after: () => void) => after()),
+}));
+vi.mock("./og", () => ({
+  initOg: vi.fn(),
+  submitBoard: vi.fn(),
+  unlockAch: vi.fn(),
+  trackEvent: vi.fn(),
+}));
+
+const storage = new Map<string, string>();
+vi.stubGlobal("localStorage", {
+  getItem: (k: string) => storage.get(k) ?? null,
+  setItem: (k: string, v: string) => void storage.set(k, v),
+  removeItem: (k: string) => void storage.delete(k),
+  clear: () => storage.clear(),
+  key: () => null,
+  length: 0,
+});
+vi.stubGlobal("performance", { now: () => Date.now() });
+
+async function freshReplay() {
+  vi.resetModules();
+  const { useGame } = await import("./state");
+  const replay = await import("./replay");
+  return { useGame, replay };
+}
+
+beforeEach(() => {
+  storage.clear();
+});
+
+describe("deterministic replay stepper", () => {
+  it("replays the first-bite scene beat by beat against the real store", async () => {
+    const { useGame, replay } = await freshReplay();
+    const player = replay.createReplayPlayer(useGame, firstBite as unknown as ReplayScene);
+    const beats: { name: string; served: number; lastQuality: number | null; tasteBand: string | null; paused: boolean; takeover: string | null }[] = [];
+    const offered: boolean[] = [];
+    for (;;) {
+      const snap = player.next();
+      if (!snap) break;
+      beats.push({
+        name: snap.name,
+        served: snap.served,
+        lastQuality: snap.lastQuality,
+        tasteBand: snap.tasteBand,
+        paused: snap.paused,
+        takeover: snap.takeover,
+      });
+      const s = useGame.getState();
+      if (snap.name === "second-served") offered.push(!!s.tasteOffer);
+      if (snap.name === "offer-expired") offered.push(!!s.tasteOffer);
+    }
+    expect(beats.map((b) => b.name)).toEqual([
+      "open",
+      "lamb-called",
+      "whisked",
+      "delight-served",
+      "taste-delight",
+      "resume",
+      "second-called",
+      "second-served",
+      "offer-expired",
+      "horror-called",
+      "horror-waiting",
+      "horror-collected",
+      "horror-served",
+      "taste-horror",
+      "end",
+    ]);
+    const by = (name: string) => beats.find((b) => b.name === name)!;
+    // arcade opens straight into service with the lamb ticket on the rail
+    expect(by("open")).toMatchObject({ served: 0, lastQuality: null, tasteBand: null, paused: false });
+    // the whisked lamb goes out hot and whole: nectar
+    expect(by("delight-served")).toMatchObject({ served: 1, lastQuality: 88, tasteBand: null, paused: false });
+    expect(by("taste-delight")).toMatchObject({ served: 1, lastQuality: 88, tasteBand: "nectar", paused: true });
+    expect(by("resume")).toMatchObject({ served: 1, tasteBand: "nectar", paused: false });
+    // the second plate is fine, and its offer is let expire untouched
+    expect(by("second-served")).toMatchObject({ served: 2, lastQuality: 70, paused: false });
+    expect(by("offer-expired")).toMatchObject({ served: 2, lastQuality: 70, paused: false });
+    expect(offered).toEqual([true, false]);
+    // the waited purée cools all the way out of the pass: horror
+    expect(by("horror-called")).toMatchObject({ served: 2, lastQuality: 70 });
+    expect(by("horror-waiting")).toMatchObject({ served: 2, lastQuality: 70 });
+    expect(by("horror-served")).toMatchObject({ served: 3, lastQuality: 34, tasteBand: "nectar" });
+    expect(by("taste-horror")).toMatchObject({ served: 3, lastQuality: 34, tasteBand: "horror", paused: true });
+    expect(by("end")).toMatchObject({ served: 3, lastQuality: 34, tasteBand: "horror", paused: false });
+    expect(beats.every((b) => b.takeover === null)).toBe(true);
+
+    const s = useGame.getState();
+    expect(s.phase).toBe("service");
+    expect(s.served).toBe(3);
+    expect(s.taste).toBeNull();
+    expect(s.tasteOffer).toBeNull();
+    expect(s.paused).toBe(false);
+    expect(s.tastedDishes).toEqual(["Lamb sauce (missing)", "Pommes purée"]);
+    expect(s.tasteTally).toMatchObject({ offered: 3, taken: 2, nectar: 1, delight: 0, fine: 0, horror: 1 });
+    expect(s.serviceTime).toBeGreaterThan(67);
+    expect(s.serviceTime).toBeLessThan(68);
+  });
+
+  it("produces identical snapshots on a second fresh run", async () => {
+    const a = await freshReplay();
+    const first = a.replay
+      .createReplayPlayer(a.useGame, firstBite as unknown as ReplayScene)
+      .run();
+    const b = await freshReplay();
+    const second = b.replay
+      .createReplayPlayer(b.useGame, firstBite as unknown as ReplayScene)
+      .run();
+    expect(second).toEqual(first);
+    expect(first).toHaveLength(15);
+  });
+
+  it("matches the golden snapshots written by the film script", async () => {
+    const { useGame, replay } = await freshReplay();
+    const snaps = replay
+      .createReplayPlayer(useGame, firstBite as unknown as ReplayScene)
+      .run();
+    expect(snaps).toEqual(firstBiteGolden.snapshots);
+  });
+
+  it("throws on an unknown action instead of silently skipping it", async () => {
+    const { useGame, replay } = await freshReplay();
+    const player = replay.createReplayPlayer(useGame, {
+      name: "bad",
+      seed: 1,
+      start: "arcade",
+      steps: [{ t: 0.1, kind: "action", name: "notAnAction" }],
+    });
+    expect(() => player.run()).toThrow(/unknown action "notAnAction"/);
+  });
+
+  it("key and pointer steps are safe without a DOM and beatless steps record nothing", async () => {
+    const { useGame, replay } = await freshReplay();
+    const player = replay.createReplayPlayer(useGame, {
+      name: "noop",
+      seed: 1,
+      start: "arcade",
+      steps: [
+        { t: 0.05, kind: "press", key: "Shift" },
+        { t: 0.1, kind: "pointer", x: 320, y: 180 },
+        { t: 0.15, kind: "action", name: "closeTaste", beat: "after" },
+      ],
+    });
+    const snaps = player.run();
+    expect(snaps).toHaveLength(1);
+    expect(snaps[0]).toMatchObject({ name: "after", t: 0.15, phase: "service", served: 0, paused: false, takeover: null });
+    expect(player.finished).toBe(true);
+    expect(player.next()).toBeNull();
+    expect(player.snapshots()).toEqual(snaps);
+  });
+
+  it("starts a fixed night scene from the campaign path", async () => {
+    const { useGame, replay } = await freshReplay();
+    const player = replay.createReplayPlayer(useGame, {
+      name: "night-three",
+      seed: 7,
+      start: { night: 3 },
+      steps: [{ t: 0.05, kind: "press", key: "Shift", beat: "start" }],
+    });
+    const [snap] = player.run();
+    expect(snap).toMatchObject({ name: "start", phase: "service", served: 0, paused: false });
+    const s = useGame.getState();
+    expect(s.arcade).toBe(false);
+    expect(s.career.night).toBe(3);
+  });
+});

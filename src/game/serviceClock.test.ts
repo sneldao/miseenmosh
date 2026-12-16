@@ -4,7 +4,7 @@ import { advanceSimulation } from "./timing";
 
 vi.mock("./sound", () => ({ sfx: vi.fn(), unlockAudio: vi.fn(), setMasterMuted: vi.fn(), duckAmbience: vi.fn(), playCookCell: vi.fn() }));
 vi.mock("./voice", () => ({ speakBaked: vi.fn(), speakChatter: vi.fn(), speakChatterAnswer: vi.fn(), speakChorus: vi.fn(), speakLine: vi.fn(),
-  speakTaste: vi.fn(), speakReview: vi.fn(), speakChef: vi.fn(), speakChefThen: vi.fn((_v: string, _p: string, _t: string, after: () => void) => after()) }));
+  speakTaste: vi.fn(), speakTakeover: vi.fn(), speakReview: vi.fn(), speakChef: vi.fn(), speakChefThen: vi.fn((_v: string, _p: string, _t: string, after: () => void) => after()) }));
 vi.mock("./og", () => ({ initOg: vi.fn(), submitBoard: vi.fn(), unlockAch: vi.fn(), trackEvent: vi.fn() }));
 
 const storage = new Map<string, string>();

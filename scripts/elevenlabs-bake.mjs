@@ -16,7 +16,7 @@
  * Cost: ~700 chars of TTS across 17 takes — a rounding error on a Creator plan.
  */
 
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync, existsSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -27,13 +27,17 @@ const OUT = join(ROOT, "public/voice");
 mkdirSync(STEMS, { recursive: true });
 mkdirSync(OUT, { recursive: true });
 
-// Creator-account scoped key (minted 29 Nov). The ~/.zshrc ELEVENLABS_API_KEY
-// is the OLD maxed pro account — do not use it.
+// TTS-scoped project key (`.env.local`, ELEVENLABS_API_KEY) or
+// ELEVENLABS_BAKE_KEY. The old ~/.config/elevenlabs/key (29 Nov Creator mint)
+// was revoked as of 16 Dec; the ~/.zshrc ELEVENLABS_API_KEY is the OLD maxed
+// pro account — do not use it.
 import { readFileSync } from "node:fs";
-const KEY_PATH = `${process.env.HOME}/.config/elevenlabs/key`;
-const KEY = process.env.ELEVENLABS_BAKE_KEY
-  || (existsSync(KEY_PATH) ? readFileSync(KEY_PATH, "utf8").trim() : null);
-if (!KEY) { console.error("no key at ~/.config/elevenlabs/key"); process.exit(1); }
+const ENV_PATH = join(ROOT, ".env.local");
+const ENV_KEY = existsSync(ENV_PATH)
+  ? (readFileSync(ENV_PATH, "utf8").match(/^\s*ELEVENLABS_API_KEY\s*=\s*["']?([^"'\n]+)/m)?.[1]?.trim() ?? null)
+  : null;
+const KEY = process.env.ELEVENLABS_BAKE_KEY || ENV_KEY;
+if (!KEY) { console.error("no key in .env.local (ELEVENLABS_API_KEY) or ELEVENLABS_BAKE_KEY"); process.exit(1); }
 
 const MODEL = "eleven_turbo_v2_5";
 const VOICES = {
@@ -172,6 +176,46 @@ for (const line of PASS_CALLS) {
   execFileSync("ffmpeg", ["-y", "-i", path, "-af", "loudnorm=I=-19:TP=-1.5:LRA=11", "-c:a", "libmp3lame", "-q:a", "4", join(OUT, `${line.key}.mp3`)], { stdio: "pipe" });
   named[line.key] = `${line.key}.mp3`;
   console.log(`  → public/voice/${line.key}.mp3 (petra)`);
+}
+
+// Z1 station takeovers (D7, v45): each cook in their own baked voice, one
+// line. Keys are the stems the runtime maps in src/game/takeover.ts.
+const TAKEOVERS = [
+  { key: "takeover-petra", who: "petra", text: "Caught it." },
+  { key: "takeover-dimitri", who: "dimitri", text: "I saw it split." },
+  { key: "takeover-anwar", who: "anwar", text: "I'm staying." },
+];
+
+// The takeover lines are one-second clips: single-pass loudnorm undershoots
+// them (anwar landed -21.5 LUFS, outside the -19 ±0.8 mix gate). Measure with
+// ebur128, apply gain into a limiter, and re-measure until it lands.
+function measureLufs(path) {
+  const res = spawnSync("ffmpeg", ["-hide_banner", "-i", path, "-af", "ebur128=peak=true", "-f", "null", "-"], { encoding: "utf8" });
+  const tail = (res.stderr ?? "").slice(Math.max(0, (res.stderr ?? "").lastIndexOf("Summary:")));
+  const lufs = Number(tail.match(/I:\s*(-?[\d.]+) LUFS/)?.[1]);
+  const tp = Number(tail.match(/Peak:\s*(-?[\d.]+) dBFS/)?.[1]);
+  return { lufs, tp };
+}
+function normalizeClip(src, out) {
+  let gain = -19 - measureLufs(src).lufs;
+  for (let i = 0; i < 4; i++) {
+    const af = `volume=${gain.toFixed(2)}dB,alimiter=limit=0.84:attack=5:release=60:level=false`;
+    execFileSync("ffmpeg", ["-y", "-i", src, "-af", af, "-c:a", "libmp3lame", "-q:a", "4", out], { stdio: "pipe" });
+    const { lufs, tp } = measureLufs(out);
+    if (Math.abs(lufs + 19) <= 0.15 && tp <= -1.1) break;
+    gain += -19 - lufs;
+  }
+}
+
+for (const line of TAKEOVERS) {
+  const path = stem(line.key, line.who);
+  if (!existsSync(path)) {
+    console.log(`gen ${line.key} (${line.who}): "${line.text}"`);
+    writeFileSync(path, await tts(line.text, line.who));
+  }
+  normalizeClip(path, join(OUT, `${line.key}.mp3`));
+  named[line.key] = `${line.key}.mp3`;
+  console.log(`  → public/voice/${line.key}.mp3 (${line.who})`);
 }
 
 for (let i = 0; i < CHEF_BARK_LINES.length; i++) {

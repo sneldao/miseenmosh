@@ -17,7 +17,7 @@ import castPetra from "../../assets/recraft/cast-gilliam/petra-512.webp";
 import castDimitri from "../../assets/recraft/cast-gilliam/dimitri-512.webp";
 import castAnwar from "../../assets/recraft/cast-gilliam/anwar-512.webp";
 
-const CAST_PORTRAIT: Record<string, string> = {
+export const CAST_PORTRAIT: Record<string, string> = {
   PETRA: castPetra,
   DIMITRI: castDimitri,
   ANWAR: castAnwar,
@@ -49,9 +49,11 @@ export function TasteAxes({ axes }: { axes: FlavourProfile }) {
 /** the invitation: four seconds of service time, draining */
 export function TasteInvite() {
   const offer = useGame((s) => s.tasteOffer);
+  const takeoverOffer = useGame((s) => s.takeoverOffer);
+  const takeover = useGame((s) => s.takeover);
   const serviceTime = useGame((s) => s.serviceTime);
   const openTaste = useGame((s) => s.openTaste);
-  if (!offer) return null;
+  if (!offer || takeoverOffer || takeover) return null;
   const left = Math.max(0, 1 - (serviceTime - offer.at) / TASTE_OFFER_SECONDS);
   return (
     <div className="taste-invite" role="status">

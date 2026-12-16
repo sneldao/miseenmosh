@@ -62,6 +62,7 @@ import { tellStage } from "../game/attention";
 import { TASTE_CLOSE_GUARD_MS, previewPlate } from "../game/taste";
 import { statedRequirements } from "../game/docketGoals";
 import { TasteAxes, TasteInvite, TasteVignette, TASTE_BAND_LABEL } from "./TasteVignette";
+import { TakeoverInvite, TakeoverVignette, TAKEOVER_CLOSE_GUARD_MS } from "./TakeoverVignette";
 import receiptPaper from "../../assets/fal/artifacts/receipt-slice.webp";
 
 const CAST_IMG: Record<string, string> = {
@@ -1373,7 +1374,7 @@ function ArcadeBrief() {
         <div className="arcade-line">
           Read the plate. Call it. Keep the brigade.
         </div>
-        <button className="btn serve big" autoFocus onClick={startService}>
+        <button className="btn serve big" autoFocus onClick={() => startService()}>
           OPEN THE DOORS <span className="kbd">↵</span>
         </button>
       </div>
@@ -1432,7 +1433,7 @@ function NightOneBrief() {
           </div>
         )}
         <div className="qbtns">
-          <button className="btn serve big" autoFocus onClick={startService}>
+          <button className="btn serve big" autoFocus onClick={() => startService()}>
             OPEN THE DOORS <span className="kbd">↵</span>
           </button>
           <button className="btn ghost" onClick={() => setBookOpen(true)}>
@@ -1980,7 +1981,7 @@ function QuickBrief({ onBook }: { onBook: () => void }) {
           </div>
         )}
         <div className="qbtns">
-          <button className="btn serve big" autoFocus onClick={startService}>
+          <button className="btn serve big" autoFocus onClick={() => startService()}>
             OPEN THE DOORS
           </button>
           <button className="btn ghost" onClick={onBook}>
@@ -2587,6 +2588,15 @@ function useHotkeys() {
     const onKey = (e: KeyboardEvent) => {
       if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
       const s = useGame.getState();
+      // the takeover beat owns input while open: any key closes it after the guard
+      if (s.takeover) {
+        if (e.key === "Escape" || e.key === " " || e.key === "Enter" || e.key.length === 1) {
+          e.preventDefault();
+          if (performance.now() - s.takeover.startedAt >= TAKEOVER_CLOSE_GUARD_MS)
+            s.closeTakeover();
+        }
+        return;
+      }
       // the taste card owns input while it is open: closes on Escape, Space or
       // Enter once the 500 ms guard has passed; L is hold-to-savour (vignette)
       if (s.taste) {
@@ -2678,9 +2688,16 @@ function useHotkeys() {
       if (s.paused) return;
       const k = e.key.toLowerCase();
       // lean in: L opens the offered plate's taste card (the invitation drains)
-      if (k === "l" && s.tasteOffer) {
-        s.openTaste();
-        return;
+      // — a live takeover offer claims L first
+      if (k === "l") {
+        if (s.takeoverOffer) {
+          s.openTakeover();
+          return;
+        }
+        if (s.tasteOffer) {
+          s.openTaste();
+          return;
+        }
       }
       // walk the line: Q toward the sinks, W toward the room, 0 back to the pass
       if (k === "0") {
@@ -2926,6 +2943,7 @@ export default function HUD() {
   const qualitySum = useGame((s) => s.qualitySum);
   const paused = useGame((s) => s.paused);
   const taste = useGame((s) => s.taste);
+  const takeover = useGame((s) => s.takeover);
   const openingStep = useGame((s) => s.openingStep);
   const toggleGlossary = useGame((s) => s.toggleGlossary);
   const togglePause = useGame((s) => s.togglePause);
@@ -3488,7 +3506,8 @@ export default function HUD() {
           <Stamp />
           <Milestone />
           <TasteInvite />
-          {paused && !taste && (
+          <TakeoverInvite />
+          {paused && !taste && !takeover && (
             <div
               className="paused"
               role="button"
@@ -3508,6 +3527,7 @@ export default function HUD() {
             </div>
           )}
           <TasteVignette />
+          <TakeoverVignette />
         </>
       )}
       {phase === "review" && <ReviewCard />}

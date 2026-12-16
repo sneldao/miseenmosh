@@ -3885,6 +3885,174 @@ button.ticket:disabled:hover {
   background: linear-gradient(90deg, #e08a2a, #ffd76a);
 }
 
+/* ---- Z1: station takeover invite + beat ---- */
+.takeover-invite {
+  --takeover-accent: #ffd76a;
+  position: absolute;
+  left: 50%;
+  bottom: 5.8rem;
+  transform: translateX(-50%);
+  z-index: 37;
+  min-width: 15rem;
+  max-width: min(26rem, 84vw);
+  background: rgba(14, 12, 9, 0.92);
+  border: 1px solid rgba(255, 215, 106, 0.55);
+  border-radius: 4px;
+  overflow: hidden;
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.45);
+  animation: takeover-invite-in 0.28s ease-out;
+}
+.takeover-invite.is-whisk { --takeover-accent: #ffb37a; border-color: rgba(255, 179, 122, 0.55); }
+.takeover-invite.is-stay { --takeover-accent: #9fe0c8; border-color: rgba(159, 224, 200, 0.55); }
+@keyframes takeover-invite-in {
+  from { opacity: 0; transform: translate(-50%, 8px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+.takeover-prompt {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.18rem;
+  width: 100%;
+  padding: 0.5rem 0.9rem 0.42rem;
+  background: none;
+  border: none;
+  color: #f4ead2;
+  font-family: "ticket", "Courier New", monospace;
+  cursor: pointer;
+}
+.takeover-where {
+  font-size: 0.64rem;
+  letter-spacing: 0.16em;
+  color: var(--takeover-accent, #ffd76a);
+}
+.takeover-act {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+}
+.takeover-drain {
+  height: 2px;
+  background: rgba(244, 234, 210, 0.14);
+}
+.takeover-drain span {
+  display: block;
+  height: 100%;
+  width: 100%;
+  transform-origin: left center;
+  background: var(--takeover-accent, #ffd76a);
+}
+
+.takeover {
+  --takeover-accent: #ffd76a;
+  position: fixed;
+  inset: 0;
+  z-index: 72;
+  cursor: pointer;
+  background: linear-gradient(
+    180deg,
+    rgba(8, 6, 5, 0.5) 0%,
+    rgba(8, 6, 5, 0) 20%,
+    rgba(8, 6, 5, 0) 48%,
+    rgba(8, 6, 5, 0.74) 100%
+  );
+  animation: takeover-fade-in 0.22s ease-out;
+}
+.takeover.is-whisk { --takeover-accent: #ffb37a; }
+.takeover.is-stay { --takeover-accent: #9fe0c8; }
+.takeover.is-whisk .takeover-card { border-color: rgba(255, 179, 122, 0.4); }
+.takeover.is-stay .takeover-card { border-color: rgba(159, 224, 200, 0.4); }
+@keyframes takeover-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.takeover-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 6vh;
+  background: #050403;
+  pointer-events: none;
+}
+.takeover-bar.top { top: 0; }
+.takeover-bar.bottom { bottom: 0; }
+.takeover-card {
+  position: absolute;
+  left: 50%;
+  bottom: calc(6vh + 1.1rem);
+  transform: translateX(-50%);
+  width: min(30rem, 92vw);
+  padding: 0.95rem 1.3rem 0.85rem;
+  background: linear-gradient(180deg, rgba(24, 19, 13, 0.92), rgba(13, 10, 8, 0.94));
+  border: 1px solid rgba(255, 215, 106, 0.4);
+  border-left: 3px solid var(--takeover-accent, #ffd76a);
+  border-radius: 5px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
+  color: #f4ead2;
+  font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  text-align: center;
+  cursor: default;
+  animation: takeover-card-in 0.34s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes takeover-card-in {
+  from { opacity: 0; transform: translate(-50%, 14px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+.takeover-eyebrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  font-family: "ticket", "Courier New", monospace;
+  font-size: 0.64rem;
+  letter-spacing: 0.16em;
+  color: #c9b48a;
+}
+.takeover-medallion {
+  width: 1.9rem;
+  height: 1.9rem;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1px solid var(--takeover-accent, #ffd76a);
+  background: #2a1f15;
+}
+.takeover-line {
+  margin-top: 0.4rem;
+  font-size: 1.55rem;
+  line-height: 1.15;
+  color: #fff3dd;
+  font-style: italic;
+}
+.takeover-sub {
+  margin-top: 0.35rem;
+  font-size: 0.84rem;
+  line-height: 1.35;
+  color: #c9b48a;
+}
+.takeover-hint {
+  margin-top: 0.55rem;
+  font-family: "ticket", "Courier New", monospace;
+  font-size: 0.56rem;
+  letter-spacing: 0.14em;
+  color: #9c8a6b;
+}
+.takeover-timer {
+  height: 2px;
+  margin-top: 0.5rem;
+  background: rgba(244, 234, 210, 0.1);
+  overflow: hidden;
+}
+.takeover-timer span {
+  display: block;
+  height: 100%;
+  width: 100%;
+  transform-origin: left center;
+  background: var(--takeover-accent, #ffd76a);
+  opacity: 0.75;
+}
+
 .taste {
   --taste-accent: #ffd76a;
   position: fixed;
@@ -4132,7 +4300,12 @@ button.ticket:disabled:hover {
   .taste-invite,
   .taste-after,
   .taste *,
-  .taste-invite * {
+  .taste-invite *,
+  .takeover,
+  .takeover-invite,
+  .takeover-card,
+  .takeover *,
+  .takeover-invite * {
     animation: none !important;
     transition: none !important;
   }

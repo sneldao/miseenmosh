@@ -752,8 +752,8 @@
       "source": "ElevenLabs eleven_v3 dialogue + eleven_turbo_v2_5 · scripts/elevenlabs-room.mjs"
     },
     "public/voice/manifest.json": {
-      "sha256": "58c5fda7ffc2a6628c2ddd5ab4b54d1f065a41fb3465c896ceede439a1a04ff4",
-      "bytes": 1976,
+      "sha256": "c4d4d1ee31c023e797397af3dca9ea73fa6daf07f00786048ec27fd2bbf11f22",
+      "bytes": 2112,
       "license": "ElevenLabs generated audio — jam sponsor track entitlement",
       "source": "ElevenLabs eleven_turbo_v2_5 · scripts/elevenlabs-bake.mjs (fal/Kokoro fallback: assets/voice/bake.mjs)"
     },
@@ -1080,6 +1080,24 @@
       "bytes": 10029,
       "license": "ElevenLabs generated audio — jam sponsor track entitlement",
       "source": "ElevenLabs eleven_v3 dialogue + eleven_turbo_v2_5 · scripts/elevenlabs-room.mjs"
+    },
+    "public/voice/takeover-anwar.mp3": {
+      "sha256": "f84ae10fd52a4a32ab4c6894d91c82d040f7b31eba36f6f8858ced3e4a1e13e1",
+      "bytes": 12897,
+      "license": "ElevenLabs generated audio — jam sponsor track entitlement",
+      "source": "ElevenLabs eleven_turbo_v2_5 · scripts/elevenlabs-bake.mjs (Petra/Dimitri/Anwar) · 2026-12-16"
+    },
+    "public/voice/takeover-dimitri.mp3": {
+      "sha256": "7e6ea1839e9c9ebc65407755cec0856a2c56a39b9ebb8639949cd42134558b7d",
+      "bytes": 13050,
+      "license": "ElevenLabs generated audio — jam sponsor track entitlement",
+      "source": "ElevenLabs eleven_turbo_v2_5 · scripts/elevenlabs-bake.mjs (Petra/Dimitri/Anwar) · 2026-12-16"
+    },
+    "public/voice/takeover-petra.mp3": {
+      "sha256": "51e02b7514a91833911093244294a508d5b192ddb3d87adebcff0637df361733",
+      "bytes": 9793,
+      "license": "ElevenLabs generated audio — jam sponsor track entitlement",
+      "source": "ElevenLabs eleven_turbo_v2_5 · scripts/elevenlabs-bake.mjs (Petra/Dimitri/Anwar) · 2026-12-16"
     },
     "public/voice/taste-delight-0.mp3": {
       "sha256": "4540599a5e5541cf12169bc3254fd61dec9fc88430857d6e0ff22ac3b86c7f54",

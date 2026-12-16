@@ -210,6 +210,19 @@ export default function App() {
     if (!import.meta.env.DEV) return;
     (window as unknown as { __game?: typeof useGame }).__game = useGame;
   }, []);
+  // deterministic replay stepper (dev only, stripped from production builds)
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    let alive = true;
+    let dispose: (() => void) | undefined;
+    import("./game/replay").then((m) => {
+      if (alive) dispose = m.installReplay(useGame);
+    });
+    return () => {
+      alive = false;
+      dispose?.();
+    };
+  }, []);
 
   if (!gl) {
     dismissBootShell();
