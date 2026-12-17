@@ -1,0 +1,16 @@
+{
+  "name": "living-pass-miss",
+  "seed": 9001,
+  "start": { "night": 2 },
+  "steps": [
+    { "t": 0.05, "kind": "action", "name": "plateToPass", "args": [1], "beat": "lamb-fired" },
+    { "t": 0.2, "kind": "press", "key": "m", "beat": "split-called" },
+    { "t": 7.2, "kind": "press", "key": "Shift", "beat": "split-expired" },
+    { "t": 7.3, "kind": "press", "key": "Shift", "beat": "split-gone-out" },
+    { "t": 8.2, "kind": "action", "name": "collectPlate", "args": [1] },
+    { "t": 8.217, "kind": "action", "name": "judge", "args": ["serve"], "beat": "lamb-served-broken" },
+    { "t": 8.233, "kind": "action", "name": "openTaste", "beat": "taste-broken", "grab": true },
+    { "t": 8.25, "kind": "action", "name": "closeTaste", "beat": "resume" },
+    { "t": 20, "kind": "press", "key": "Shift", "beat": "service-continues" }
+  ]
+}

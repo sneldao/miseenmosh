@@ -1,0 +1,15 @@
+{
+  "name": "living-pass-save",
+  "seed": 9001,
+  "start": { "night": 2 },
+  "steps": [
+    { "t": 0.05, "kind": "action", "name": "plateToPass", "args": [1], "beat": "lamb-fired" },
+    { "t": 0.2, "kind": "action", "name": "whisk", "beat": "split-called" },
+    { "t": 3, "kind": "action", "name": "whisk", "beat": "whisked" },
+    { "t": 4.1, "kind": "action", "name": "collectPlate", "args": [1] },
+    { "t": 4.117, "kind": "action", "name": "judge", "args": ["serve"], "beat": "lamb-served" },
+    { "t": 4.133, "kind": "action", "name": "openTaste", "beat": "taste-lamb", "grab": true },
+    { "t": 4.15, "kind": "action", "name": "closeTaste", "beat": "resume" },
+    { "t": 20, "kind": "press", "key": "Shift", "beat": "service-continues" }
+  ]
+}

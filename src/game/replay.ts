@@ -14,10 +14,12 @@
 
 import type { useGame } from "./state";
 import { advanceSimulation, SIM_STEP } from "./timing";
+import { mulberry32 } from "./seed";
 
 /** replay frame cadence: inputs are sampled at 60 Hz, but the sim still
  *  advances in SIM_STEP ticks through the same accumulator the live loop
  *  uses, so a replay and a live run agree on tick boundaries. */
+/** default replay frame cadence (60 Hz input sampling) */
 export const REPLAY_STEP = 1 / 60;
 
 export interface ReplayBeat {
@@ -178,6 +180,8 @@ export function startScene(store: ReplayStore, scene: ReplayScene): void {
         },
       });
     }
+    // resetCareer leaves Math.random() in place; a scene must be reproducible
+    store.setState({ rng: mulberry32(scene.seed) });
   }
   store.getState().startService(scene.seed);
 }
@@ -194,7 +198,13 @@ export interface ReplayPlayer {
   readonly finished: boolean;
 }
 
-export function createReplayPlayer(store: ReplayStore, scene: ReplayScene): ReplayPlayer {
+export function createReplayPlayer(
+  store: ReplayStore,
+  scene: ReplayScene,
+  /** frame cadence in Hz: inputs are sampled at this rate, the sim still
+   *  advances in SIM_STEP ticks, so 30/60/120 Hz agree on tick boundaries */
+  hz = 60,
+): ReplayPlayer {
   // stable sort by time so authoring order is preserved at equal t
   const steps = scene.steps
     .map((step, index) => ({ step, index }))
@@ -206,12 +216,13 @@ export function createReplayPlayer(store: ReplayStore, scene: ReplayScene): Repl
   let accum = 0;
   let started = false;
 
+  const frameStep = 1 / hz;
   function advanceTo(t: number) {
-    const target = Math.max(frame, Math.round(t * 60));
+    const target = Math.max(frame, Math.round(t * hz));
     while (frame < target) {
       // feed real frame deltas through the same accumulator as the live loop:
-      // the sim always steps in SIM_STEP ticks, never a bare 1/60 step
-      accum = advanceSimulation(accum, REPLAY_STEP, (dt) =>
+      // the sim always steps in SIM_STEP ticks, never a bare frame step
+      accum = advanceSimulation(accum, frameStep, (dt) =>
         store.getState().tick(dt),
       );
       frame++;

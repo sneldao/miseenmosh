@@ -141,6 +141,20 @@ describe("deterministic replay stepper", () => {
     expect(snaps).toEqual(firstBiteGolden.snapshots);
   });
 
+  it("produces identical snapshots at 30, 60 and 120 Hz frame cadence", async () => {
+    const runs: Record<string, unknown[]> = {};
+    for (const hz of [30, 60, 120]) {
+      const { useGame, replay } = await freshReplay();
+      runs[hz] = replay
+        .createReplayPlayer(useGame, firstBite as unknown as ReplayScene, hz)
+        .run();
+    }
+    // the sim always steps at SIM_STEP, so frame cadence changes only when
+    // inputs land relative to tick boundaries — same times, same outcomes
+    expect(runs[30]).toEqual(runs[60]);
+    expect(runs[120]).toEqual(runs[60]);
+  });
+
   it("throws on an unknown action instead of silently skipping it", async () => {
     const { useGame, replay } = await freshReplay();
     const player = replay.createReplayPlayer(useGame, {
