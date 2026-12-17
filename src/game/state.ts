@@ -107,6 +107,7 @@ import {
   type ServiceEvent,
   type TellKind,
 } from "./serviceEvents";
+import { selectSauceCue, type SauceCueStamp } from "./sauceCue";
 import { deriveMood, spikeStrengths } from "./mood";
 import { evidenceBark } from "./evidenceBark";
 import { cookDuration } from "./stationTask";
@@ -1072,6 +1073,10 @@ interface GameState {
   request: ServiceRequest | null;
   /** split-sauce event on a plating ticket: WHISK (M) it back */
   sauce: { ticketId: number; until: number } | null;
+  /** transient: last resolved sauce cue (split/saved), retained briefly
+   *  across its ticket's removal so the pan can still read the aftermath.
+   *  Never persisted. */
+  lastSauceCue?: SauceCueStamp | null;
   /** guest-chef night: the visiting chef's one authored exam */
   themePlay: ThemePlay | null;
   /** champagne comped mid-service: once, and the room exhales */
@@ -3741,6 +3746,7 @@ export const useGame = create<GameState>((set, get) => ({
               cookName: cook.name,
               action: "catch",
               dish: t.dish,
+              ticketId: t.id,
             });
             sfx("bell");
             if (!takeoverDisabledByUrl())
@@ -3934,6 +3940,7 @@ export const useGame = create<GameState>((set, get) => ({
             cookName: dimi.name,
             action: "whisk",
             dish: st.dish,
+            ticketId: st.id,
           });
           sfx("whisk", { pan: STATION_PAN[st.station] ?? 0 });
           if (!takeoverDisabledByUrl())
@@ -5274,9 +5281,32 @@ export const useGame = create<GameState>((set, get) => ({
       }
     }
 
+    // retain the resolved sauce cue across its ticket's removal (LP2)
+    const cueNow = selectSauceCue({
+      sauce,
+      tickets,
+      serviceTime,
+      night: career.night,
+      regularsTable: guests.find((g) => g.kind === "regulars")?.table ?? -1,
+      lastCue: s.lastSauceCue ?? null,
+    });
+    const lastSauceCue =
+      cueNow && cueNow.phase !== "warn"
+        ? {
+            ticketId: cueNow.ticketId,
+            station: cueNow.station,
+            dish: cueNow.dish,
+            table: cueNow.table,
+            lesson: cueNow.lesson,
+            phase: cueNow.phase,
+            at: serviceTime,
+          }
+        : s.lastSauceCue ?? null;
+
     set({
       // identity-preserving commits: a tick that only advanced the clocks
       // leaves these references alone, so nothing downstream re-renders
+      lastSauceCue,
       tickets: unchanged(s.tickets, tickets) ? s.tickets : tickets,
       cooks: unchanged(s.cooks, cooks) ? s.cooks : cooks,
       guests: unchanged(s.guests, guests) ? s.guests : guests,
@@ -5989,6 +6019,7 @@ export const useGame = create<GameState>((set, get) => ({
         action: "whisk",
         cookName: cook?.name,
         dish: t.dish,
+        ticketId: t.id,
       }),
       feed: pushFeed(s.feed, `Whisked back from the edge.`, "good", cook?.name),
       tickets: s.tickets.map((x) =>

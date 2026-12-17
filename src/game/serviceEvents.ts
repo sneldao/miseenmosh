@@ -17,7 +17,7 @@ export type ServiceEvent = { at: number } & (
     }
   | { kind: "scream"; power: number; over: boolean }
   | { kind: "walkout"; cookId: number; cookName: string }
-  | { kind: "rescue"; cookId: number; cookName: string; action: "catch" | "whisk" | "stay"; dish?: string }
+  | { kind: "rescue"; cookId: number; cookName: string; action: "catch" | "whisk" | "stay"; dish?: string; ticketId?: number }
   | { kind: "intervention"; action: "smother" | "whisk" | "shoo"; cookName?: string; dish?: string; ticketId?: number }
   | { kind: "critic-tell"; table: number; tell: TellKind }
   | { kind: "critic-flag"; result: "correct" | "wrong" | "late"; table?: number }

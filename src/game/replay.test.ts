@@ -241,3 +241,48 @@ describe("deterministic replay stepper", () => {
     expect(s.career.night).toBe(3);
   });
 });
+
+describe("sauce cue stamp (LP2)", () => {
+  it("whisk intervention carries ticketId and the saved stamp is retained after serve", async () => {
+    const { useGame, replay } = await freshReplay();
+    replay
+      .createReplayPlayer(useGame, {
+        name: "cue-save",
+        seed: 9001,
+        start: { night: 2 },
+        steps: [
+          { t: 0.05, kind: "action", name: "plateToPass", args: [1] },
+          { t: 3, kind: "action", name: "whisk" },
+          { t: 4.1, kind: "action", name: "collectPlate", args: [1] },
+          { t: 4.2, kind: "action", name: "judge", args: ["serve"] },
+        ],
+      } as unknown as ReplayScene)
+      .run();
+    const s = useGame.getState();
+    const ev = s.events.find((e) => e.kind === "intervention" && e.action === "whisk");
+    expect(ev && "ticketId" in ev ? ev.ticketId : null).toBe(1);
+    // the resolved cue stamp survives the ticket being served
+    expect(s.lastSauceCue).toMatchObject({ ticketId: 1, station: 1, phase: "saved" });
+  });
+
+  it("expiry stamps split and the cue is retained after the ticket is gone", async () => {
+    const { useGame, replay } = await freshReplay();
+    replay
+      .createReplayPlayer(useGame, {
+        name: "cue-miss",
+        seed: 9001,
+        start: { night: 2 },
+        steps: [
+          { t: 0.05, kind: "action", name: "plateToPass", args: [1] },
+          { t: 7.2, kind: "press", key: "Shift" }, // window expired at ~7.1
+          { t: 8.2, kind: "action", name: "collectPlate", args: [1] },
+          { t: 8.3, kind: "action", name: "judge", args: ["serve"] },
+        ],
+      } as unknown as ReplayScene)
+      .run();
+    const s = useGame.getState();
+    expect(s.lastSauceCue).toMatchObject({ ticketId: 1, station: 1, phase: "split" });
+    const ticket = s.tickets.find((t) => t.id === 1);
+    expect(ticket?.sauce ?? s.lastSauceCue?.phase).toBe("split");
+  });
+});
