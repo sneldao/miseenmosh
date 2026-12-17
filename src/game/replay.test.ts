@@ -181,6 +181,34 @@ describe("deterministic replay stepper", () => {
     expect(miss.find((s) => s.name === "lamb-served-broken")?.delivery?.plates[0]?.sauce).toBe("split");
   });
 
+  it("LP2 pass comparison: identical inputs, save vs neglected — only the sauce branch differs", async () => {
+    const runScene = async (scene: unknown) => {
+      const { useGame, replay } = await freshReplay();
+      replay.createReplayPlayer(useGame, scene as ReplayScene).run();
+      return useGame.getState();
+    };
+    const save = await runScene(livingPassSave);
+    const miss = await runScene(livingPassMiss);
+    // identical inputs -> identical service shape up to the whisk at t=3
+    expect(save.served).toBe(miss.served);
+    expect(save.career.cash).toBe(miss.career.cash);
+    // the save logs the player's whisk intervention; the miss logs none
+    const whiskEvents = (s: typeof save) =>
+      s.events.filter((e) => e.kind === "intervention" && e.action === "whisk");
+    expect(whiskEvents(save)).toHaveLength(1);
+    expect(whiskEvents(miss)).toHaveLength(0);
+    // and the served plate pays for it: 88/smooth saved vs 70/split neglected
+    expect(save.lastDelivery?.plates[0]?.quality).toBe(88);
+    expect(miss.lastDelivery?.plates[0]?.quality).toBe(70);
+    expect(save.lastDelivery?.plates[0]?.condition?.sauce).toBe("smooth");
+    expect(miss.lastDelivery?.plates[0]?.condition?.sauce).toBe("split");
+    // the lesson outcome is recorded distinctly from the player help
+    expect(save.career.lastSauceOutcome?.result).toBe("saved");
+    expect(save.career.lastSauceHelp?.cookName).toBe("DIMITRI");
+    expect(miss.career.lastSauceOutcome?.result).toBe("split");
+    expect(miss.career.lastSauceHelp).toBeUndefined();
+  });
+
   it("produces identical snapshots at 30, 60 and 120 Hz frame cadence", async () => {
     const runs: Record<string, unknown[]> = {};
     for (const hz of [30, 60, 120]) {
