@@ -117,6 +117,10 @@ function CleanPlateStack() {
 
 export default function CommisRunner() {
   const gltf = useGLTF(commisURL);
+  // LP3: the runner keys on the dispatch record's id, never on the mutable
+  // lastDelivery reference — a newer serve or bread basket cannot replace the
+  // payload of a trip already in flight
+  const dispatch = useGame((s) => s.lastDispatch);
   const delivery = useGame((s) => s.lastDelivery);
   const reduced = useReducedMotion();
   const root = useRef<Group>(null);
@@ -187,8 +191,8 @@ export default function CommisRunner() {
     z: number;
     yaw: number;
     clip: string;
-    delivered: typeof delivery;
-    queued: boolean;
+    deliveredId: number | null;
+    queuedIds: number[];
     stepT: number;
     /** standby life: seconds of his own clock, never the service clock */
     life: number;
@@ -205,8 +209,8 @@ export default function CommisRunner() {
     z: LANE.idle,
     yaw: 0,
     clip: "Ready",
-    delivered: delivery,
-    queued: false,
+    deliveredId: dispatch?.id ?? null,
+    queuedIds: [],
     stepT: 0,
     life: 0,
     deliveries: 0,
@@ -245,8 +249,8 @@ export default function CommisRunner() {
       g.visible = false;
       R.phase = "idle";
       R.x = STANDBY_X;
-      R.delivered = delivery;
-      R.queued = false;
+      R.deliveredId = null;
+      R.queuedIds = [];
       R.carrying = false;
       R.fetch = false;
       play("Ready");
@@ -257,15 +261,20 @@ export default function CommisRunner() {
     g.position.set(R.x, 0, R.z);
     g.rotation.y = MathUtils.damp(g.rotation.y, R.yaw, 8, step);
 
-    if (delivery !== R.delivered) {
-      R.delivered = delivery;
-      if (delivery) {
+    if (
+      dispatch &&
+      dispatch.id !== R.deliveredId &&
+      !R.queuedIds.includes(dispatch.id)
+    ) {
+      if (R.phase === "idle") {
+        R.deliveredId = dispatch.id;
+        R.phase = "toPickup";
         R.deliveries += 1;
         // every third run he banks a fetch: the man is never empty-handed twice
         if (R.deliveries % 3 === 0) R.fetch = true;
+      } else if (R.phase === "out" || R.phase === "back" || R.phase === "through") {
+        R.queuedIds.push(dispatch.id);
       }
-      if (delivery && R.phase === "idle") R.phase = "toPickup";
-      else if (delivery && (R.phase === "out" || R.phase === "back")) R.queued = true;
     }
 
     switch (R.phase) {
@@ -321,8 +330,13 @@ export default function CommisRunner() {
           R.carrying = true;
         }
         if (R.t >= 0.7) {
-          R.phase = R.queued ? "toPickup" : "back";
-          R.queued = false;
+          const next = R.queuedIds.shift();
+          if (next != null) {
+            R.deliveredId = next;
+            R.phase = "toPickup";
+          } else {
+            R.phase = "back";
+          }
           R.t = 0;
         }
         break;
@@ -336,8 +350,9 @@ export default function CommisRunner() {
           R.x = STANDBY_X;
           // the stack lands on the pass and he goes back to standing by
           R.carrying = false;
-          if (R.queued) {
-            R.queued = false;
+          const next = R.queuedIds.shift();
+          if (next != null) {
+            R.deliveredId = next;
             R.phase = "toPickup";
           } else {
             R.phase = "idle";
@@ -353,7 +368,16 @@ export default function CommisRunner() {
   });
 
   if (reduced) return null;
-  const plates = delivery?.plates.slice(0, 4) ?? [];
+  // the carried plates are the ACTIVE trip's payload (dispatch identity), so a
+  // newer serve or the bread basket cannot swap what is visibly in his hands
+  const active =
+    dispatch && dispatch.id === st.current.deliveredId ? dispatch : null;
+  const plates =
+    active?.kind === "course"
+      ? active.plates.slice(0, 4)
+      : active?.kind === "bread"
+        ? [{ dish: "Bread & butter", quality: 100 }]
+        : (delivery?.plates.slice(0, 4) ?? []);
   return (
     <group ref={root} position={[STANDBY_X, 0, LANE.idle]} visible={false}>
       <primitive object={rig.scene} dispose={null} />
