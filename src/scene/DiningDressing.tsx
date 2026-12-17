@@ -67,7 +67,7 @@ const LEAF_B = "#57854f";
 /** planters between the table columns; z −5.6-ish, in front of the seats.
  *  Living Pass: the front aisle runs at z −5.94 — the planters step back
  *  behind it so the route stays clear. */
-const DIVIDERS: { x: number; z: number }[] = LIVING_PASS
+export const DIVIDERS: { x: number; z: number }[] = LIVING_PASS
   ? [
       { x: -2.95, z: -7.93 },
       { x: 1.55, z: -7.65 },

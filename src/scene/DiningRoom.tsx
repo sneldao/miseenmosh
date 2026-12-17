@@ -18,6 +18,9 @@ import { modelUrl } from "./modelUrl";
 import StaticMerge from "./StaticMerge";
 import BackdropBar from "./BackdropBar";
 import DiningDressing from "./DiningDressing";
+import DiningShell, { LP_DRESS } from "./DiningShell";
+import { DiningLightDecals } from "./LightDecals";
+import { woodFloorTexture } from "./roomtex";
 import {
   buildCrewArm,
   buildCrewHead,
@@ -654,8 +657,10 @@ function FarWall({ venue = 0 }: { venue?: number }) {
         <boxGeometry args={[17, 0.08, 0.06]} />
         <meshStandardMaterial color="#2a1d28" roughness={0.9} />
       </mesh>
-      {/* sconces: warm points that tell you the room continues */}
-      {[-4.2, 4.2].map((x, i) => (
+      {/* sconces: warm points that tell you the room continues. Living
+          Pass: the windows take ±4.2, so the sconces move outboard into
+          the new bays beside the prints */}
+      {(LIVING_PASS ? [-6.2, 6.2] : [-4.2, 4.2]).map((x, i) => (
         <group key={x} position={[x, 2.5, 0.25]} ref={(g) => { sconces.current[i] = g; }} userData={{ staticMerge: false }}> 
           <mesh>
             <cylinderGeometry args={[0.04, 0.05, 0.24, 8]} />
@@ -1039,14 +1044,30 @@ function LandedPlates({ guestId }: { guestId: number }) {
 export default function DiningRoom() {
   const venue = useGame((s) => s.career.venue);
   const d = VENUE_DRESS[Math.min(2, venue)];
+  // LP: dark plank floor, one texture for the whole deck, per-venue tint
+  const wood = useMemo(() => {
+    if (!LIVING_PASS) return null;
+    const t = woodFloorTexture();
+    t.repeat.set(4.2, 2.4);
+    return t;
+  }, []);
+  useEffect(() => () => wood?.dispose(), [wood]);
   return (
     <group position={[0, 0.26, 0]}>
       <VenueSignatureProp venue={venue} />
-      {/* dining room floor: the stars repaint it — stall concrete to flagship boards */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, LIVING_PASS ? -8.8 : -8.4]} receiveShadow>
-        <planeGeometry args={[16, LIVING_PASS ? 7.6 : 9]} />
-        <meshStandardMaterial color={d.floor} roughness={0.95} />
+      {/* dining room floor: the stars repaint it — stall concrete to flagship boards.
+          Living Pass: real planks, worn traffic lanes, covering the deck
+          wall-to-wall (the wall is 17 wide, the deck ends at its face) */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, LIVING_PASS ? -8.3 : -8.4]} receiveShadow>
+        <planeGeometry args={[LIVING_PASS ? 17 : 16, LIVING_PASS ? 6.9 : 9]} />
+        {LIVING_PASS && wood ? (
+          <meshStandardMaterial map={wood} color={LP_DRESS[Math.min(2, venue)].floor} roughness={0.9} />
+        ) : (
+          <meshStandardMaterial color={d.floor} roughness={0.95} />
+        )}
       </mesh>
+      {LIVING_PASS && <DiningShell venue={venue} />}
+      {LIVING_PASS && <DiningLightDecals />}
       <FarWall venue={venue} />
       <BackdropBar />
       <DiningDressing />

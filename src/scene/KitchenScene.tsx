@@ -14,6 +14,10 @@ import { useTexture } from "@react-three/drei";
 import { PMREMGenerator, Vector3 } from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { tileTexture, floorTexture } from "./tex";
+import { tileTextureV2 } from "./roomtex";
+import KitchenTrim from "./KitchenTrim";
+import { KitchenLightDecals } from "./LightDecals";
+import { buildServiceEnvironment, disposeEnvironmentScene } from "./serviceEnvironment";
 import { CanvasTexture, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PointLight, SRGBColorSpace } from "three";
 import chefPoster from "../../assets/recraft/raster/chef-pistols-poster-1k.webp";
 import wellingtonPrint from "../../assets/recraft/food-lino/wellington-q80.webp";
@@ -574,8 +578,10 @@ function SmashBurst() {
 }
 
 function Room() {
+  // Living Pass wears the v2 tile — recessed grout, tonal variance, cracked
+  // tiles — while the frozen build keeps v1 byte-identical
   const tile = useMemo(() => {
-    const t = tileTexture();
+    const t = LIVING_PASS ? tileTextureV2() : tileTexture();
     t.repeat.set(8, 3);
     return t;
   }, []);
@@ -710,6 +716,10 @@ function Room() {
         <PosterMesh />
       </Suspense>
       </StaticMerge>
+      {/* Living Pass: skirting, the perimeter soffit and the wear of twenty
+          years — skirting/soffit merge inside its own StaticMerge, the
+          transparent wear overlays ride as four merged draws */}
+      {LIVING_PASS && <KitchenTrim />}
     </group>
   );
 }
@@ -929,14 +939,18 @@ function KitchenReflections() {
   const scene = useThree((s) => s.scene);
   useEffect(() => {
     const pmrem = new PMREMGenerator(gl);
-    const env = new RoomEnvironment();
+    // Frozen keeps the generic studio room byte-for-byte. Living Pass uses a
+    // tiny authored reflection room: warm overhead/pass cards, cool dining
+    // windows, muted floor bounce — still one boot-time PMREM, never a
+    // per-frame cube capture.
+    const env = LIVING_PASS ? buildServiceEnvironment() : new RoomEnvironment();
     const target = pmrem.fromScene(env, 0.04);
-    env.dispose?.();
+    disposeEnvironmentScene(env);
     pmrem.dispose();
     const prevEnv = scene.environment;
     const prevIntensity = scene.environmentIntensity;
     scene.environment = target.texture;
-    scene.environmentIntensity = 0.35;
+    scene.environmentIntensity = LIVING_PASS ? 0.43 : 0.35;
     return () => {
       if (scene.environment === target.texture) {
         scene.environment = prevEnv;
@@ -1004,6 +1018,7 @@ export default function KitchenScene() {
         <pointLight position={[-0.7, 2.6, -1.25]} color="#ffcc8e" intensity={2.2} distance={3.7} />
       )}
       <Room />
+      {LIVING_PASS && <KitchenLightDecals />}
       {/* EVERYTHING ON THE LINE rides one constant. The stations, the cooks,
           the plates and the line equipment are built at their own local z
           (±1.6 m of the line); this group is the single place the line's
