@@ -60,6 +60,26 @@ import type { GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 /** brass ferrule on the spoon — the toolkit's one metal accent */
 const GOLD = "#c9a24a";
 
+// Local joint rotations (MCP to fingertip), fitted on runtime-dimitri's Work clip.
+// The handle passes through (-25, 85, 26) mm in RightHand space.
+const SPOON_GRIP = {
+  Index: [
+    [0.4387, -0.4768, 0.339, 0.6821], [0.3568, -0.1217, 0.0068, 0.9262], [0.1616, 0.0303, 0.0387, 0.9856],
+  ],
+  Middle: [
+    [0.2452, -0.4517, 0.3321, 0.7909], [0.4859, -0.0475, 0.1687, 0.8563], [0.2764, -0.0332, 0.0717, 0.9578],
+  ],
+  Ring: [
+    [0.2241, -0.4168, 0.0797, 0.8773], [0.56, -0.0457, 0.2949, 0.7729], [0.4073, 0.0335, -0.0244, 0.9124],
+  ],
+  Pinky: [
+    [0.6867, -0.3032, 0.3488, 0.5612], [-0.0121, 0.133, -0.1553, 0.9788], [0.3238, 0.1398, -0.1949, 0.9152],
+  ],
+  Thumb: [
+    [0.2734, -0.6629, 0.0748, 0.693], [0.0441, 0.2003, 0.0545, 0.9772], [0.2437, -0.2088, 0.4315, 0.8431],
+  ],
+} as const;
+
 // per-frame gaze scratch: three quaternions and three axes, allocated once
 // for the whole page rather than nine objects per cook per frame
 const SCRATCH = new Vector3();
@@ -169,10 +189,10 @@ function ToolProp({
             without moving the tip contact */}
         <group
           position={LIVING_PASS ? [0, -0.245, 0.004] : [0, 0, 0]}
-          rotation={LIVING_PASS ? [0.1938, -0.01607, -0.16497] : [0, 0, 0]}
+          rotation={LIVING_PASS ? [0.252324, 0.002558, 0.020167] : [0, 0, 0]}
         >
           <mesh position={[0, LIVING_PASS ? 0.196675 : -0.0775, 0]} castShadow>
-            <cylinderGeometry args={[0.011, 0.011, LIVING_PASS ? 0.39335 : 0.285, 8]} />
+            <cylinderGeometry args={[LIVING_PASS ? 0.0095 : 0.011, LIVING_PASS ? 0.0095 : 0.011, LIVING_PASS ? 0.39335 : 0.285, 8]} />
             {metal}
           </mesh>
           <mesh position={[0, LIVING_PASS ? 0.036 : -0.212, 0]}>
@@ -308,8 +328,19 @@ export default function BrigadeCook({ x, cookId, gltf, config, tip }: { x: numbe
     const restorePose = () => {
       for (const { bone, raw } of poseBones) bone.quaternion.copy(raw);
     };
+    const grip = LIVING_PASS && cookId === 1
+      ? Object.entries(SPOON_GRIP).flatMap(([digit, joints]) =>
+        joints.map((values, i) => {
+          const name = `RightHand${digit}${i + 1}`;
+          const bone = findBone(scene, `mixamorig:${name}`, `mixamorig${name}`);
+          if (!bone) throw new Error(`Dimitri grip: missing ${name}`);
+          return { bone, pose: new Quaternion().fromArray(values).normalize() };
+        }))
+      : [];
     const capturePose = () => {
       for (const { bone, raw } of poseBones) raw.copy(bone.quaternion);
+      // the spoon is always attached — re-pin the fitted grip after the clip writes
+      for (const { bone, pose } of grip) bone.quaternion.copy(pose);
     };
     const mixer = new AnimationMixer(scene);
     const actions = new Map<string, AnimationAction>();
