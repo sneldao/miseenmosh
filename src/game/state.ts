@@ -108,6 +108,13 @@ import {
   type TellKind,
 } from "./serviceEvents";
 import { selectSauceCue, type SauceCueStamp } from "./sauceCue";
+import {
+  createBreadDispatch,
+  createCourseDispatch,
+  resolveRecipient,
+  toLastDelivery,
+  type Dispatch,
+} from "./delivery";
 import { deriveMood, spikeStrengths } from "./mood";
 import { evidenceBark } from "./evidenceBark";
 import { cookDuration } from "./stationTask";
@@ -1170,6 +1177,9 @@ interface GameState {
   inspectionTurn: number;
   /** live sauce correction on the held plate; owns that plate until done */
   correction: { ticketId: number; startedAt: number; endsAt: number } | null;
+  /** transient: the last dispatch record (LP3 identity: guest, marks).
+   *  `lastDelivery` below stays as the compatibility projection. */
+  lastDispatch?: Dispatch | null;
   /** the last table run: what actually went out, for the delivery tray */
   lastDelivery: {
     id: number;
@@ -2007,6 +2017,7 @@ export const useGame = create<GameState>((set, get) => ({
   inspectionTurn: 0,
   correction: null,
   lastDelivery: null,
+  lastDispatch: null,
   tasteOffer: null,
   taste: null,
   tastedDishes: [],
@@ -2125,6 +2136,7 @@ export const useGame = create<GameState>((set, get) => ({
         inspecting: false,
         correction: null,
         lastDelivery: null,
+        lastDispatch: null,
         tasteOffer: null,
         taste: null,
         tastedDishes: [],
@@ -2185,6 +2197,7 @@ export const useGame = create<GameState>((set, get) => ({
         inspectionTurn: 0,
         correction: null,
         lastDelivery: null,
+        lastDispatch: null,
         tasteOffer: null,
         taste: null,
         tastedDishes: [],
@@ -2261,6 +2274,7 @@ export const useGame = create<GameState>((set, get) => ({
       inspectionTurn: 0,
       correction: null,
       lastDelivery: null,
+      lastDispatch: null,
       tasteOffer: null,
       taste: null,
       tastedDishes: [],
@@ -2623,6 +2637,7 @@ export const useGame = create<GameState>((set, get) => ({
       inspectionTurn: 0,
       correction: null,
       lastDelivery: null,
+      lastDispatch: null,
       tasteOffer: null,
       taste: null,
       tastedDishes: [],
@@ -5817,6 +5832,8 @@ export const useGame = create<GameState>((set, get) => ({
       condition?: DishCondition;
       recipeFinish?: RecipeFinish;
     }[] = [];
+    const heldIds: number[] = [];
+    const heldStations: number[] = [];
     // serve the held plate through the real judgment first, freeing the pass
     plates.push({
       dish: held.dish,
@@ -5824,6 +5841,8 @@ export const useGame = create<GameState>((set, get) => ({
       condition: held.condition,
       recipeFinish: held.recipeFinish,
     });
+    heldIds.push(held.id);
+    heldStations.push(held.station);
     get().judge("serve", { batch: true });
     // each same-table ready peer then walks the same honest path: collect, serve
     for (const peer of peers) {
@@ -5836,17 +5855,43 @@ export const useGame = create<GameState>((set, get) => ({
         condition: cur.condition,
         recipeFinish: cur.recipeFinish,
       });
+      heldIds.push(cur.id);
+      heldStations.push(cur.station);
       get().judge("serve", { batch: true });
     }
     const after = get();
     if (plates.length === 0) return;
-    set({
-      lastDelivery: {
-        id: (s.lastDelivery?.id ?? 0) + 1,
-        at: after.serviceTime,
+    const batchDispatch = createCourseDispatch(
+      (s.lastDispatch?.id ?? s.lastDelivery?.id ?? 0) + 1,
+      after.serviceTime,
+      held.table,
+      resolveRecipient(after.guests, held.table) ?? {
+        id: -1,
         table: held.table,
-        plates,
+        isCritic: false,
+        kind: "walkin",
       },
+      plates.map((p, i) => ({
+        ticketId: heldIds[i] ?? -1,
+        cookName:
+          after.cooks.find((c) => c.station === (heldStations[i] ?? 0))?.name ??
+          "THE KITCHEN",
+        dish: p.dish,
+        quality: p.quality,
+        condition: p.condition ?? {
+          technique: "right",
+          sauce: "none",
+          structure: "intact",
+          temperature: "hot",
+          plating: "composed",
+          recipeFinish: "classic",
+        },
+        recipeFinish: p.recipeFinish,
+      })),
+    );
+    set({
+      lastDispatch: batchDispatch,
+      lastDelivery: toLastDelivery(batchDispatch),
       selectedTicketId:
         after.selectedTicketId &&
         after.tickets.some(
@@ -6209,6 +6254,12 @@ export const useGame = create<GameState>((set, get) => ({
     }
     if (!target) return;
     sfx("clatter", { pan: tablePan(target.table), vol: 0.45 });
+    const breadDispatch = createBreadDispatch(
+      (s.lastDispatch?.id ?? s.lastDelivery?.id ?? 0) + 1,
+      s.serviceTime,
+      target.table,
+      target,
+    );
     set({
       breadAt: s.serviceTime,
       lookedAfter: {
@@ -6226,12 +6277,8 @@ export const useGame = create<GameState>((set, get) => ({
         "THE PASS",
       ),
       // the commis visibly walks the basket out — same tray the plates ride
-      lastDelivery: {
-        id: (s.lastDelivery?.id ?? 0) + 1,
-        at: s.serviceTime,
-        table: target.table,
-        plates: [{ dish: "Bread & butter", quality: 100 }],
-      },
+      lastDispatch: breadDispatch,
+      lastDelivery: toLastDelivery(breadDispatch),
     });
   },
 
@@ -6894,6 +6941,39 @@ export const useGame = create<GameState>((set, get) => ({
         table: plate.table,
         at: s.serviceTime,
       });
+      // LP3: one producer for the dispatch record; lastDelivery is the projection
+      const dispatchNext: Dispatch | null = options?.batch
+        ? s.lastDispatch ?? null
+        : createCourseDispatch(
+            (s.lastDispatch?.id ?? s.lastDelivery?.id ?? 0) + 1,
+            s.serviceTime,
+            plate.table,
+            resolveRecipient(s.guests, plate.table) ?? {
+              id: -1,
+              table: plate.table,
+              isCritic: false,
+              kind: "walkin",
+            },
+            [
+              {
+                ticketId: plate.id,
+                cookName:
+                  s.cooks.find((c) => c.station === plate.station)?.name ??
+                  "THE KITCHEN",
+                dish: plate.dish,
+                quality: plate.quality,
+                condition: plate.condition ?? {
+                  technique: "right",
+                  sauce: "none",
+                  structure: "intact",
+                  temperature: "hot",
+                  plating: "composed",
+                  recipeFinish: "classic",
+                },
+                recipeFinish: plate.recipeFinish,
+              },
+            ],
+          );
       const mismatch = harmlessMismatch(
         plate.table,
         servedGoal?.id ?? null,
@@ -6937,21 +7017,10 @@ export const useGame = create<GameState>((set, get) => ({
           s.selectedTicketId === plate.id ? null : s.selectedTicketId,
         inspecting: false,
         inspectionTurn: 0,
+        lastDispatch: options?.batch ? s.lastDispatch ?? null : dispatchNext,
         lastDelivery: options?.batch
           ? s.lastDelivery
-          : {
-              id: (s.lastDelivery?.id ?? 0) + 1,
-              at: s.serviceTime,
-              table: plate.table,
-              plates: [
-                {
-                  dish: plate.dish,
-                  quality: plate.quality,
-                  condition: plate.condition,
-                  recipeFinish: plate.recipeFinish,
-                },
-              ],
-            },
+          : toLastDelivery(dispatchNext as Dispatch),
         events: appendServiceEvent(s.events, {
           kind: "plate",
           at: s.serviceTime,

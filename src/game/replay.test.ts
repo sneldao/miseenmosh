@@ -265,6 +265,29 @@ describe("sauce cue stamp (LP2)", () => {
     expect(s.lastSauceCue).toMatchObject({ ticketId: 1, station: 1, phase: "saved" });
   });
 
+  it("serves carry a dispatch record with recipient and plate marks (LP3)", async () => {
+    const { useGame, replay } = await freshReplay();
+    const { markSeedFor } = await import("./delivery");
+    replay
+      .createReplayPlayer(useGame, livingPassSave as unknown as ReplayScene)
+      .run();
+    const s = useGame.getState();
+    const d = s.lastDispatch;
+    expect(d?.kind).toBe("course");
+    expect(d?.table).toBe(13);
+    if (d?.kind === "course") {
+      expect(d.guestId).toBe(3); // the regulars, resolved from guests
+      expect(d.plates).toHaveLength(1);
+      expect(d.plates[0].ticketId).toBe(1);
+      expect(d.plates[0].markSeed).toBe(markSeedFor(1, d.id, 0));
+      expect(d.plates[0].condition.sauce).toBe("smooth");
+    }
+    // the legacy projection still matches what old consumers read
+    expect(s.lastDelivery?.table).toBe(13);
+    expect(s.lastDelivery?.plates[0]?.dish).toBe("Lamb sauce (missing)");
+    expect("ticketId" in (s.lastDelivery?.plates[0] ?? {})).toBe(false);
+  });
+
   it("expiry stamps split and the cue is retained after the ticket is gone", async () => {
     const { useGame, replay } = await freshReplay();
     replay
