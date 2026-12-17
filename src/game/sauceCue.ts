@@ -131,3 +131,15 @@ export function selectSauceCue(input: SauceCueInput): SauceCue | null {
 export function cueAtStation(cue: SauceCue | null, station: number): boolean {
   return cue != null && cue.station === station;
 }
+
+/** Cue -> split amount in 0..1. Warn ramps as the window closes (the surface
+ *  visibly breaks before the deadline); split is fully broken; saved decays
+ *  back to a smooth pool; no cue means no invented hazard. */
+export function splitLevel(cue: SauceCue | null, serviceTime: number, warnWindow = 7): number {
+  if (!cue) return 0;
+  if (cue.phase === "split") return 1;
+  if (cue.phase === "saved") return 0;
+  if (cue.until == null) return 0;
+  const remaining = Math.max(0, cue.until - serviceTime);
+  return Math.max(0, Math.min(1, 1 - remaining / warnWindow)) * 0.85;
+}

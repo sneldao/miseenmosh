@@ -110,3 +110,18 @@ describe("selectSauceCue", () => {
     expect(selectSauceCue(input({ tickets: [risotto] }))).toBeNull();
   });
 });
+
+describe("splitLevel", () => {
+  it("ramps with the closing warn window, is 1 when split, 0 when saved or absent", async () => {
+    const { splitLevel } = await import("./sauceCue");
+    const warn = (until: number) =>
+      selectSauceCue(input({ sauce: { ticketId: 1, until }, serviceTime: 5 }));
+    expect(splitLevel(null, 5)).toBe(0);
+    expect(splitLevel(warn(12), 5)).toBeCloseTo((1 - 7 / 7) * 0.85); // full window left -> 0
+    expect(splitLevel(warn(6), 5)).toBeCloseTo((1 - 1 / 7) * 0.85); // 1s left -> near full
+    const split = selectSauceCue(input({ sauce: { ticketId: 1, until: 7 }, serviceTime: 7.2 }));
+    expect(splitLevel(split, 7.2)).toBe(1);
+    const saved = selectSauceCue(input({ tickets: [{ ...LAMB, state: "pass", sauce: "saved" }] }));
+    expect(splitLevel(saved, 9)).toBe(0);
+  });
+});

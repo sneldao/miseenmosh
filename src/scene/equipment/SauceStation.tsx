@@ -11,6 +11,7 @@ import * as THREE from "three";
 import { useGame } from "../../game/state";
 import { COPPER, INK, useReducedMotion } from "../artDirection";
 import SteamField, { STEAM } from "./Steam";
+import SauceSurface from "../SauceSurface";
 
 const STEEL = "#8f979c";
 
@@ -97,7 +98,13 @@ export default function SauceStation() {
               <cylinderGeometry args={[0.095, 0.085, 0.12, 16]} />
               <meshStandardMaterial color={STEEL} metalness={0.7} roughness={0.35} />
             </mesh>
-            <SimmerDisc color={sauce as string} level={level} />
+            {i === 0 ? (
+              // the hero pot: reads the sauce cue (LP2) — split shows as oil
+              // islands breaking the edge ring, saved rejoins the pool
+              <SauceSurface color={sauce as string} level={level} station={1} />
+            ) : (
+              <SimmerDisc color={sauce as string} level={level} />
+            )}
           </group>
         ))}
         {/* the ladle, resting across the rim */}
