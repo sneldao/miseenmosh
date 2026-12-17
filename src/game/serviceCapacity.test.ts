@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
-import type { DeliveryState, ServedPlate } from "./delivery";
+import type { DeliveryState, ServedPlate, Trip } from "./delivery";
+import { HATCH_RELAY } from "../scene/livingPass";
 import { createReplayPlayer } from "./replay";
 import { SIM_STEP } from "./timing";
 
@@ -16,8 +17,13 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function outstandingTrips({ active, pending, arrivals }: DeliveryState) {
-  return active && active.id !== arrivals.at(-1)?.trip.id ? [active, ...pending] : pending;
+function outstandingTrips({ active, pending, arrivals, relay }: DeliveryState) {
+  // Count physical owners, not actors: both can be walking home empty.
+  const open: Trip[] = [];
+  if (relay?.waiter && relay.waiter.id !== arrivals.at(-1)?.trip.id) open.push(relay.waiter);
+  if (relay?.shelf) open.push(relay.shelf);
+  if (active && (relay ? active.handedAt == null : active.id !== arrivals.at(-1)?.trip.id)) open.push(active);
+  return [...open, ...pending];
 }
 
 // Exercise the actual producers in a rush. No manual queue pops or substitute
@@ -32,6 +38,8 @@ it.each([2, 9])("accounts for every served plate at close on Night %i", async ni
   const accepted = new Map<number, { plate: ServedPlate; table: number; guestId: number; at: number }>();
   let peak = 0;
   let oldest = 0;
+  let concurrent = false;
+  let shelfWait = 0;
   for (let step = 0; step < SERVICE_LEN / SIM_STEP + 2 && read().phase === "service"; step++) {
     // One decision per half second. Keep the stations busy and serve as
     // singles, the least favourable batching policy for a single runner.
@@ -60,8 +68,15 @@ it.each([2, 9])("accounts for every served plate at close on Night %i", async ni
     read().tick(SIM_STEP);
     const { serviceTime, delivery } = read();
     const open = outstandingTrips(delivery);
+    const { active, relay } = delivery;
+    if (relay?.waiter && active && relay.waiter.id !== active.id) concurrent = true;
+    if (relay?.shelf) shelfWait = Math.max(shelfWait, serviceTime - relay.shelf.handedAt!);
     peak = Math.max(peak, open.length);
     if (open.length) oldest = Math.max(oldest, serviceTime - open[0].at);
+    if (delivery.relay) {
+      const ids = [...delivery.arrivals.map(a => a.trip), ...open].flatMap(t => t.plates.map(p => p.ticketId));
+      expect(ids).toEqual([...accepted.keys()]);
+    }
   }
   const { served, serviceTime, phase, delivery } = read();
   expect(phase).toBe("review");
@@ -78,9 +93,17 @@ it.each([2, 9])("accounts for every served plate at close on Night %i", async ni
       waits.push(at - trip.at);
     }
   }
-  const outstanding = outstandingTrips(delivery).flatMap(t => t.plates.map(p => p.ticketId));
+  const outstanding = outstandingTrips(delivery).flatMap(t => t.plates.map(p => {
+    expect(accepted.get(p.ticketId)).toEqual({ plate: p, table: t.table, guestId: t.guestId, at: t.at });
+    return p.ticketId;
+  }));
   expect([...arrived, ...outstanding]).toEqual([...accepted.keys()]);
   expect(waits.length).toBeGreaterThan(0);
-  console.info({ night, seed, served, landed: arrived.size, outstanding: outstanding.length, peak, oldest: +oldest.toFixed(1),
+  if (HATCH_RELAY) {
+    expect(concurrent).toBe(true);
+    expect(arrived.size).toBeGreaterThan(night === 2 ? 9 : 10);
+  }
+  console.info({ night, seed, relay: HATCH_RELAY, served, landed: arrived.size, outstanding: outstanding.length,
+    peak, oldest: +oldest.toFixed(1), shelfWait: +shelfWait.toFixed(1),
     longestCompleted: +Math.max(...waits).toFixed(1) });
 });

@@ -38,6 +38,7 @@ import {
   tableTop,
 } from "./restaurantLayout";
 import { LIVING_PASS } from "./livingPass";
+import { nextDelivery } from "../game/delivery";
 
 /**
  * Phase 1 — the first-person pass.
@@ -435,8 +436,7 @@ export default function FirstPerson() {
       s.stance === "room" &&
       prevStance.current === "pass"
     ) {
-      const guestId =
-        s.delivery.active?.guestId ?? s.delivery.pending[0]?.guestId ?? -1;
+      const guestId = nextDelivery(s.delivery)?.guestId ?? -1;
       const guest = s.guests.find((gg) => gg.id === guestId);
       const seat = guest ? SEAT_ANCHORS[guest.table - 10] : null;
       if (seat) {

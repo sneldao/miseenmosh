@@ -5,7 +5,8 @@ import { useGame } from "../game/state";
 import { stationAction } from "../game/actionGuard";
 import { COPPER, INK, MUSTARD, PETROL, STATION_X, VERMILION, signTexture, useReducedMotion } from "./artDirection";
 import { MoodGlyph } from "./MoodGlyph";
-import { LIVING_PASS } from "./livingPass";
+import { HATCH_RELAY, LIVING_PASS } from "./livingPass";
+import { RELAY_BENCH_SCALE } from "./restaurantLayout";
 import SauceStation from "./equipment/SauceStation";
 import PastryStation from "./equipment/PastryStation";
 import StaticMerge from "./StaticMerge";
@@ -197,7 +198,10 @@ export function Station({ x, index, squash }: { x: number; index: number; squash
     }
   });
   return (
-    <group position={[x, 0, -3.2]}>
+    <group
+      position={[x, 0, -3.2]}
+      scale={[HATCH_RELAY && index !== 0 ? RELAY_BENCH_SCALE : 1, 1, 1]}
+    >
       {/* real bodies are anatomical — their benches drop to wrist height;
           squashed stations keep the counter and its props aligned to hands */}
       <group scale={[1, squash ?? (index === 0 ? 0.8 : 1), 1]}>

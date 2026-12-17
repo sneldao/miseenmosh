@@ -33,7 +33,7 @@ import FoodModel from "./FoodModel";
 import IllustratedCook from "./IllustratedCook";
 import PetraKitchen from "./PetraKitchen";
 import BrigadeKitchen from "./BrigadeKitchen";
-import CommisRunner, { TripPlates, TrayCarry, TicketMark } from "./CommisRunner";
+import CommisRunner, { HatchShelf, TripPlates, TrayCarry, TicketMark } from "./CommisRunner";
 import { sampleTrip } from "../game/delivery";
 import PorterRunner from "./PorterRunner";
 import PlateCorrection from "./PlateCorrection";
@@ -41,8 +41,8 @@ import PassPrinter from "./PassPrinter";
 import KitchenEquipment from "./equipment/KitchenEquipment";
 import StaticMerge from "./StaticMerge";
 import { COPPER, INK, LINE_SHIFT, LOOK, MUSTARD, PASS_Z, PETROL, STATION_X, VERMILION, signTexture, useReducedMotion } from "./artDirection";
-import { LIVING_PASS } from "./livingPass";
-import { SAUCE_STAGE, tableTop } from "./restaurantLayout";
+import { HATCH_RELAY, LIVING_PASS } from "./livingPass";
+import { RELAY_SHELF, RELAY_X, SAUCE_STAGE, tableTop } from "./restaurantLayout";
 import { type DishCondition, correctionNeeded, dishProfile } from "../game/culinary";
 import { advanceSimulation } from "../game/timing";
 import { ticketPlateSig, sameTickets } from "../game/ticketSig";
@@ -849,7 +849,9 @@ function HeatPulse() {
 function DeliveryTray() {
   // one owner of the moment: the delivery FIFO's active trip — the legacy
   // flyover and the LP route both read it, no lastDelivery fallback
-  const trip = useGame((s) => s.delivery.active);
+  const trip = useGame((s) =>
+    s.delivery.active?.handedAt == null ? s.delivery.active : null,
+  );
   const group = useRef<Group>(null);
   const elapsed = useRef(0);
   const lastTripId = useRef(-1);
@@ -870,19 +872,33 @@ function DeliveryTray() {
       const carrying =
         sm.phase === "lift" || sm.phase === "carry" || sm.phase === "door";
       group.current.visible = carrying || sm.phase === "place";
-      group.current.rotation.y = sm.yaw;
+      // a relay tray stays level — the shelf is square to the runner and
+      // the payload never spins against it
+      group.current.rotation.y = trip.leg ? 0 : sm.yaw;
       if (sm.phase === "place") {
-        // the setdown glide: carry height down onto the actual table top,
+        // the setdown glide: carry height down onto the actual top — the
+        // hatch shelf for a kitchen leg, the table for everything else —
         // ending where the landed TripPlates will stay
         const seat = trip.table - 10;
-        if (seat >= 0 && seat <= 4) {
-          const top = tableTop(seat);
+        const top =
+          trip.leg === "kitchen"
+            ? RELAY_SHELF
+            : seat >= 0 && seat <= 4
+              ? tableTop(seat)
+              : null;
+        if (top) {
           from.current.set(sm.pos[0], 1.45, sm.pos[2]);
-          tp.current.set(top[0], top[1] + 0.01, top[2]);
+          tp.current.set(top[0], top[1] + (trip.leg === "kitchen" ? 0 : 0.01), top[2]);
           group.current.position.copy(from.current).lerp(tp.current, sm.progress);
         } else {
           group.current.position.set(sm.pos[0], 1.45, sm.pos[2]);
         }
+      } else if (trip.leg && sm.phase === "lift") {
+        // relay lift: the tray slides off the pass edge onto the runner —
+        // the same pickup slide the GLB body does, on the bench lane
+        from.current.set(RELAY_X, 1.18, PASS_Z - 0.25);
+        tp.current.set(sm.pos[0], 1.45, sm.pos[2]);
+        group.current.position.copy(from.current).lerp(tp.current, sm.progress);
       } else {
         group.current.position.set(sm.pos[0], 1.45, sm.pos[2]);
       }
@@ -1095,6 +1111,7 @@ export default function KitchenScene() {
       <SpeechBubble />
       <Ambience />
       <DiningRoom />
+      {HATCH_RELAY && <HatchShelf />}
       {booted ? (
         <PropBoundary fallback={<DeliveryTray />}>
           <Suspense fallback={<DeliveryTray />}>
@@ -1123,7 +1140,7 @@ export default function KitchenScene() {
               plate on the pass, the dish the whole residency is about */}
           <PropBoundary fallback={null}>
             <Suspense fallback={null}>
-              <RodinProp url={modelUrl("wellington.glb")} size={0.34} position={[1.85, 1.15, PASS_Z]} rotation={0.5} />
+              <RodinProp url={modelUrl("wellington.glb")} size={0.34} position={[HATCH_RELAY ? 3 : 1.85, 1.15, PASS_Z]} rotation={0.5} />
             </Suspense>
           </PropBoundary>
           {/* Meshy prop batch — sill + pass (see docs/meshy-pipeline.md) */}
@@ -1132,7 +1149,9 @@ export default function KitchenScene() {
               <MeshyProp url={modelUrl("platestack.glb")} height={0.42} position={[-4.5, 1.16, PASS_Z - 0.05]} tint={{ color: "#f2ead6", metalness: 0.05, roughness: 0.55 }} wobble="scream" />
           <MeshyProp url={modelUrl("panstack.glb")} height={0.45} position={[-3.8, 1.07, -4.85]} tint={{ color: COPPER, metalness: 0.7, roughness: 0.4 }} />
           <MeshyProp url={modelUrl("seabass.glb")} height={0.3} position={[-1.9, 1.07, -4.85]} rotation={0.5} tint={{ color: "#d8b8b0", metalness: 0.2, roughness: 0.5 }} />
-          <MeshyProp url={modelUrl("lamb.glb")} height={0.5} position={[1.8, 1.07, -4.85]} tint={{ color: "#c96a5a", metalness: 0.05, roughness: 0.7 }} />
+          {/* under the relay the sill lamb's spot is the drop shelf — the
+              staged tray owns that footprint now, so it steps aside */}
+          {!HATCH_RELAY && <MeshyProp url={modelUrl("lamb.glb")} height={0.5} position={[1.8, 1.07, -4.85]} tint={{ color: "#c96a5a", metalness: 0.05, roughness: 0.7 }} />}
               <MeshyProp url={modelUrl("shaker.glb")} height={0.5} position={[3.8, 1.07, -4.85]} rotation={-0.4} tint={{ color: MUSTARD, metalness: 0.4, roughness: 0.5 }} />
             </Suspense>
           </PropBoundary>

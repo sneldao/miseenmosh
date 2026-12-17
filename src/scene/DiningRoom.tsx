@@ -4,13 +4,13 @@ import { useGLTF } from "@react-three/drei";
 import { useGame, useGameEq } from "../game/state";
 import { tellShowing, tellStage } from "../game/attention";
 import { useReducedMotion } from "./artDirection";
-import { SEAT_ANCHORS, WAITER_LANE_Z, DINING_FAR_WALL_Z, ROOM_SHIFT, tableTop } from "./restaurantLayout";
-import { LIVING_PASS } from "./livingPass";
-import { TripPlates } from "./CommisRunner";
+import { SEAT_ANCHORS, WAITER_LANE_Z, DINING_FAR_WALL_Z, RELAY_SHELF, RELAY_WAITER, ROOM_SHIFT, tableTop } from "./restaurantLayout";
+import { HATCH_RELAY, LIVING_PASS } from "./livingPass";
+import { TripPlates, TrayCarry } from "./CommisRunner";
+import { sampleTrip, SHELF_DWELL, type Arrival, type Trip } from "../game/delivery";
 import { createReach } from "./reach";
 import { bandOf } from "../game/taste";
-import type { Arrival, Trip } from "../game/delivery";
-import { AnimationAction, AnimationMixer, Bone, Box3, BufferGeometry, Euler, Group, LoopRepeat, Mesh, MeshStandardMaterial, Object3D, Quaternion, SkinnedMesh, Vector3 } from "three";
+import { AnimationAction, AnimationMixer, Bone, Box3, BufferGeometry, Euler, Group, LoopRepeat, MathUtils, Mesh, MeshStandardMaterial, Object3D, Quaternion, SkinnedMesh, Vector3 } from "three";
 import CharacterGLB from "./CharacterGLB";
 import RodinProp from "./RodinProp";
 import PropBoundary from "./PropBoundary";
@@ -130,6 +130,16 @@ function companionParts(coat: string, grey: boolean): CompanionParts {
         a.trip.table === (s.guests.find((x) => x.id === id)?.table ?? -2),
     ),
   );
+  // ...and so does the waiter's set-down slide over the same cloth
+  const settingDown = useGame((s) => {
+    const w = s.delivery.relay?.waiter;
+    return (
+      w?.kind === "course" &&
+      w.guestId === id &&
+      w.table === g?.table &&
+      sampleTrip(w, s.serviceTime).phase === "place"
+    );
+  });
   const body = useRef<Group>(null);
   const companion = useRef<Group>(null);
   const saltArm = useRef<Group>(null);
@@ -463,7 +473,7 @@ function companionParts(coat: string, grey: boolean): CompanionParts {
         {/* the setting: a real generated cover — plate, cutlery, bottle —
             laid on the cloth where the flat circle + dark stub used to be.
             When a course lands the cover gives way — one owner of the top */}
-        {!(LIVING_PASS && servedAtTable) && (
+        {!(LIVING_PASS && (servedAtTable || settingDown)) && (
           <PropBoundary fallback={null}>
             <Suspense fallback={null}>
               <RodinProp url={modelUrl("tablesetting.glb")} size={0.55} position={[0, 0, 0]} rotation={id * 1.7} flat />
@@ -491,7 +501,18 @@ const SERVE_CLIP = "human_000025";
  *  tray path until it reads as disappearing. Own mixer, strict order every
  *  frame (update, then pin), hips locked to the bind pose, culling off — the
  *  body stays where the tray says it is. */
-function WaiterBody({ moving }: { moving: boolean }) {
+function WaiterBody({
+  moving,
+  trayRef,
+  bend,
+}: {
+  moving: boolean;
+  /** relay only: the carried board — the reach rig aims both hands at it */
+  trayRef?: { current: Group | null };
+  /** relay only: hip bow — written by the owner each frame, applied to the
+   *  Spine bone so the feet stay planted */
+  bend?: { current: number };
+}) {
   const { scene, animations } = useGLTF(modelUrl("characters/waiter.glb"));
   const rig = useMemo(() => {
     const mixer = new AnimationMixer(scene);
@@ -517,7 +538,26 @@ function WaiterBody({ moving }: { moving: boolean }) {
     // 1.84 m tall).
     const box = new Box3().setFromObject(scene);
     const h = Math.max(0.01, box.max.y - box.min.y);
-    return { mixer, actions, hips, bind, scale: 1.72 / h, lift: -box.min.y * (1.72 / h) };
+    // relay only: a reach rig per arm, aimed at the carried board — created
+    // on the bind pose, before any mixer write
+    const hands = HATCH_RELAY
+      ? ["Left", "Right"].flatMap((side) => {
+          const arm = scene.getObjectByName(`${side}Arm`);
+          const fore = scene.getObjectByName(`${side}ForeArm`);
+          const hand = scene.getObjectByName(`${side}Hand`);
+          return arm && fore && hand
+            ? [
+                {
+                  reach: createReach(arm, fore, hand),
+                  side: side === "Left" ? 1 : -1,
+                  target: new Vector3(),
+                },
+              ]
+            : [];
+        })
+      : [];
+    const spine = HATCH_RELAY ? scene.getObjectByName("Spine") : null;
+    return { mixer, actions, hips, bind, hands, spine, rawSpine: spine?.quaternion.clone(), scale: 1.72 / h, lift: -box.min.y * (1.72 / h) };
   }, [scene, animations]);
   const current = useRef<string | null>(WALK_CLIP);
   useEffect(() => {
@@ -531,9 +571,38 @@ function WaiterBody({ moving }: { moving: boolean }) {
   useFrame((_, dt) => {
     const st = useGame.getState();
     if (st.paused || st.phase !== "service") return;
+    // rewind the reaches before the mixer writes this frame — a paused
+    // frame keeps the last aimed pose
+    for (const { reach } of rig.hands) reach.restore();
+    if (rig.spine && rig.rawSpine) rig.spine.quaternion.copy(rig.rawSpine);
     rig.mixer.update(Math.min(dt, 0.05));
     // pin AFTER the mixer writes: the clip's root drift stays in the file
     if (rig.hips && rig.bind) rig.hips.position.copy(rig.bind);
+    // relay bow: pitch the spine above the pinned hips — the feet never
+    // leave the floor, only the shoulders come to the board
+    if (rig.spine && rig.rawSpine) {
+      rig.rawSpine.copy(rig.spine.quaternion);
+      rig.spine.rotateX(bend?.current ?? 0);
+    }
+    // aim both hands under the board — the tray cancels the root's yaw, so
+    // the hand targets ride its local ±x at tray height. During the place
+    // slide the wrists aim at the kitchen-facing edge of the board instead
+    // of through the dishes.
+    const tray = trayRef?.current;
+    if (tray?.visible && tray.parent) {
+      const yaw = tray.parent.rotation.y;
+      for (const { reach, side, target } of rig.hands) {
+        tray.getWorldPosition(target);
+        target.x += side * 0.145 * Math.cos(yaw);
+        target.z -= side * 0.145 * Math.sin(yaw);
+        const slide =
+          tray.position.z > 0.42 ? Math.min(0.15, (tray.position.z - 0.42) * 0.4) : 0;
+        target.x -= slide * Math.sin(yaw);
+        target.z -= slide * Math.cos(yaw);
+        target.y -= 0.06;
+        reach.aim(target, 1);
+      }
+    }
   });
   return (
     <group scale={rig.scale} position={[0, rig.lift, 0]}>
@@ -626,6 +695,100 @@ function Waiter() {
         <capsuleGeometry args={[0.04, 0.26, 4, 8]} />
         <meshStandardMaterial color="#e8e2d4" roughness={0.9} />
       </mesh>
+    </group>
+  );
+}
+
+/** The relay's room leg: the same waiter body, now carrying the real
+ *  payload — the tray that staged on the hatch shelf. He lifts at his
+ *  aisle stand, walks the sampled room leg, glides the board down onto
+ *  the table top and returns empty. The board cancels the root's yaw so
+ *  the payload stays square to the room; the reach rig aims both hands
+ *  under it. Reduced motion: hidden like the commis — the arrival still
+ *  lands, there is just no carrier to watch. */
+function RelayWaiter() {
+  const g = useRef<Group>(null), tray = useRef<Group>(null);
+  const bend = useRef(0);
+  const reduced = useReducedMotion();
+  const trip = useGame((s) => {
+    const w = s.delivery.relay?.waiter;
+    return w && w.id !== s.delivery.arrivals.at(-1)?.trip.id ? w : null;
+  });
+  const target = useMemo(() => new Vector3(), []);
+  const [moving, setMoving] = useState(false);
+  const walking = useRef(false);
+  useFrame((_, dt) => {
+    const s = useGame.getState(), root = g.current, board = tray.current;
+    if (!root || !board || s.paused) return;
+    root.visible = s.phase === "service";
+    const w = s.delivery.relay?.waiter;
+    const sm = w ? sampleTrip(w, s.serviceTime) : null;
+    const pos = sm?.pos ?? RELAY_WAITER;
+    // the deck's +0.26 lives on the parent group — apply it exactly once
+    root.position.set(pos[0], pos[1] - 0.26, pos[2]);
+    // Step in on the room side of the sill. The hands alone can't span
+    // the metre from the aisle to the board, so bow from the hips first.
+    const incoming = s.delivery.relay?.shelf;
+    const settling =
+      sm?.phase === "return" ? MathUtils.smoothstep(sm.progress, 0.75, 1) : sm ? 0 : 1;
+    const liftWeight =
+      sm?.phase === "lift" ? 1 - MathUtils.smoothstep(sm.progress, 0, 1) : 0;
+    const ready = incoming
+      ? MathUtils.smoothstep(s.serviceTime - incoming.handedAt!, 0, SHELF_DWELL)
+      : 0;
+    root.position.z += 0.27 * (settling + liftWeight);
+    const place =
+      sm?.phase === "place"
+        ? MathUtils.smoothstep(sm.progress, 0, 1)
+        : sm?.phase === "release"
+          ? 1 - MathUtils.smoothstep(sm.progress, 0, 1)
+          : 0;
+    bend.current = 0.92 * (settling * ready + liftWeight) + 1.24 * place;
+    const turn = (sm?.yaw ?? 0) - root.rotation.y;
+    root.rotation.y +=
+      Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-10 * Math.min(dt, 0.05)));
+    const walk = sm?.phase === "carry" || sm?.phase === "return";
+    if (walk !== walking.current) { walking.current = walk; setMoving(walk); }
+    board.visible =
+      !!w &&
+      !!sm &&
+      sm.phase !== "release" &&
+      sm.phase !== "return" &&
+      s.delivery.arrivals.at(-1)?.trip.id !== w.id;
+    if (!board.visible || !w || !sm) return;
+    // level board: local yaw cancels the root's, so the payload reads
+    // square to the room wherever he turns
+    board.rotation.y = -root.rotation.y;
+    board.position.set(0, 1.12, 0.42);
+    if (sm.phase === "lift" || sm.phase === "place") {
+      const lift = sm.phase === "lift";
+      const dest = lift ? RELAY_SHELF : tableTop(w.table - 10);
+      target.set(...dest);
+      if (!lift) {
+        target.y += 0.012;
+        if (w.kind === "bread") { target.x += 0.3; target.z -= 0.24; }
+      }
+      root.worldToLocal(target);
+      const t = lift ? 1 - sm.progress : sm.progress;
+      board.position.lerp(target, t * t * (3 - 2 * t));
+    }
+  }, -1);
+  if (reduced) return null;
+  return (
+    <group name="RelayWaiter" ref={g} position={[RELAY_WAITER[0], 0, RELAY_WAITER[2]]} visible={false}>
+      <PropBoundary fallback={null}>
+        <Suspense fallback={null}>
+          <WaiterBody moving={moving} trayRef={tray} bend={bend} />
+        </Suspense>
+      </PropBoundary>
+      <group name="WaiterTray" ref={tray} visible={false}>
+        {trip && (
+          <>
+            <TrayCarry n={trip.plates.length} />
+            <TripPlates trip={trip} />
+          </>
+        )}
+      </group>
     </group>
   );
 }
@@ -1071,7 +1234,9 @@ export default function DiningRoom() {
       <FarWall venue={venue} />
       <BackdropBar />
       <DiningDressing />
-      <Waiter />
+      {/* relay only: the room leg's real waiter replaces the ambient
+          crossing loop — he serves what actually landed on the shelf */}
+      {HATCH_RELAY ? <RelayWaiter /> : <Waiter />}
       {/* ceiling wash warms as the room moves up — gold by the flagship */}
       <pointLight position={[0, 4.2, -8.2 + ROOM_SHIFT]} color={d.wash} intensity={d.washI} distance={14} />
       {/* window-side wash: the pass needs faces to read at 10m — it rides

@@ -32,12 +32,19 @@ import {
 import { clone as skeletonClone } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { useGame } from "../game/state";
 import { sfx } from "../game/sound";
-import { useReducedMotion, COPPER, PETROL } from "./artDirection";
-import { COMMIS_RUN, PICKUP_Z, tableTop } from "./restaurantLayout";
-import { PASS_Z } from "./artDirection";
-import { LIVING_PASS } from "./livingPass";
+import { useReducedMotion, COPPER, PASS_Z, PETROL } from "./artDirection";
+import {
+  COMMIS_RUN,
+  PICKUP_Z,
+  RELAY_PICKUP,
+  RELAY_SHELF,
+  RELAY_X,
+  tableTop,
+} from "./restaurantLayout";
+import { HATCH_RELAY, LIVING_PASS } from "./livingPass";
 import { sampleTrip, type Trip } from "../game/delivery";
 import { applyStandbySway } from "./idleLoops";
+import { createReach } from "./reach";
 import { PortraitHead } from "./IllustratedCook";
 import FoodModel from "./FoodModel";
 import commisURL from "../../assets/meshy/commis-pilot/runtime-commis.glb?url";
@@ -128,7 +135,12 @@ export function TripPlates({ trip }: { trip: Trip }) {
       {trip.plates.slice(0, 4).map((p, i, arr) => {
         // a lone plate rides centred; a table's worth spreads on the 2x2
         const px = arr.length === 1 ? 0 : (i % 2 - 0.5) * 0.3;
-        const pz = arr.length === 1 ? 0 : (Math.floor(i / 2) - 0.5) * 0.3;
+        // under the relay a pair rides as one row centred in z — the shelf
+        // and the waiter's board present plates across, not as a 2x2
+        const pz =
+          arr.length === 1 || (HATCH_RELAY && arr.length === 2)
+            ? 0
+            : (Math.floor(i / 2) - 0.5) * 0.3;
         return (
           <group key={p.ticketId} position={[px, 0, pz]}>
             {/* small cream ceramic, gold band — reads as service, not prep */}
@@ -193,8 +205,12 @@ export default function CommisRunner() {
   const gltf = useGLTF(commisURL);
   // the carried payload is the ACTIVE trip in the delivery FIFO — the only
   // source in both build modes; a newer serve or the bread basket can never
-  // swap what is visibly in his hands
-  const trip = useGame((s) => s.delivery.active);
+  // swap what is visibly in his hands. Under the relay the handed-off trip
+  // stays active through his return walk — but its plates belong to the
+  // shelf now, so they leave his tray at the handoff.
+  const trip = useGame((s) =>
+    s.delivery.active?.handedAt == null ? s.delivery.active : null,
+  );
   const reduced = useReducedMotion();
   const root = useRef<Group>(null);
 
@@ -253,7 +269,25 @@ export default function CommisRunner() {
     actions.get("Ready")!.reset().play();
     mixer.update(0);
     scene.updateMatrixWorld(true);
-    return { scene, socket, spine1, spine2, tray, mixer, actions, ownedMaterials: owned };
+    // relay only: a reach rig per arm, aimed at the tray's real payload —
+    // the stock carry pose leaves both hands in the air either side of it
+    const hands = HATCH_RELAY
+      ? ["Left", "Right"].flatMap((side) => {
+          const arm = findBone(scene, `mixamorig${side}Arm`);
+          const fore = findBone(scene, `mixamorig${side}ForeArm`);
+          const hand = findBone(scene, `mixamorig${side}Hand`);
+          return arm && fore && hand
+            ? [
+                {
+                  reach: createReach(arm, fore, hand),
+                  side: side === "Left" ? 1 : -1,
+                  target: new Vector3(),
+                },
+              ]
+            : [];
+        })
+      : [];
+    return { scene, socket, spine1, spine2, tray, mixer, actions, hands, ownedMaterials: owned };
   }, [gltf]);
 
   const st = useRef<{
@@ -297,6 +331,8 @@ export default function CommisRunner() {
     if (!g) return;
     const R = st.current;
     const step = s.paused ? 0 : Math.min(dt, 0.05);
+    // rewind the reaches before the mixer writes this frame
+    for (const { reach } of rig.hands) reach.restore();
     rig.mixer.update(step);
 
     const play = (name: string) => {
@@ -351,7 +387,9 @@ export default function CommisRunner() {
       // at rest he holds at his spot, facing the pass — never off-frame
       g.visible = true;
       if (LIVING_PASS) {
-        g.position.set(PICKUP_X, 0, PICKUP_Z);
+        // under the relay his stand is the relay pickup on the bench lane
+        if (HATCH_RELAY) g.position.set(RELAY_PICKUP[0], 0, RELAY_PICKUP[2]);
+        else g.position.set(PICKUP_X, 0, PICKUP_Z);
         dampYaw(0);
       } else {
         R.life += step;
@@ -384,7 +422,7 @@ export default function CommisRunner() {
     play(want);
     if (sm.phase === "lift" && !R.lifted) {
       R.lifted = true;
-      sfx("clatter", { pan: PICKUP_X / 8, vol: 0.8 });
+      sfx("clatter", { pan: (HATCH_RELAY ? RELAY_X : PICKUP_X) / 8, vol: 0.8 });
     }
     if (want === "Carry" || want === "Walking")
       stride(0.42, want === "Carry" ? 0.7 : 0.45);
@@ -446,9 +484,10 @@ export default function CommisRunner() {
     // the plates the room keeps are the same TripPlates, no pop
     if (LIVING_PASS && (sm.phase === "place" || sm.phase === "release")) {
       const seat = trip.table - 10;
-      if (seat >= 0 && seat <= 4) {
-        const top = tableTop(seat);
-        tp.current.set(top[0], top[1] + 0.01, top[2]);
+      if (trip.leg === "kitchen" || (seat >= 0 && seat <= 4)) {
+        // the kitchen leg sets down on the hatch shelf, not a table
+        const top = trip.leg === "kitchen" ? RELAY_SHELF : tableTop(seat);
+        tp.current.set(top[0], top[1] + (trip.leg === "kitchen" ? 0 : 0.01), top[2]);
         rig.tray.parent?.worldToLocal(tp.current);
         rig.tray.position
           .set(0.007, -0.204, 0.17)
@@ -461,7 +500,7 @@ export default function CommisRunner() {
     // through the floor
     if (foodRef.current) {
       if (sm.phase === "lift") {
-        tp.current.set(PICKUP_X, 1.18, PASS_Z - 0.25);
+        tp.current.set(HATCH_RELAY ? RELAY_X : PICKUP_X, 1.18, PASS_Z - 0.25);
         rig.tray.worldToLocal(tp.current);
         foodRef.current.position.copy(tp.current).multiplyScalar(1 - sm.progress);
       } else {
@@ -470,6 +509,18 @@ export default function CommisRunner() {
     }
     if (foodRef.current) foodRef.current.visible = !R.carrying;
     if (cleanRef.current) cleanRef.current.visible = R.carrying;
+    // relay kitchen leg: keep his hands on the tray edges — the stock
+    // carry pose leaves them wide of a single board
+    if (carrying && foodRef.current && trip.leg === "kitchen") {
+      const yaw = g.rotation.y;
+      for (const { reach, side, target } of rig.hands) {
+        foodRef.current.getWorldPosition(target);
+        target.x += side * 0.15 * Math.cos(yaw);
+        target.z -= side * 0.15 * Math.sin(yaw);
+        target.y -= 0.055;
+        reach.aim(target, 1);
+      }
+    }
   });
 
   if (reduced) return null;
@@ -497,6 +548,34 @@ export default function CommisRunner() {
           </group>
         </>,
         rig.tray
+      )}
+    </group>
+  );
+}
+
+/** The drop shelf under the hatch: a fixed bench slab where the kitchen leg
+ *  stages the real trip for the waiter's pickup — the staged tray is the
+ *  same TripPlates, so the payload never teleports or duplicates. Relay
+ *  only; mounted as a world sibling, not merged into the static bench. */
+export function HatchShelf() {
+  const trip = useGame((s) =>
+    s.phase === "service" ? s.delivery.relay?.shelf : null,
+  );
+  return (
+    <group name="HatchShelf" position={RELAY_SHELF}>
+      <mesh position={[0, -0.05, 0]} receiveShadow>
+        <boxGeometry args={[0.84, 0.04, 0.71]} />
+        <meshStandardMaterial color={PETROL} roughness={0.65} />
+      </mesh>
+      <mesh position={[0, -0.05, 0.355]}>
+        <boxGeometry args={[0.84, 0.027, 0.012]} />
+        <meshStandardMaterial color={COPPER} metalness={0.6} roughness={0.38} />
+      </mesh>
+      {trip && (
+        <group name="StagedTray">
+          <TrayCarry n={trip.plates.length} />
+          <TripPlates trip={trip} />
+        </group>
       )}
     </group>
   );

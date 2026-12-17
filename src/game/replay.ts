@@ -109,6 +109,8 @@ export interface ReplaySnapshot {
       activeTripId: number | null;
       landedAt: number | null;
       reaction: string | null;
+      /** hatch relay only: which leg currently owns the tracked plate */
+      leg?: "table" | "shelf" | "kitchen" | "room" | "queued";
     };
   } | null;
 }
@@ -151,19 +153,32 @@ function snapshotOf(
   const trackedTrip =
     trackTicketId !== undefined
       ? (landed?.trip ??
-        [s.delivery.active, ...s.delivery.pending].find((t) =>
+        [
+          s.delivery.relay?.waiter,
+          s.delivery.relay?.shelf,
+          s.delivery.active,
+          ...s.delivery.pending,
+        ].find((t) =>
           t?.plates.some((p) => p.ticketId === trackTicketId),
         ) ??
         null)
       : null;
+  // a shelved kitchen leg is no longer carried — only the waiter, or an
+  // active trip that hasn't handed off yet, counts as in-flight
   const carrying =
-    s.delivery.active &&
-    s.delivery.active.plates.some((p) => p.ticketId === trackTicketId)
-      ? s.delivery.active
+    [s.delivery.relay?.waiter, s.delivery.active].find(
+      (t) =>
+        t &&
+        (t.leg !== "kitchen" || t.handedAt == null) &&
+        t.plates.some((p) => p.ticketId === trackTicketId),
+    ) ?? null;
+  const onShelf =
+    trackedTrip != null && s.delivery.relay?.shelf?.id === trackedTrip.id;
+  const carryingPhase = onShelf
+    ? "shelf"
+    : carrying
+      ? sampleTrip(carrying, s.serviceTime).phase
       : null;
-  const carryingPhase = carrying
-    ? sampleTrip(carrying, s.serviceTime).phase
-    : null;
   const trackedPlate = trackedTrip?.plates.find(
     (p) => p.ticketId === trackTicketId,
   );
@@ -234,6 +249,15 @@ function snapshotOf(
                   landed && trackedPlate && s.serviceTime >= landed.at + 1.5
                     ? bandOf(trackedPlate.quality)
                     : null,
+                ...(s.delivery.relay
+                  ? {
+                      leg: landed
+                        ? ("table" as const)
+                        : onShelf
+                          ? ("shelf" as const)
+                          : (carrying?.leg ?? ("queued" as const)),
+                    }
+                  : {}),
               },
             }
           : null

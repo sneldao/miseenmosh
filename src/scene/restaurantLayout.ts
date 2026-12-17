@@ -11,7 +11,7 @@
  *  Plan source: docs/living-pass-plan.md, LP0 "Build a working floor".
  */
 import { LINE_SHIFT, PASS_Z, STATION_X } from "./artDirection";
-import { LIVING_PASS } from "./livingPass";
+import { HATCH_RELAY, LIVING_PASS } from "./livingPass";
 
 export type Vec3 = [number, number, number];
 
@@ -125,10 +125,12 @@ export const STANCE_VIEWS: Record<"sauce" | "sinks" | "room" | "pass", StanceVie
   },
   room: LIVING_PASS
     ? {
-        pos: [2.28, 1.75, -6.02],
+        // under the relay the waiter's stand is on the aisle line — the
+        // room camera steps forward so it is not standing in his lane
+        pos: [HATCH_RELAY ? 2.55 : 2.28, 1.75, HATCH_RELAY ? -5.34 : -6.02],
         look: [2.5, 1.01, -8.7],
         fov: 38,
-        body: [2.28, -9.02],
+        body: [HATCH_RELAY ? 2.55 : 2.28, HATCH_RELAY ? -8.34 : -9.02],
       }
     : {
         pos: [1.2, 1.9, -3.2],
@@ -148,10 +150,10 @@ export const STANCE_VIEWS: Record<"sauce" | "sinks" | "room" | "pass", StanceVie
 /* The dining room (beyond the hatch, negative z)                      */
 /* ------------------------------------------------------------------ */
 
-/** The dining room the delivery route serves: the simulation always routes
- *  through the shifted room (one path, one timing table, both build modes) —
- *  only the renderers differ. SERVICE_ROOM_SHIFT is the sim's room shift;
- *  ROOM_SHIFT is what this build actually draws. */
+/** The dining room the delivery route serves: the simulation routes through
+ *  the shifted room (the door path or the relay's two legs, one timing table
+ *  each, both build modes) — only the renderers differ. SERVICE_ROOM_SHIFT
+ *  is the sim's room shift; ROOM_SHIFT is what this build actually draws. */
 export const SERVICE_ROOM_SHIFT = -2.08;
 export const ROOM_SHIFT = LIVING_PASS ? SERVICE_ROOM_SHIFT : 0;
 
@@ -188,6 +190,14 @@ export const SERVICE_DOOR_X = 6.25;
 export const SERVICE_DOOR_Z = -5.0;
 export const FRONT_AISLE_Z = -5.94;
 export const PICKUP_Z = -0.15;
+/** Packet F hatch relay: the kitchen leg drops at a scaled bench under the
+ *  hatch; the room leg runs from the waiter's aisle stand to the seat. */
+export const RELAY_X = 1.8;
+export const RELAY_PICKUP: Vec3 = [RELAY_X, 0, PICKUP_Z];
+export const RELAY_DROP: Vec3 = [RELAY_X, 0, -4.14];
+export const RELAY_SHELF: Vec3 = [RELAY_X, 1.14, -4.95];
+export const RELAY_WAITER: Vec3 = [RELAY_X, 0.26, FRONT_AISLE_Z];
+export const RELAY_BENCH_SCALE = 0.7;
 /** The hatch the runners cross to reach the room (the "through" lane depth). */
 export const HATCH_Z = -1.35;
 

@@ -6,6 +6,7 @@ import livingPassSaveGolden from "../../film/replays/living-pass-save.snapshots.
 import livingPassMiss from "../../film/replays/living-pass-miss.json";
 import livingPassMissGolden from "../../film/replays/living-pass-miss.snapshots.json";
 import type { ReplayScene } from "./replay";
+import { HATCH_RELAY } from "../scene/livingPass";
 
 vi.mock("./sound", () => ({
   sfx: vi.fn(),
@@ -154,7 +155,24 @@ describe("deterministic replay stepper", () => {
       const snaps = replay
         .createReplayPlayer(useGame, scene as unknown as ReplayScene)
         .run();
-      expect(snaps).toEqual(golden.snapshots);
+      // The film files pin the door route. The relay only changes the
+      // tracked journey, never the judgment, recipient or plate itself.
+      const saved = scene === livingPassSave;
+      const expected = golden.snapshots.map((beat) => {
+        if (!HATCH_RELAY || !beat.delivery) return beat;
+        const carried = ["lift", "carry"].includes(beat.delivery.tracked.phase ?? "");
+        const tracked = carried
+          ? { ...beat.delivery.tracked, leg: "kitchen" }
+          : {
+              leg: "table",
+              phase: null,
+              activeTripId: null,
+              landedAt: saved ? 9.392 : 13.492,
+              reaction: saved ? "nectar" : "fine",
+            };
+        return { ...beat, delivery: { ...beat.delivery, tracked } };
+      });
+      expect(snaps).toEqual(expected);
     }
   });
 
@@ -421,15 +439,28 @@ describe("sauce cue stamp (LP2)", () => {
     expect(s.delivery.active?.id).toBe(active.id);
     expect(s.delivery.arrivals).toHaveLength(0);
     useGame.setState({ paused: false });
-    // resume: run the trip to completion, the bread trip then activates
-    const { tripDuration } = await import("./delivery");
+    // resume: run the carried trip to completion — under the relay `done`
+    // is the KITCHEN leg's return, and bread lifts as the next kitchen leg
+    // while the waiter is still walking the room
+    const { tripDuration, setDownAfter } = await import("./delivery");
     const done = (active.startedAt ?? active.at) + tripDuration(active);
     for (let t = s.serviceTime; t < done + 0.2; t += 0.1)
       useGame.getState().tick(0.1);
     s = useGame.getState();
-    expect(s.delivery.arrivals).toHaveLength(1);
-    expect(s.delivery.arrivals[0].trip.plates[0].ticketId).toBe(1);
     expect(s.delivery.active?.kind).toBe("bread");
+    if (HATCH_RELAY) {
+      // the table arrival lands on the waiter's own set-down, not on the
+      // kitchen leg's completion
+      const waiter = s.delivery.relay?.waiter;
+      expect(waiter?.plates.some((p) => p.ticketId === 1)).toBe(true);
+      expect(s.delivery.arrivals).toHaveLength(0); // the room leg is still walking
+      const landed = waiter!.startedAt! + setDownAfter(waiter!);
+      for (let t = s.serviceTime; t < landed + 0.1; t += 0.1)
+        useGame.getState().tick(0.1);
+      s = useGame.getState();
+    }
+    expect(s.delivery.arrivals).toHaveLength(1); // exactly one arrival, never reappended
+    expect(s.delivery.arrivals[0].trip.plates[0].ticketId).toBe(1);
     // restart clears every trace of both trips
     useGame.setState({ phase: "briefing" });
     useGame.getState().startService(9003);

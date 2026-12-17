@@ -15,7 +15,7 @@ import { useFrame } from "@react-three/fiber";
 import { CanvasTexture, Group, SRGBColorSpace } from "three";
 import { useGame } from "../../game/state";
 import { sfx } from "../../game/sound";
-import { LIVING_PASS } from "../livingPass";
+import { HATCH_RELAY, LIVING_PASS } from "../livingPass";
 import { COPPER, INK, LINE_SHIFT, MUSTARD, PETROL, signTexture, useReducedMotion } from "../artDirection";
 import GrillLine from "./GrillLine";
 import SteamField, { STEAM } from "./Steam";
@@ -39,7 +39,7 @@ function Oven() {
     s.tickets.some((t) => t.station === 2 && t.state === "plating" && t.dish === "Soufflé (weeping)")
   );
   return (
-    <group position={[1.75, 0, -4.4]}>
+    <group position={HATCH_RELAY ? [4.92, 0, -4.96] : [1.75, 0, -4.4]}>
       {/* real generated range: baked PBR professional stove replaces the
           procedural carcass */}
       <PropBoundary fallback={null}>

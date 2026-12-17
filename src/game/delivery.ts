@@ -24,6 +24,9 @@ import {
   SERVICE_ROOM_SHIFT,
   FRONT_AISLE_Z,
   PICKUP_Z,
+  RELAY_DROP,
+  RELAY_PICKUP,
+  RELAY_WAITER,
   SEAT_ANCHORS,
   SERVICE_DOOR_X,
   SERVICE_DOOR_Z,
@@ -173,6 +176,11 @@ export interface Trip {
   /** serviceTime the trip actually left the pass — latched on activation
    *  only; a queued trip keeps at so its wait is honest, not invisible */
   startedAt?: number;
+  /** hatch relay: which runner carries this trip — the kitchen leg ends on
+   *  the shelf, the room leg ends at the table. Plain trips leave it unset. */
+  leg?: "kitchen" | "room";
+  /** serviceTime the kitchen leg shelved the tray — latches the handoff */
+  handedAt?: number;
   table: number;
   guestId: number;
   kind: "course" | "bread";
@@ -198,11 +206,20 @@ export interface DeliveryState {
   pending: readonly Trip[];
   /** set-downs so far this service — the delivery history */
   arrivals: readonly Arrival[];
+  /** hatch relay: the single shelf slot under the hatch and the room
+   *  waiter's current leg — only present when the relay flag is on */
+  relay?: { shelf: Trip | null; waiter: Trip | null };
   nextId: number;
 }
 
-export function emptyDelivery(): DeliveryState {
-  return { active: null, pending: [], arrivals: [], nextId: 1 };
+export function emptyDelivery(relay = false): DeliveryState {
+  return {
+    active: null,
+    pending: [],
+    arrivals: [],
+    ...(relay ? { relay: { shelf: null, waiter: null } } : {}),
+    nextId: 1,
+  };
 }
 
 /** a trip that cannot land honestly — no seat anchor, or no resolved
@@ -211,25 +228,31 @@ function tripDeliverable(trip: Trip): boolean {
   return trip.guestId >= 0 && seatForTable(trip.table) !== null;
 }
 
-/** total trip time from activation to the return walk finishing at the pass */
-/** Seconds from activation until the plates land on the table — the moment
- *  an arrival is recorded, well before the runner walks back. */
+/** Seconds from activation until the plates are set down — the moment an
+ *  arrival is recorded, well before the runner walks back. Under the relay
+ *  the deposit differs per leg: the kitchen leg lands on the hatch shelf
+ *  (no arrival), the room leg lands on the table (the arrival). */
 export function setDownAfter(trip: Trip): number {
+  const b = beats(trip);
   return (
-    LIFT_SECONDS +
-    tripPath(trip.table, COMMIS_RUN.pickupX).length / carrySpeed +
-    PLACE_SECONDS
+    b.lift +
+    tripPath(trip.table, COMMIS_RUN.pickupX, trip.leg).length / carrySpeed +
+    b.place
   );
 }
 
+/** total leg time from activation to the return walk finishing at its
+ *  start — the pass pickup for single/kitchen legs, the aisle stand for
+ *  the room leg */
 export function tripDuration(trip: Trip): number {
-  const path = tripPath(trip.table, COMMIS_RUN.pickupX);
+  const path = tripPath(trip.table, COMMIS_RUN.pickupX, trip.leg);
   if (path.dense.length === 0) return 0;
+  const b = beats(trip);
   return (
-    LIFT_SECONDS +
+    b.lift +
     path.length / carrySpeed +
-    PLACE_SECONDS +
-    RELEASE_SECONDS +
+    b.place +
+    b.release +
     path.length / walkSpeed
   );
 }
@@ -255,6 +278,13 @@ export function enqueueDelivery(state: DeliveryState, dispatch: Dispatch): Deliv
     }
   }
   if (created.length === 0) return { ...state, nextId };
+  // hatch relay: park every created trip in the FIFO — advanceRelay reserves
+  // the single shelf slot before it lifts anything off the pass
+  if (state.relay)
+    return advanceDelivery(
+      { ...state, nextId, pending: [...state.pending, ...created] },
+      dispatch.at,
+    );
   if (!state.active) {
     const [first, ...rest] = created;
     return {
@@ -272,6 +302,7 @@ export function enqueueDelivery(state: DeliveryState, dispatch: Dispatch): Deliv
  *  pending trip activates with startedAt = now. Pure — same state back when
  *  nothing changed, so a quiet tick keeps references stable. */
 export function advanceDelivery(state: DeliveryState, now: number): DeliveryState {
+  if (state.relay) return advanceRelay(state, now);
   let { active, pending, arrivals } = state;
   let changed = false;
   for (;;) {
@@ -303,6 +334,76 @@ export function advanceDelivery(state: DeliveryState, now: number): DeliveryStat
   return changed ? { ...state, active, pending, arrivals } : state;
 }
 
+/** the dwell between the kitchen leg shelving a tray and the room waiter
+ *  lifting it — a beat of stillness, not an instant teleport */
+export const SHELF_DWELL = 0.4;
+
+/** Two-leg relay: `active` is the kitchen runner (pass -> shelf under the
+ *  hatch); `relay.waiter` is the room leg (aisle stand -> table). The shelf
+ *  holds exactly one tray; a kitchen lift is only taken when the shelf is
+ *  free, so a waiting dish is never overwritten. Arrivals only record on
+ *  the room leg's set-down — the kitchen leg never lands at a table. */
+function advanceRelay(state: DeliveryState, now: number): DeliveryState {
+  let { active, pending, arrivals } = state;
+  const relay = state.relay!;
+  let { waiter, shelf } = relay;
+  if (waiter) {
+    const start = waiter.startedAt!;
+    const landed = start + setDownAfter(waiter);
+    if (now >= landed && arrivals.at(-1)?.trip.id !== waiter.id)
+      arrivals = [...arrivals, { trip: waiter, at: landed }];
+    if (now >= start + tripDuration(waiter)) waiter = null;
+  }
+  if (active) {
+    const start = active.startedAt!;
+    const handedAt = start + setDownAfter(active);
+    if (active.handedAt == null && now >= handedAt) {
+      active = { ...active, handedAt };
+      shelf = active;
+    }
+    if (now >= start + tripDuration(active)) active = null;
+  }
+  if (!waiter && shelf && now >= shelf.handedAt! + SHELF_DWELL) {
+    waiter = { ...shelf, leg: "room", startedAt: now };
+    shelf = null;
+  }
+  // Reserve the only shelf slot before a kitchen lift, never overwrite a waiting dish.
+  while (!active && !shelf && pending.length) {
+    const next = pending[0];
+    pending = pending.slice(1);
+    if (tripDeliverable(next)) active = { ...next, leg: "kitchen", startedAt: now };
+  }
+  if (
+    active === state.active &&
+    pending === state.pending &&
+    arrivals === state.arrivals &&
+    shelf === relay.shelf &&
+    waiter === relay.waiter
+  )
+    return state;
+  return {
+    ...state,
+    active,
+    pending,
+    arrivals,
+    relay:
+      shelf === relay.shelf && waiter === relay.waiter ? relay : { shelf, waiter },
+  };
+}
+
+/** The trip the camera should look at next: the waiter in the room first,
+ *  then a shelved tray, then a kitchen leg still carrying (not yet shelved),
+ *  then the queue head. */
+export function nextDelivery(s: DeliveryState): Trip | null {
+  return (
+    s.relay?.waiter ??
+    s.relay?.shelf ??
+    (s.active?.handedAt == null ? s.active : null) ??
+    s.pending[0] ??
+    null
+  );
+}
+
 /* ------------------------------------------------------------------ */
 /* sampleTrip — phase, pose, tray, destination from service time      */
 /* ------------------------------------------------------------------ */
@@ -327,20 +428,25 @@ export interface TripSample {
 /** gait speeds, matched to the runners' clips (CommisRunner) */
 export const TRIP_WALK_SPEED = 2.6;
 export const TRIP_CARRY_SPEED = 2.2;
-/** Living Pass: a brisk single runner on the authored door route. */
 
-
-// one route, one timing table: the simulation always walks the authored
-// service-door path at the brisk-service speeds, whatever the renderer draws
+// gait speeds are shared across every route — single-runner door path and
+// both relay legs alike; the renderers only differ, never the simulation
 export const carrySpeed = TRIP_CARRY_SPEED;
 export const walkSpeed = TRIP_WALK_SPEED;
-const LIFT_SECONDS = 0.6;
-const PLACE_SECONDS = 0.8;
-const RELEASE_SECONDS = 0.4;
+/** phase beats per leg: the authored single runner keeps the original
+ *  timing; the relay's kitchen and room legs are snappier — two runners
+ *  hand a tray across the hatch instead of one walking the full route. */
+const SINGLE = { lift: 0.6, place: 0.8, release: 0.4 };
+const KITCHEN = { lift: 0.35, place: 0.4, release: 0.15 };
+const ROOM = { lift: 0.35, place: 0.6, release: 0.2 };
+function beats(trip: Trip) {
+  return trip.leg === "kitchen" ? KITCHEN : trip.leg === "room" ? ROOM : SINGLE;
+}
 
-/** authored waypoints for one trip: pass pickup -> hatch -> waiter aisle
- *  behind the seat row -> the table edge. Turn arcs: corners are cut with a
- *  quadratic blend over CORNER_RADIUS. */
+/** authored waypoints for one trip leg. Plain trips run pass pickup ->
+ *  hatch -> waiter aisle behind the seat row -> the table edge; relay legs
+ *  run pass -> drop shelf (kitchen) and shelf stand -> table edge (room).
+ *  Turn arcs: corners are cut with a quadratic blend over CORNER_RADIUS. */
 const CORNER_RADIUS = 0.3;
 
 /** table number -> seat anchor, from the room's actual layout. Tables 10..14
@@ -354,10 +460,28 @@ export function seatForTable(table: number): [number, number] | null {
   return [x, z - ROOM_SHIFT + SERVICE_ROOM_SHIFT];
 }
 
-function tripWaypoints(table: number, pickupX: number): { pts: Vec3[]; seat: [number, number]; missingSocket: boolean } {
+function tripWaypoints(
+  table: number,
+  pickupX: number,
+  leg?: Trip["leg"],
+): { pts: Vec3[]; seat: [number, number]; missingSocket: boolean } {
   const seat = seatForTable(table);
   if (!seat) return { pts: [], seat: [0, 0], missingSocket: true };
-  // the authored single-runner route — the only path the simulation knows:
+  // hatch relay legs: the kitchen runner only reaches the drop bench under
+  // the hatch; the room waiter lifts from the aisle stand to the table edge
+  if (leg === "kitchen")
+    return { pts: [RELAY_PICKUP, RELAY_DROP], seat, missingSocket: false };
+  if (leg === "room")
+    return {
+      pts: [
+        RELAY_WAITER,
+        [seat[0] + 0.65, 0, FRONT_AISLE_Z],
+        [seat[0] + 0.55, 0, seat[1] + 1.57],
+      ],
+      seat,
+      missingSocket: false,
+    };
+  // the authored single-runner route — the only path a plain trip knows:
   // along the pass, out the service door, down the front aisle, up to the
   // table on the aisle side. Flag-off renderers reproject this progress onto
   // the old lane; the geometry below is the truth for both.
@@ -395,6 +519,11 @@ function arcPath(pts: Vec3[]): { dense: Vec3[]; length: number } {
     const c = pts[i + 1];
     const inLen = dist(a, b);
     const outLen = dist(b, c);
+    if (inLen < 1e-9 || outLen < 1e-9) {
+      // degenerate leg (relay waypoints can coincide): no arc to cut
+      pushLineTo(b);
+      continue;
+    }
     const r = Math.min(CORNER_RADIUS, inLen / 2, outLen / 2);
     const p0 = lerp(b, a, r / inLen); // r before the corner, on the incoming leg
     const p2 = lerp(b, c, r / outLen); // r past the corner, on the outgoing leg
@@ -454,11 +583,11 @@ const pathCache = new Map<
   string,
   { dense: Vec3[]; length: number; pts: Vec3[]; doorDist: number }
 >();
-function tripPath(table: number, pickupX: number) {
-  const key = `${table}:${pickupX}`;
+function tripPath(table: number, pickupX: number, leg?: Trip["leg"]) {
+  const key = `${table}:${pickupX}:${leg ?? ""}`;
   let hit = pathCache.get(key);
   if (!hit) {
-    const { pts, missingSocket } = tripWaypoints(table, pickupX);
+    const { pts, missingSocket } = tripWaypoints(table, pickupX, leg);
     if (missingSocket) {
       hit = { dense: [], length: 0, pts, doorDist: 0 };
     } else {
@@ -488,19 +617,28 @@ function tripPath(table: number, pickupX: number) {
  *  release, return — distance-matched gait, one visible owner at a time. */
 export function sampleTrip(trip: Trip, serviceTime: number): TripSample {
   const pickupX = COMMIS_RUN.pickupX;
-  const path = tripPath(trip.table, pickupX);
+  const path = tripPath(trip.table, pickupX, trip.leg);
   const seat = seatForTable(trip.table) ?? [0, 0];
   const base: Omit<TripSample, "phase" | "progress" | "pos" | "tray" | "yaw"> = {
     destination: { table: trip.table, guestId: trip.guestId, seat },
     missingSocket: path.dense.length === 0,
   };
   const pickupZ = PICKUP_Z;
-  const pickupPos: Vec3 = [pickupX, 0, pickupZ];
-  // pickup/lift face the pass (+z); place faces the table
-  const faceTableYaw = Math.atan2(
-    seat[0] - path.dense[path.dense.length - 1]?.[0] || 0,
-    seat[1] - path.dense[path.dense.length - 1]?.[2] || -1,
-  );
+  // a relay leg lifts where that leg starts: the drop-bench pickup for the
+  // kitchen leg, the waiter's aisle stand for the room leg
+  const pickupPos: Vec3 =
+    trip.leg && path.dense.length
+      ? [path.dense[0][0], floorY(path.dense[0][2]), path.dense[0][2]]
+      : [pickupX, 0, pickupZ];
+  // pickup/lift face the pass (+z); place faces the table — except the
+  // kitchen leg, which sets the tray down on the shelf facing the hatch
+  const faceTableYaw =
+    trip.leg === "kitchen"
+      ? Math.PI
+      : Math.atan2(
+          seat[0] - path.dense[path.dense.length - 1]?.[0] || 0,
+          seat[1] - path.dense[path.dense.length - 1]?.[2] || -1,
+        );
   if (base.missingSocket) {
     return {
       ...base,
@@ -511,24 +649,26 @@ export function sampleTrip(trip: Trip, serviceTime: number): TripSample {
       yaw: 0,
     };
   }
+  const b = beats(trip);
   const elapsed = Math.max(0, serviceTime - (trip.startedAt ?? trip.at));
   // lift is a pure vertical beat at the pickup point
-  if (elapsed < LIFT_SECONDS) {
+  if (elapsed < b.lift) {
     return {
       ...base,
       phase: "lift",
-      progress: elapsed / LIFT_SECONDS,
+      progress: elapsed / b.lift,
       pos: pickupPos,
-      tray: { y: (elapsed / LIFT_SECONDS) * 1.18, tilt: 0 },
+      tray: { y: (elapsed / b.lift) * 1.18, tilt: 0 },
       yaw: 0,
     };
   }
-  const carried = elapsed - LIFT_SECONDS;
+  const carried = elapsed - b.lift;
   const outDist = carried * carrySpeed;
   const outLen = path.length;
-  // the door/hatch crossing: measured from the dense path, not geometry guesses
-  const doorStart = path.doorDist - CORNER_RADIUS;
-  const doorEnd = path.doorDist + CORNER_RADIUS;
+  // the door/hatch crossing: measured from the dense path, not geometry
+  // guesses — relay legs never cross the door, so the beat is suppressed
+  const doorStart = trip.leg ? outLen : path.doorDist - CORNER_RADIUS;
+  const doorEnd = trip.leg ? outLen : path.doorDist + CORNER_RADIUS;
   if (outDist < doorStart) {
     const s = pointAtDistanceYaw(path.dense, outDist);
     return {
@@ -564,23 +704,23 @@ export function sampleTrip(trip: Trip, serviceTime: number): TripSample {
       yaw: s.yaw,
     };
   }
-  const atTable = elapsed - LIFT_SECONDS - outLen / carrySpeed;
+  const atTable = elapsed - b.lift - outLen / carrySpeed;
   const endS = pointAtDistanceYaw(path.dense, outLen);
-  if (atTable < PLACE_SECONDS) {
+  if (atTable < b.place) {
     return {
       ...base,
       phase: "place",
-      progress: atTable / PLACE_SECONDS,
+      progress: atTable / b.place,
       pos: endS.pos,
-      tray: { y: 1.18 - (atTable / PLACE_SECONDS) * 0.38, tilt: -0.4 * (atTable / PLACE_SECONDS) },
+      tray: { y: 1.18 - (atTable / b.place) * 0.38, tilt: -0.4 * (atTable / b.place) },
       yaw: faceTableYaw,
     };
   }
-  if (atTable < PLACE_SECONDS + RELEASE_SECONDS) {
+  if (atTable < b.place + b.release) {
     return {
       ...base,
       phase: "release",
-      progress: (atTable - PLACE_SECONDS) / RELEASE_SECONDS,
+      progress: (atTable - b.place) / b.release,
       pos: endS.pos,
       tray: { y: 0.8, tilt: 0 },
       yaw: faceTableYaw,
@@ -588,7 +728,7 @@ export function sampleTrip(trip: Trip, serviceTime: number): TripSample {
   }
   // return: walk back empty at walk speed — the same dense path read
   // backwards, so the return leg uses identical geometry (no reversed copy)
-  const backDist = (atTable - PLACE_SECONDS - RELEASE_SECONDS) * walkSpeed;
+  const backDist = (atTable - b.place - b.release) * walkSpeed;
   if (backDist < outLen) {
     const s = pointAtDistanceYaw(path.dense, outLen - backDist);
     return {
@@ -618,7 +758,7 @@ export const CROSSING_GAP_SECONDS = 1.2;
 export function crossingSlotAt(trip: Trip, index: number): number {
   // the real door crossing: measured path distance to the door line, on the
   // trip's own activation — not a dispatch-time guess
-  const path = tripPath(trip.table, COMMIS_RUN.pickupX);
-  return (trip.startedAt ?? trip.at) + LIFT_SECONDS + path.doorDist / carrySpeed + index * CROSSING_GAP_SECONDS;
+  const path = tripPath(trip.table, COMMIS_RUN.pickupX, trip.leg);
+  return (trip.startedAt ?? trip.at) + beats(trip).lift + path.doorDist / carrySpeed + index * CROSSING_GAP_SECONDS;
 }
 

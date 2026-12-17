@@ -50,6 +50,7 @@ import {
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { useGame } from "../game/state";
 import { useReducedMotion } from "./artDirection";
+import { HATCH_RELAY, LIVING_PASS } from "./livingPass";
 import { hash01 } from "./idleLoops";
 import {
   buildCrewArm,
@@ -85,7 +86,6 @@ interface WorkerSpec {
  * gaps at x ≈ ±1 and the two flanks score 83–100%. That is why these bodies
  * stand where they do.
  */
-import { LIVING_PASS } from "./livingPass";
 
 const WORKERS: WorkerSpec[] = [
   // the pot-wash bay, left flank. The sink table centre is (-6.0, -4.3), so he
@@ -420,8 +420,11 @@ function Walker({ spec }: { spec: WalkerSpec }) {
 
     // x is a sine, not a loop with a teleport: a body that turns round at the
     // end of the room slows, pivots and walks back. The turn is free.
-    const x = spec.reach * Math.sin(raw * spec.rate);
-    const vx = spec.reach * spec.rate * Math.cos(raw * spec.rate);
+    // Under the relay the hatch corridor owns the right side — walkers keep
+    // to the left portion of the floor.
+    const sweep = HATCH_RELAY ? 2.4 : spec.reach;
+    const x = sweep * Math.sin(raw * spec.rate) - (HATCH_RELAY ? 1.9 : 0);
+    const vx = sweep * spec.rate * Math.cos(raw * spec.rate);
     g.position.x = x;
 
     // face the way you are going, eased — the pivot happens where you are
