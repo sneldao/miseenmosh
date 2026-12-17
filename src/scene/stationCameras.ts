@@ -1,9 +1,9 @@
 import type { TakeoverKind } from "../game/takeover";
-import { LINE_SHIFT, STATION_X } from "./artDirection";
+import { STATION_X } from "./artDirection";
+import { COOK_Z } from "./restaurantLayout";
 
-/** The cook line's world z. Stations and cooks are built at local z ≈ -3.62
- *  inside the `line` group (KitchenScene), which rides LINE_SHIFT forward. */
-const COOK_Z = -3.62 + LINE_SHIFT;
+/** The cook line's world z comes from restaurantLayout (COOK_Z), which
+ *  resolves the `line` group's LINE_SHIFT parent transform once. */
 
 export interface StationCamera {
   station: number;

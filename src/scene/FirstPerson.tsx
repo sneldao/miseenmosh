@@ -22,9 +22,16 @@ import { impulseAmp } from "../game/cameraImpulse";
 import { gestureAt, gestureWeight } from "../game/gestures";
 import FoodModel from "./FoodModel";
 import PlateCorrection from "./PlateCorrection";
-import { INK, LINE_SHIFT, PASS_Z, useReducedMotion } from "./artDirection";
+import { INK, PASS_Z, useReducedMotion } from "./artDirection";
 import { canStartOrder } from "../game/culinary";
 import { takeoverCamera } from "./stationCameras";
+import {
+  INSPECT_CAM,
+  OPENING_FOCUS,
+  PASS_CAM,
+  PASS_EYE,
+  STANCE_VIEWS,
+} from "./restaurantLayout";
 
 /**
  * Phase 1 — the first-person pass.
@@ -34,14 +41,14 @@ import { takeoverCamera } from "./stationCameras";
  * hands, and clicks raycast from the centre of the screen instead of the
  * cursor. Menus keep the cinematic camera; service dollies in.
  */
-const EYE = 1.74;
+const EYE = PASS_EYE[1];
 /** The player's stance, and with it the whole service composition. The pass
  *  moved back and the line came forward (artDirection.LINE_SHIFT / PASS_Z),
  *  so the eye steps in from 3.6 to keep the counter a hand's reach away while
  *  the cooks grow from 94 px to ~131 px of a 520 px frame. Measured, not
  *  nudged: at 3.0 the outer station edges land at 87% of the frame width —
  *  the brigade fills the frame without clipping the end counters. */
-const STAND_Z = 3.0;
+const STAND_Z = PASS_EYE[2];
 const MENU_Y = 3.6;
 const MENU_Z = 7.3;
 const YAW_MAX = 1.15; // ~66° each way — the room, not a free-look camera
@@ -108,7 +115,7 @@ export default function FirstPerson() {
     fpPos: new Vector3(),
     camPos: new Vector3(),
     qMenu: new Quaternion(),
-    focusPos: new Vector3(-3.15, 2.1, -1.8 + LINE_SHIFT),
+    focusPos: new Vector3(...OPENING_FOCUS.pos),
     qFocus: new Quaternion(),
     inspectPos: new Vector3(0.55, 2.05, PASS_Z + 2.35),
     qInspect: new Quaternion(),
@@ -313,7 +320,7 @@ export default function FirstPerson() {
             (1 - Math.exp(-d * 3.5));
     sc.dummy.position.copy(sc.focusPos);
     // ...and it has to aim at where she stands now, not where she was built
-    sc.dummy.lookAt(-3.42, 1.5, -3.64 + LINE_SHIFT);
+    sc.dummy.lookAt(...OPENING_FOCUS.look);
     sc.qFocus.copy(sc.dummy.quaternion);
     sc.menuPos.lerp(sc.focusPos, introFocus.current);
     sc.qMenu.slerp(sc.qFocus, introFocus.current);
@@ -355,29 +362,13 @@ export default function FirstPerson() {
     sc.qFp.setFromEuler(sc.euler);
 
     // --- stance: the body walks the line; the pass loop only runs at home.
-    // measured against the built geometry: station 0 at x -3.6, the pot-wash
-    // bay at (-6.0, -4.3), the guests at z -6..-8 past the line.
+    // World-space anchors come from restaurantLayout — the sauce stance
+    // frames the centre cook (station 1), not the left station.
     const STANCE_VIEW = {
-      sauce: {
-        p: [-2.4, 2.2, 2.6] as const,
-        l: [-3.6, 1.1, 0.1] as const,
-        s: [-3.0, -1.5] as const,
-      },
-      sinks: {
-        p: [-3.6, 2.2, -0.6] as const,
-        l: [-6.0, 1.0, -4.0] as const,
-        s: [-4.6, -4.4] as const,
-      },
-      room: {
-        p: [1.2, 1.9, -3.2] as const,
-        l: [0.6, 1.2, -6.8] as const,
-        s: [1.6, -5.6] as const,
-      },
-      pass: {
-        p: [0, MENU_Y, MENU_Z] as const,
-        l: [0, 1.35, -1.4] as const,
-        s: [0, 0] as const,
-      },
+      sauce: { p: STANCE_VIEWS.sauce.pos, l: STANCE_VIEWS.sauce.look, s: STANCE_VIEWS.sauce.body },
+      sinks: { p: STANCE_VIEWS.sinks.pos, l: STANCE_VIEWS.sinks.look, s: STANCE_VIEWS.sinks.body },
+      room: { p: STANCE_VIEWS.room.pos, l: STANCE_VIEWS.room.look, s: STANCE_VIEWS.room.body },
+      pass: { p: PASS_CAM.pos, l: PASS_CAM.look, s: [0, 0] as [number, number] },
     };
     const stanceOn = s.phase === "service" && s.stance !== "pass" ? 1 : 0;
     stanceW.current = reduced

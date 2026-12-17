@@ -894,34 +894,34 @@ export default function KitchenScene() {
           <PropBoundary
             fallback={
               <>
-                <Station x={-3.6} index={0} />
-                <IllustratedCook cookId={0} x={-3.6} />
+                <Station x={STATION_X[0]} index={0} />
+                <IllustratedCook cookId={0} x={STATION_X[0]} />
               </>
             }
           >
             <Suspense
               fallback={
                 <>
-                  <Station x={-3.6} index={0} />
-                  <IllustratedCook cookId={0} x={-3.6} />
+                  <Station x={STATION_X[0]} index={0} />
+                  <IllustratedCook cookId={0} x={STATION_X[0]} />
                 </>
               }
             >
-              <PetraKitchen x={-3.6} onReady={setPetraReady} />
+              <PetraKitchen x={STATION_X[0]} onReady={setPetraReady} />
             </Suspense>
           </PropBoundary>
         ) : (
-          <IllustratedCook cookId={0} x={-3.6} />
+          <IllustratedCook cookId={0} x={STATION_X[0]} />
         )}
         {([1, 2] as const).map((i) =>
           booted ? (
-            <PropBoundary key={i} fallback={<IllustratedCook cookId={i} x={i === 1 ? 0 : 3.6} />}>
-              <Suspense fallback={<IllustratedCook cookId={i} x={i === 1 ? 0 : 3.6} />}>
-                <BrigadeKitchen index={i} x={i === 1 ? 0 : 3.6} onReady={brigadeReady(i)} />
+            <PropBoundary key={i} fallback={<IllustratedCook cookId={i} x={STATION_X[i]} />}>
+              <Suspense fallback={<IllustratedCook cookId={i} x={STATION_X[i]} />}>
+                <BrigadeKitchen index={i} x={STATION_X[i]} onReady={brigadeReady(i)} />
               </Suspense>
             </PropBoundary>
           ) : (
-            <IllustratedCook key={i} cookId={i} x={i === 1 ? 0 : 3.6} />
+            <IllustratedCook key={i} cookId={i} x={STATION_X[i]} />
           )
         )}
         <Plates petraReady={booted && petraReady} />

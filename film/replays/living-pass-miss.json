@@ -4,7 +4,7 @@
   "start": { "night": 2 },
   "steps": [
     { "t": 0.05, "kind": "action", "name": "plateToPass", "args": [1], "beat": "lamb-fired" },
-    { "t": 0.2, "kind": "press", "key": "m", "beat": "split-called" },
+    { "t": 0.2, "kind": "press", "key": "Shift", "beat": "split-called" },
     { "t": 7.2, "kind": "press", "key": "Shift", "beat": "split-expired" },
     { "t": 7.3, "kind": "press", "key": "Shift", "beat": "split-gone-out" },
     { "t": 8.2, "kind": "action", "name": "collectPlate", "args": [1] },

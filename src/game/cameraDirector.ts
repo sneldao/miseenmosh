@@ -14,6 +14,8 @@
  * 50 critic tell (notebook / inspect / phone — cut to the room)
  */
 
+import { INSPECT_CAM, OPENING_FOCUS, PASS_CAM, STANCE_VIEWS, stationAnchor } from "../scene/restaurantLayout";
+
 export type ShotName =
   "pass" | "stance" | "opening" | "inspect" | "brigade" | "critic";
 
@@ -51,31 +53,30 @@ export const HOLD_SECONDS = 2.0;
 const PASS: Shot = {
   name: "pass",
   priority: 0,
-  pos: [0, 3.6, 7.3],
-  look: [0, 1.35, -1.4],
-  fov: 40,
+  pos: [...PASS_CAM.pos],
+  look: [...PASS_CAM.look],
+  fov: PASS_CAM.fov,
   tween: 2.2,
 };
 
 const OPENING: Shot = {
   name: "opening",
   priority: 20,
-  pos: [-3.15, 2.1, -1.8],
-  look: [-3.42, 1.5, -3.64],
-  fov: 50,
+  pos: [...OPENING_FOCUS.pos],
+  look: [...OPENING_FOCUS.look],
+  fov: OPENING_FOCUS.fov,
   tween: 2.0,
 };
 
 const INSPECT: Shot = {
   name: "inspect",
   priority: 25,
-  pos: [0.55, 2.05, 4.55],
-  look: [0, 1.28, 2.2],
-  fov: 40,
+  pos: [...INSPECT_CAM.pos],
+  look: [...INSPECT_CAM.look],
+  fov: INSPECT_CAM.fov,
   tween: 5.0,
 };
 
-const STATION_X = [-3.6, 0, 3.6];
 export const DEAD_ZONE = 0.35;
 
 function brigadeShot(edgeStations?: number[]): Shot {
@@ -88,7 +89,7 @@ function brigadeShot(edgeStations?: number[]): Shot {
       fov: 45,
       tween: 4.5,
     };
-  const xs = edgeStations.map((s) => STATION_X[s] ?? 0);
+  const xs = edgeStations.map((s) => stationAnchor(s)[0]);
   const lo = Math.min(...xs);
   const hi = Math.max(...xs);
   const span = hi - lo;
@@ -121,33 +122,21 @@ function criticShot(table: number | null): Shot {
   };
 }
 
-const STANCE_POS: Record<DirectorSnapshot["stance"], Shot> = {
-  pass: PASS,
-  sauce: {
+const STANCE_POS: Record<DirectorSnapshot["stance"], Shot> = (
+  Object.keys(STANCE_VIEWS) as (keyof typeof STANCE_VIEWS)[]
+).reduce((acc, key) => {
+  const v = STANCE_VIEWS[key];
+  acc[key] = {
     name: "stance",
     priority: 15,
-    pos: [-2.4, 2.2, 2.6],
-    look: [-3.6, 1.1, 0.1],
-    fov: 42,
+    pos: [...v.pos],
+    look: [...v.look],
+    fov: v.fov,
     tween: 3.2,
-  },
-  sinks: {
-    name: "stance",
-    priority: 15,
-    pos: [-3.6, 2.2, -0.6],
-    look: [-6.0, 1.0, -4.0],
-    fov: 42,
-    tween: 3.2,
-  },
-  room: {
-    name: "stance",
-    priority: 15,
-    pos: [1.2, 1.9, -3.2],
-    look: [0.6, 1.2, -6.8],
-    fov: 42,
-    tween: 3.2,
-  },
-};
+  };
+  return acc;
+}, {} as Record<DirectorSnapshot["stance"], Shot>);
+STANCE_POS.pass = PASS;
 
 /** Pure priority select — no hold, no damping. The rig adds both. */
 export function selectShot(snap: DirectorSnapshot): Shot {

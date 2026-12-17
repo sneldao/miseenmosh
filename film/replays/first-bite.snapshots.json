@@ -12,6 +12,7 @@
       "tasteBand": null,
       "paused": false,
       "takeover": null,
+      "sauceOutcome": null,
       "ticket": {
         "id": 1,
         "dish": "Lamb sauce (missing)",
@@ -31,6 +32,7 @@
       "tasteBand": null,
       "paused": false,
       "takeover": null,
+      "sauceOutcome": null,
       "ticket": {
         "id": 1,
         "dish": "Lamb sauce (missing)",
@@ -50,6 +52,13 @@
       "tasteBand": null,
       "paused": false,
       "takeover": null,
+      "sauceOutcome": {
+        "night": 2,
+        "cookName": "DIMITRI",
+        "dish": "Lamb sauce (missing)",
+        "result": "saved",
+        "lesson": "first-sauce"
+      },
       "ticket": {
         "id": 1,
         "dish": "Lamb sauce (missing)",
@@ -69,6 +78,13 @@
       "tasteBand": null,
       "paused": false,
       "takeover": null,
+      "sauceOutcome": {
+        "night": 2,
+        "cookName": "DIMITRI",
+        "dish": "Lamb sauce (missing)",
+        "result": "saved",
+        "lesson": "first-sauce"
+      },
       "ticket": {
         "id": 2,
         "dish": "Beef Wellington",
@@ -80,6 +96,11 @@
       "delivery": {
         "id": 1,
         "table": 13,
+        "recipient": {
+          "id": 3,
+          "kind": "regulars",
+          "isCritic": false
+        },
         "plates": [
           {
             "dish": "Lamb sauce (missing)",
@@ -98,6 +119,13 @@
       "tasteBand": "nectar",
       "paused": true,
       "takeover": null,
+      "sauceOutcome": {
+        "night": 2,
+        "cookName": "DIMITRI",
+        "dish": "Lamb sauce (missing)",
+        "result": "saved",
+        "lesson": "first-sauce"
+      },
       "ticket": {
         "id": 2,
         "dish": "Beef Wellington",
@@ -109,6 +137,11 @@
       "delivery": {
         "id": 1,
         "table": 13,
+        "recipient": {
+          "id": 3,
+          "kind": "regulars",
+          "isCritic": false
+        },
         "plates": [
           {
             "dish": "Lamb sauce (missing)",
@@ -127,6 +160,13 @@
       "tasteBand": "nectar",
       "paused": false,
       "takeover": null,
+      "sauceOutcome": {
+        "night": 2,
+        "cookName": "DIMITRI",
+        "dish": "Lamb sauce (missing)",
+        "result": "saved",
+        "lesson": "first-sauce"
+      },
       "ticket": {
         "id": 2,
         "dish": "Beef Wellington",
@@ -138,6 +178,11 @@
       "delivery": {
         "id": 1,
         "table": 13,
+        "recipient": {
+          "id": 3,
+          "kind": "regulars",
+          "isCritic": false
+        },
         "plates": [
           {
             "dish": "Lamb sauce (missing)",
@@ -156,6 +201,13 @@
       "tasteBand": "nectar",
       "paused": false,
       "takeover": null,
+      "sauceOutcome": {
+        "night": 2,
+        "cookName": "DIMITRI",
+        "dish": "Lamb sauce (missing)",
+        "result": "saved",
+        "lesson": "first-sauce"
+      },
       "ticket": {
         "id": 2,
         "dish": "Beef Wellington",
@@ -167,6 +219,11 @@
       "delivery": {
         "id": 1,
         "table": 13,
+        "recipient": {
+          "id": 3,
+          "kind": "regulars",
+          "isCritic": false
+        },
         "plates": [
           {
             "dish": "Lamb sauce (missing)",
@@ -185,6 +242,13 @@
       "tasteBand": "nectar",
       "paused": false,
       "takeover": null,
+      "sauceOutcome": {
+        "night": 2,
+        "cookName": "DIMITRI",
+        "dish": "Lamb sauce (missing)",
+        "result": "saved",
+        "lesson": "first-sauce"
+      },
       "ticket": {
         "id": 2,
         "dish": "Beef Wellington",
@@ -196,6 +260,11 @@
       "delivery": {
         "id": 2,
         "table": 10,
+        "recipient": {
+          "id": 0,
+          "kind": "couple",
+          "isCritic": false
+        },
         "plates": [
           {
             "dish": "Beef Wellington",
@@ -214,6 +283,13 @@
       "tasteBand": "nectar",
       "paused": false,
       "takeover": null,
+      "sauceOutcome": {
+        "night": 2,
+        "cookName": "DIMITRI",
+        "dish": "Lamb sauce (missing)",
+        "result": "saved",
+        "lesson": "first-sauce"
+      },
       "ticket": {
         "id": 3,
         "dish": "Lamb sauce (missing)",
@@ -225,6 +301,11 @@
       "delivery": {
         "id": 2,
         "table": 10,
+        "recipient": {
+          "id": 0,
+          "kind": "couple",
+          "isCritic": false
+        },
         "plates": [
           {
             "dish": "Beef Wellington",
@@ -243,6 +324,13 @@
       "tasteBand": "nectar",
       "paused": false,
       "takeover": null,
+      "sauceOutcome": {
+        "night": 2,
+        "cookName": "DIMITRI",
+        "dish": "Lamb sauce (missing)",
+        "result": "saved",
+        "lesson": "first-sauce"
+      },
       "ticket": {
         "id": 6,
         "dish": "Beef Wellington",
@@ -254,6 +342,11 @@
       "delivery": {
         "id": 2,
         "table": 10,
+        "recipient": {
+          "id": 0,
+          "kind": "couple",
+          "isCritic": false
+        },
         "plates": [
           {
             "dish": "Beef Wellington",
@@ -272,6 +365,13 @@
       "tasteBand": "nectar",
       "paused": false,
       "takeover": null,
+      "sauceOutcome": {
+        "night": 2,
+        "cookName": "DIMITRI",
+        "dish": "Lamb sauce (missing)",
+        "result": "saved",
+        "lesson": "first-sauce"
+      },
       "ticket": {
         "id": 7,
         "dish": "Beef Wellington",
@@ -283,6 +383,11 @@
       "delivery": {
         "id": 2,
         "table": 10,
+        "recipient": {
+          "id": 0,
+          "kind": "couple",
+          "isCritic": false
+        },
         "plates": [
           {
             "dish": "Beef Wellington",
@@ -301,6 +406,13 @@
       "tasteBand": "nectar",
       "paused": false,
       "takeover": null,
+      "sauceOutcome": {
+        "night": 2,
+        "cookName": "DIMITRI",
+        "dish": "Lamb sauce (missing)",
+        "result": "saved",
+        "lesson": "first-sauce"
+      },
       "ticket": {
         "id": 8,
         "dish": "Beef Wellington",
@@ -312,6 +424,11 @@
       "delivery": {
         "id": 2,
         "table": 10,
+        "recipient": {
+          "id": 0,
+          "kind": "couple",
+          "isCritic": false
+        },
         "plates": [
           {
             "dish": "Beef Wellington",
@@ -330,6 +447,13 @@
       "tasteBand": "nectar",
       "paused": false,
       "takeover": null,
+      "sauceOutcome": {
+        "night": 2,
+        "cookName": "DIMITRI",
+        "dish": "Lamb sauce (missing)",
+        "result": "saved",
+        "lesson": "first-sauce"
+      },
       "ticket": {
         "id": 8,
         "dish": "Beef Wellington",
@@ -341,6 +465,11 @@
       "delivery": {
         "id": 3,
         "table": 14,
+        "recipient": {
+          "id": 4,
+          "kind": "critic",
+          "isCritic": true
+        },
         "plates": [
           {
             "dish": "Beef Wellington",
@@ -359,6 +488,13 @@
       "tasteBand": "horror",
       "paused": true,
       "takeover": null,
+      "sauceOutcome": {
+        "night": 2,
+        "cookName": "DIMITRI",
+        "dish": "Lamb sauce (missing)",
+        "result": "saved",
+        "lesson": "first-sauce"
+      },
       "ticket": {
         "id": 8,
         "dish": "Beef Wellington",
@@ -370,6 +506,11 @@
       "delivery": {
         "id": 3,
         "table": 14,
+        "recipient": {
+          "id": 4,
+          "kind": "critic",
+          "isCritic": true
+        },
         "plates": [
           {
             "dish": "Beef Wellington",
@@ -388,6 +529,13 @@
       "tasteBand": "horror",
       "paused": false,
       "takeover": null,
+      "sauceOutcome": {
+        "night": 2,
+        "cookName": "DIMITRI",
+        "dish": "Lamb sauce (missing)",
+        "result": "saved",
+        "lesson": "first-sauce"
+      },
       "ticket": {
         "id": 8,
         "dish": "Beef Wellington",
@@ -399,6 +547,11 @@
       "delivery": {
         "id": 3,
         "table": 14,
+        "recipient": {
+          "id": 4,
+          "kind": "critic",
+          "isCritic": true
+        },
         "plates": [
           {
             "dish": "Beef Wellington",
@@ -413,14 +566,14 @@
     "taste-delight": {
       "calls": 433,
       "triangles": 1976807,
-      "submitCpuMs": 5.5,
-      "intervalMs": 1336.5
+      "submitCpuMs": 7.6,
+      "intervalMs": 1320.4
     },
     "taste-horror": {
       "calls": 465,
       "triangles": 2021545,
-      "submitCpuMs": 5.6,
-      "intervalMs": 1381
+      "submitCpuMs": 5.5,
+      "intervalMs": 1329.3
     }
   }
 }

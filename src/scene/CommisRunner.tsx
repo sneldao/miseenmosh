@@ -31,6 +31,7 @@ import { clone as skeletonClone } from "three/examples/jsm/utils/SkeletonUtils.j
 import { useGame } from "../game/state";
 import { sfx } from "../game/sound";
 import { useReducedMotion, COPPER } from "./artDirection";
+import { COMMIS_RUN } from "./restaurantLayout";
 import { applyStandbySway } from "./idleLoops";
 import { PortraitHead } from "./IllustratedCook";
 import FoodModel from "./FoodModel";
@@ -40,23 +41,14 @@ const IVORY = "#f2ead6";
 
 /** The pass run: pickup end near the kitchen line, exit toward the dining
  *  room's right edge, standby spot just inside frame. */
-const PICKUP_X = 1.0;
-const STANDBY_X = 3.3;
-const EXIT_X = 9.6;
+const { pickupX: PICKUP_X, standbyX: STANDBY_X, exitX: EXIT_X } = COMMIS_RUN;
 /** Traffic lanes — the run is a path through the room, not a rail at one
  *  depth. He crosses BEHIND the line (0.6 m back of the cooks, where the
  *  back-of-house strip is), steps forward to the pass to lift the plate —
  *  which is where the plate actually is — and carries it out on the diagonal
  *  toward the room's right edge. Visible the whole way: the old lane at z
  *  +3.05 ran behind the player's back, which is why the room read static. */
-const LANE: Record<Phase, number> = {
-  idle: -3.3,
-  toPickup: -3.3,
-  lift: -0.55,
-  out: -1.35,
-  through: -1.35,
-  back: -3.3,
-};
+const LANE: Record<Phase, number> = COMMIS_RUN.lane;
 const WALK_SPEED = 1.7;
 const CARRY_SPEED = 1.25;
 

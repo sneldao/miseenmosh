@@ -4,6 +4,7 @@ import { useGLTF } from "@react-three/drei";
 import { useGame, useGameEq } from "../game/state";
 import { tellShowing, tellStage } from "../game/attention";
 import { useReducedMotion } from "./artDirection";
+import { SEAT_ANCHORS, WAITER_LANE_Z } from "./restaurantLayout";
 import { AnimationAction, AnimationMixer, Bone, Box3, BufferGeometry, Group, LoopRepeat, Mesh, MeshStandardMaterial, SkinnedMesh } from "three";
 import CharacterGLB from "./CharacterGLB";
 import RodinProp from "./RodinProp";
@@ -508,7 +509,9 @@ function Waiter() {
   // none: the waiter's drawn body reached -7.84 while guest-b's seat back sat
   // at -7.81 and guest-d's drifting clip at -8.03, so he clipped the row.
   // Anything that moves the seat row back has to move this with it.
-  const stops = [-4.25, -1.7, 0.45, 2.65, 4.35, 2.65, 0.45, -1.7];
+  // seat x's from the shared layout; the walk returns on itself so the
+  // loop wraps on the far side, never teleports across the window.
+  const stops = [...SEAT_ANCHORS.map(([x]) => x), ...SEAT_ANCHORS.map(([x]) => x).slice(1, -1).reverse()];
   useFrame((_, dt) => {
     const st = useGame.getState();
     if (st.paused || st.phase !== "service" || !g.current) return;
@@ -539,7 +542,7 @@ function Waiter() {
     }
   });
   return (
-    <group ref={g} position={[-4.25, 0, -8.7]}>
+    <group ref={g} position={[SEAT_ANCHORS[0][0], 0, WAITER_LANE_Z]}>
       {/* Pinned-hips body: walk clip between tables, standing serve during
           the dwell. The tray arm and code-driven path stay — the body can
           no longer drift off them. */}
@@ -735,26 +738,26 @@ export default function DiningRoom() {
           phone/notebook sit at +z — so no yaw: the row faces the house and
           its own tables. The old π mounts turned the whole row back-to-front,
           which is what the pass and room cameras actually saw. */}
-      <group position={[-4.25, 0, -6.5]} scale={1.02}>
+      <group position={[SEAT_ANCHORS[0][0], 0, SEAT_ANCHORS[0][1]]} scale={1.02}>
         <GuestGLB id={0} file="guest-a" base="human_000025" tell="human_000056" position={[0, 0.26, 0]} scale={0.9} />
       </group>
-      <group position={[-1.7, 0, -7.05]} scale={0.9}>
+      <group position={[SEAT_ANCHORS[1][0], 0, SEAT_ANCHORS[1][1]]} scale={0.9}>
         <GuestGLB id={1} file="guest-b" base="human_000085" tell="human_000080" position={[0, 0.26, 0.3]} scale={0.9} />
       </group>
-      <group position={[0.45, 0, -6.05]} scale={1.1}>
+      <group position={[SEAT_ANCHORS[2][0], 0, SEAT_ANCHORS[2][1]]} scale={1.1}>
         <GuestGLB id={2} file="guest-c" base="human_000085" tell="human_000080" fight="human_000050" makeup="human_000025" position={[0, 0.26, -0.06]} scale={0.9} />
       </group>
-      <group position={[2.65, 0, -7.0]} scale={0.86}>
+      <group position={[SEAT_ANCHORS[3][0], 0, SEAT_ANCHORS[3][1]]} scale={0.86}>
         <GuestGLB id={3} file="guest-d" base="human_000041" tell="human_000025" fight="human_000050" makeup="human_000085" position={[0, 0.26, 0.34]} scale={0.9} />
       </group>
-      <group position={[4.35, 0, -6.6]} scale={1.05}>
+      <group position={[SEAT_ANCHORS[4][0], 0, SEAT_ANCHORS[4][1]]} scale={1.05}>
         <GuestGLB id={4} file="guest-e" base="human_000085" tell="human_000050" position={[0, 0.26, 0.12]} scale={0.9} />
       </group>
-      <Guest id={0} x={-4.25} z={-6.5} y={0} scale={1.02} venue={venue} visible={false} />
-      <Guest id={1} x={-1.7} z={-7.05} y={-0.3} scale={0.9} venue={venue} visible={false} />
-      <Guest id={2} x={0.45} z={-6.05} y={0.06} scale={1.1} venue={venue} visible={false} />
-      <Guest id={3} x={2.65} z={-7.0} y={-0.34} scale={0.86} venue={venue} visible={false} />
-      <Guest id={4} x={4.35} z={-6.6} y={-0.12} scale={1.05} venue={venue} visible={false} />
+      <Guest id={0} x={SEAT_ANCHORS[0][0]} z={SEAT_ANCHORS[0][1]} y={0} scale={1.02} venue={venue} visible={false} />
+      <Guest id={1} x={SEAT_ANCHORS[1][0]} z={SEAT_ANCHORS[1][1]} y={-0.3} scale={0.9} venue={venue} visible={false} />
+      <Guest id={2} x={SEAT_ANCHORS[2][0]} z={SEAT_ANCHORS[2][1]} y={0.06} scale={1.1} venue={venue} visible={false} />
+      <Guest id={3} x={SEAT_ANCHORS[3][0]} z={SEAT_ANCHORS[3][1]} y={-0.34} scale={0.86} venue={venue} visible={false} />
+      <Guest id={4} x={SEAT_ANCHORS[4][0]} z={SEAT_ANCHORS[4][1]} y={-0.12} scale={1.05} venue={venue} visible={false} />
     </group>
   );
 }

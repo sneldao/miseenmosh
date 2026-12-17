@@ -1,6 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import firstBite from "../../film/replays/first-bite.json";
 import firstBiteGolden from "../../film/replays/first-bite.snapshots.json";
+import livingPassSave from "../../film/replays/living-pass-save.json";
+import livingPassSaveGolden from "../../film/replays/living-pass-save.snapshots.json";
+import livingPassMiss from "../../film/replays/living-pass-miss.json";
+import livingPassMissGolden from "../../film/replays/living-pass-miss.snapshots.json";
 import type { ReplayScene } from "./replay";
 
 vi.mock("./sound", () => ({
@@ -139,6 +143,42 @@ describe("deterministic replay stepper", () => {
       .createReplayPlayer(useGame, firstBite as unknown as ReplayScene)
       .run();
     expect(snaps).toEqual(firstBiteGolden.snapshots);
+  });
+
+  it("matches the living-pass goldens written by the film script", async () => {
+    for (const [scene, golden] of [
+      [livingPassSave, livingPassSaveGolden],
+      [livingPassMiss, livingPassMissGolden],
+    ] as const) {
+      const { useGame, replay } = await freshReplay();
+      const snaps = replay
+        .createReplayPlayer(useGame, scene as unknown as ReplayScene)
+        .run();
+      expect(snaps).toEqual(golden.snapshots);
+    }
+  });
+
+  it("living-pass-save and living-pass-miss diverge on the sauce outcome", async () => {
+    const runScene = async (scene: unknown) => {
+      const { useGame, replay } = await freshReplay();
+      return replay.createReplayPlayer(useGame, scene as ReplayScene).run() as {
+        name: string;
+        served: number;
+        sauceOutcome: { result: string } | null;
+        delivery: { plates: { sauce: string | null }[] } | null;
+      }[];
+    };
+    const save = await runScene(livingPassSave);
+    const miss = await runScene(livingPassMiss);
+    // both scenes fire the Night 2 lamb and serve it exactly once
+    expect(save.find((s) => s.name === "lamb-served")?.served).toBe(1);
+    expect(miss.find((s) => s.name === "lamb-served-broken")?.served).toBe(1);
+    // the whisk at t=3 lands inside the 7 s window: outcome saved
+    expect(save.find((s) => s.name === "whisked")?.sauceOutcome?.result).toBe("saved");
+    expect(save.find((s) => s.name === "lamb-served")?.delivery?.plates[0]?.sauce).toBe("smooth");
+    // no rescue: the split expires and the plate goes out split
+    expect(miss.find((s) => s.name === "lamb-served-broken")?.sauceOutcome?.result).toBe("split");
+    expect(miss.find((s) => s.name === "lamb-served-broken")?.delivery?.plates[0]?.sauce).toBe("split");
   });
 
   it("produces identical snapshots at 30, 60 and 120 Hz frame cadence", async () => {

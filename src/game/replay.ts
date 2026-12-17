@@ -67,6 +67,14 @@ export interface ReplaySnapshot {
   tasteBand: string | null;
   paused: boolean;
   takeover: string | null;
+  /** the first-sauce lesson outcome (saved / split / remade), not just score */
+  sauceOutcome?: {
+    night: number;
+    cookName: string;
+    dish: string;
+    result: string;
+    lesson?: string;
+  } | null;
   /** live state of the most recent ticket — the plan's "same ticket" check */
   ticket?: {
     id: number;
@@ -76,10 +84,11 @@ export interface ReplaySnapshot {
     sauce: string | null;
     sauceState: string | null;
   } | null;
-  /** the last table run: identity, not just score */
+  /** the last table run: identity, recipient and condition, not just score */
   delivery?: {
     id: number;
     table: number;
+    recipient: { id: number; kind: string; isCritic: boolean } | null;
     plates: { dish: string; quality: number; sauce: string | null }[];
   } | null;
 }
@@ -102,6 +111,10 @@ function snapshotOf(name: string, t: number, s: GameState): ReplaySnapshot {
     }
   }
   const live = s.tickets[s.tickets.length - 1];
+  const so = s.career.lastSauceOutcome;
+  const recipient = s.lastDelivery
+    ? s.guests.find((g) => g.table === s.lastDelivery!.table) ?? null
+    : null;
   return {
     name,
     t: Math.round(t * 1000) / 1000,
@@ -111,6 +124,15 @@ function snapshotOf(name: string, t: number, s: GameState): ReplaySnapshot {
     tasteBand,
     paused: !!s.paused,
     takeover: s.takeover?.kind ?? null,
+    sauceOutcome: so
+      ? {
+          night: so.night,
+          cookName: so.cookName,
+          dish: so.dish,
+          result: so.result,
+          lesson: so.lesson,
+        }
+      : null,
     ticket: live
       ? {
           id: live.id,
@@ -125,6 +147,9 @@ function snapshotOf(name: string, t: number, s: GameState): ReplaySnapshot {
       ? {
           id: s.lastDelivery.id,
           table: s.lastDelivery.table,
+          recipient: recipient
+            ? { id: recipient.id, kind: recipient.kind, isCritic: recipient.isCritic }
+            : null,
           plates: s.lastDelivery.plates.map((p) => ({
             dish: p.dish,
             quality: Math.round(p.quality),

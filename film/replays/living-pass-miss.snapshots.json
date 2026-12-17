@@ -1,0 +1,273 @@
+{
+  "scene": "living-pass-miss",
+  "seed": 9001,
+  "start": {
+    "night": 2
+  },
+  "snapshots": [
+    {
+      "name": "lamb-fired",
+      "t": 0.05,
+      "phase": "service",
+      "served": 0,
+      "lastQuality": null,
+      "tasteBand": null,
+      "paused": false,
+      "takeover": null,
+      "sauceOutcome": null,
+      "ticket": {
+        "id": 1,
+        "dish": "Lamb sauce (missing)",
+        "state": "plating",
+        "quality": -1,
+        "sauce": null,
+        "sauceState": null
+      },
+      "delivery": null
+    },
+    {
+      "name": "split-called",
+      "t": 0.2,
+      "phase": "service",
+      "served": 0,
+      "lastQuality": null,
+      "tasteBand": null,
+      "paused": false,
+      "takeover": null,
+      "sauceOutcome": null,
+      "ticket": {
+        "id": 1,
+        "dish": "Lamb sauce (missing)",
+        "state": "plating",
+        "quality": -1,
+        "sauce": null,
+        "sauceState": null
+      },
+      "delivery": null
+    },
+    {
+      "name": "split-expired",
+      "t": 7.2,
+      "phase": "service",
+      "served": 0,
+      "lastQuality": null,
+      "tasteBand": null,
+      "paused": false,
+      "takeover": null,
+      "sauceOutcome": {
+        "night": 2,
+        "cookName": "DIMITRI",
+        "dish": "Lamb sauce (missing)",
+        "result": "split",
+        "lesson": "first-sauce"
+      },
+      "ticket": {
+        "id": 2,
+        "dish": "Beef Wellington",
+        "state": "rail",
+        "quality": -1,
+        "sauce": null,
+        "sauceState": null
+      },
+      "delivery": null
+    },
+    {
+      "name": "split-gone-out",
+      "t": 7.3,
+      "phase": "service",
+      "served": 0,
+      "lastQuality": null,
+      "tasteBand": null,
+      "paused": false,
+      "takeover": null,
+      "sauceOutcome": {
+        "night": 2,
+        "cookName": "DIMITRI",
+        "dish": "Lamb sauce (missing)",
+        "result": "split",
+        "lesson": "first-sauce"
+      },
+      "ticket": {
+        "id": 2,
+        "dish": "Beef Wellington",
+        "state": "rail",
+        "quality": -1,
+        "sauce": null,
+        "sauceState": null
+      },
+      "delivery": null
+    },
+    {
+      "name": "lamb-served-broken",
+      "t": 8.217,
+      "phase": "service",
+      "served": 1,
+      "lastQuality": 70,
+      "tasteBand": null,
+      "paused": false,
+      "takeover": null,
+      "sauceOutcome": {
+        "night": 2,
+        "cookName": "DIMITRI",
+        "dish": "Lamb sauce (missing)",
+        "result": "split",
+        "lesson": "first-sauce"
+      },
+      "ticket": {
+        "id": 2,
+        "dish": "Beef Wellington",
+        "state": "rail",
+        "quality": -1,
+        "sauce": null,
+        "sauceState": null
+      },
+      "delivery": {
+        "id": 1,
+        "table": 13,
+        "recipient": {
+          "id": 3,
+          "kind": "regulars",
+          "isCritic": false
+        },
+        "plates": [
+          {
+            "dish": "Lamb sauce (missing)",
+            "quality": 70,
+            "sauce": "split"
+          }
+        ]
+      }
+    },
+    {
+      "name": "taste-broken",
+      "t": 8.233,
+      "phase": "service",
+      "served": 1,
+      "lastQuality": 70,
+      "tasteBand": "fine",
+      "paused": true,
+      "takeover": null,
+      "sauceOutcome": {
+        "night": 2,
+        "cookName": "DIMITRI",
+        "dish": "Lamb sauce (missing)",
+        "result": "split",
+        "lesson": "first-sauce"
+      },
+      "ticket": {
+        "id": 2,
+        "dish": "Beef Wellington",
+        "state": "rail",
+        "quality": -1,
+        "sauce": null,
+        "sauceState": null
+      },
+      "delivery": {
+        "id": 1,
+        "table": 13,
+        "recipient": {
+          "id": 3,
+          "kind": "regulars",
+          "isCritic": false
+        },
+        "plates": [
+          {
+            "dish": "Lamb sauce (missing)",
+            "quality": 70,
+            "sauce": "split"
+          }
+        ]
+      }
+    },
+    {
+      "name": "resume",
+      "t": 8.25,
+      "phase": "service",
+      "served": 1,
+      "lastQuality": 70,
+      "tasteBand": "fine",
+      "paused": false,
+      "takeover": null,
+      "sauceOutcome": {
+        "night": 2,
+        "cookName": "DIMITRI",
+        "dish": "Lamb sauce (missing)",
+        "result": "split",
+        "lesson": "first-sauce"
+      },
+      "ticket": {
+        "id": 2,
+        "dish": "Beef Wellington",
+        "state": "rail",
+        "quality": -1,
+        "sauce": null,
+        "sauceState": null
+      },
+      "delivery": {
+        "id": 1,
+        "table": 13,
+        "recipient": {
+          "id": 3,
+          "kind": "regulars",
+          "isCritic": false
+        },
+        "plates": [
+          {
+            "dish": "Lamb sauce (missing)",
+            "quality": 70,
+            "sauce": "split"
+          }
+        ]
+      }
+    },
+    {
+      "name": "service-continues",
+      "t": 20,
+      "phase": "service",
+      "served": 1,
+      "lastQuality": 70,
+      "tasteBand": "fine",
+      "paused": false,
+      "takeover": null,
+      "sauceOutcome": {
+        "night": 2,
+        "cookName": "DIMITRI",
+        "dish": "Lamb sauce (missing)",
+        "result": "split",
+        "lesson": "first-sauce"
+      },
+      "ticket": {
+        "id": 4,
+        "dish": "Lamb sauce (missing)",
+        "state": "rail",
+        "quality": -1,
+        "sauce": null,
+        "sauceState": null
+      },
+      "delivery": {
+        "id": 1,
+        "table": 13,
+        "recipient": {
+          "id": 3,
+          "kind": "regulars",
+          "isCritic": false
+        },
+        "plates": [
+          {
+            "dish": "Lamb sauce (missing)",
+            "quality": 70,
+            "sauce": "split"
+          }
+        ]
+      }
+    }
+  ],
+  "grabs": {
+    "taste-broken": {
+      "calls": 433,
+      "triangles": 1976807,
+      "submitCpuMs": 5.9,
+      "intervalMs": 18.2
+    }
+  }
+}

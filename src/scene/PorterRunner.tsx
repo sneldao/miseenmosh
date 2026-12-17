@@ -30,6 +30,7 @@ import { clone as skeletonClone } from "three/examples/jsm/utils/SkeletonUtils.j
 import { useGame } from "../game/state";
 import { sfx } from "../game/sound";
 import { useReducedMotion } from "./artDirection";
+import { PORTER_RUN } from "./restaurantLayout";
 import { applyStandbySway } from "./idleLoops";
 import { PortraitHead } from "./IllustratedCook";
 import FoodModel from "./FoodModel";
@@ -39,18 +40,16 @@ const IVORY = "#f2ead6";
 const TUB = "#6f7a74";
 
 /** Mirrored to the commis: the pass' left end, exit left toward wash-up. */
-const PICKUP_X = -1.0;
-const STANDBY_X = -3.3;
-const EXIT_X = -9.6;
+const { pickupX: PICKUP_X, standbyX: STANDBY_X, exitX: EXIT_X } = PORTER_RUN;
 /** Mirrored traffic lane (see CommisRunner): behind the line, forward to the
  *  pass to take the sent-back plates off it, then out to the left. */
 const LANE: Record<Phase, number> = {
-  idle: -3.3,
-  toPickup: -3.3,
-  grab: -0.55,
-  out: -1.35,
-  through: -1.35,
-  back: -3.3,
+  idle: PORTER_RUN.lane.idle,
+  toPickup: PORTER_RUN.lane.toPickup,
+  grab: PORTER_RUN.lane.lift,
+  out: PORTER_RUN.lane.out,
+  through: PORTER_RUN.lane.through,
+  back: PORTER_RUN.lane.back,
 };
 const WALK_SPEED = 1.45;
 const HAUL_SPEED = 1.05;
