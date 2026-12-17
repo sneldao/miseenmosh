@@ -84,10 +84,17 @@ export interface SteamSource {
  * z ≈ -1.4 after LINE_SHIFT (+1.6); the wash-up bay is the one thing that
  * stayed back at z -4.0, which is why its plume is smaller and greyer.
  */
+import { LIVING_PASS } from "./livingPass";
+
 export const ROOM_SOURCES: SteamSource[] = [
   // the range, centre station: the tallest plume, aimed at the pale band the
-  // pan rail and the bark card both use, because nothing else lives up there
-  { x: 0.0, z: -1.42, y: 1.2, rise: 2.45, drift: 0.3, size0: 0.11, size1: 0.42, life: 5.0, puffs: 5, alpha: 0.95, station: 1, level: 1 },
+  // pan rail and the bark card both use, because nothing else lives up there.
+  // Living Pass: the working pan is lower and off-centre — the old 2.45 m
+  // column of opaque vapour hung directly over Dimitri's eyes; the new one
+  // hugs the pan and thins fast, five puffs as budgeted.
+  LIVING_PASS
+    ? { x: -0.32, z: -2.075, y: 1.09, rise: 0.44, drift: 0.035, size0: 0.018, size1: 0.068, life: 5.0, puffs: 5, alpha: 0.28, station: 1, level: 1 }
+    : { x: 0.0, z: -1.42, y: 1.2, rise: 2.45, drift: 0.3, size0: 0.11, size1: 0.42, life: 5.0, puffs: 5, alpha: 0.95, station: 1, level: 1 },
   // sauce, left station: lower and thinner off a pan, not a flattop
   { x: -3.6, z: -1.42, y: 1.16, rise: 1.45, drift: 0.2, size0: 0.09, size1: 0.32, life: 4.3, puffs: 4, alpha: 0.9, station: 0, level: 1 },
   // pastry, right station: a short cold puff — nothing here is boiling

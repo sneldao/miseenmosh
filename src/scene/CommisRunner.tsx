@@ -16,6 +16,8 @@ import {
   AnimationMixer,
   AnimationUtils,
   Group,
+  Quaternion,
+  Vector3,
   LoopOnce,
   LoopRepeat,
   MathUtils,
@@ -30,8 +32,11 @@ import {
 import { clone as skeletonClone } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { useGame } from "../game/state";
 import { sfx } from "../game/sound";
-import { useReducedMotion, COPPER } from "./artDirection";
-import { COMMIS_RUN } from "./restaurantLayout";
+import { useReducedMotion, COPPER, PETROL } from "./artDirection";
+import { COMMIS_RUN, PICKUP_Z, tableTop } from "./restaurantLayout";
+import { PASS_Z } from "./artDirection";
+import { LIVING_PASS } from "./livingPass";
+import { sampleTrip, type Trip } from "../game/delivery";
 import { applyStandbySway } from "./idleLoops";
 import { PortraitHead } from "./IllustratedCook";
 import FoodModel from "./FoodModel";
@@ -49,8 +54,6 @@ const { pickupX: PICKUP_X, standbyX: STANDBY_X, exitX: EXIT_X } = COMMIS_RUN;
  *  toward the room's right edge. Visible the whole way: the old lane at z
  *  +3.05 ran behind the player's back, which is why the room read static. */
 const LANE: Record<Phase, number> = COMMIS_RUN.lane;
-const WALK_SPEED = 1.7;
-const CARRY_SPEED = 1.25;
 
 type Phase = "idle" | "toPickup" | "lift" | "out" | "through" | "back";
 
@@ -63,36 +66,107 @@ function findBone(root: Object3D, ...names: string[]): Bone | null {
   return hit;
 }
 
-/** The copper tray and the service's real plates — shared with the fallback
- *  floating tray so the carried plates are identical either way. */
-type TrayPlate = NonNullable<ReturnType<typeof useGame.getState>["lastDelivery"]>["plates"][number];
-
-export function TrayBoard({ plates }: { plates: TrayPlate[] }) {
-  const w = Math.max(1.1, 0.34 * (plates.length - 1) + 0.35);
+/** A plate's identity mark: a short herb stroke on the rim at an angle from
+ *  the ticket id alone — same plate, same mark, wherever it renders
+ *  (plating, ready, held, tray, table). No RNG, no quality tell. */
+export function TicketMark({
+  ticketId,
+  radius = 0.105,
+  height = 0.012,
+}: {
+  ticketId: number;
+  radius?: number;
+  /** rim height in the caller's frame — lower it when the mark rides inside
+   *  the food group, above the ceramic */
+  height?: number;
+}) {
+  const a = (((ticketId * 31) % 97) / 97) * Math.PI * 2;
   return (
     <group>
-      <mesh castShadow>
-        <boxGeometry args={[w, 0.025, 0.5]} />
-        <meshStandardMaterial color={COPPER} roughness={0.4} metalness={0.5} />
+      <mesh position={[Math.cos(a) * radius, height, Math.sin(a) * radius]} rotation={[0, a + 0.6, 0]}>
+        <boxGeometry args={[0.03, 0.004, 0.01]} />
+        <meshStandardMaterial color="#3f5f3a" roughness={0.8} />
       </mesh>
-      {plates.map((p, i) => (
-        <group key={i} position={[(i - (plates.length - 1) / 2) * 0.34, 0.02, 0]}>
-          <mesh>
-            <cylinderGeometry args={[0.15, 0.13, 0.012, 20]} />
-            <meshStandardMaterial color={IVORY} roughness={0.5} />
-          </mesh>
-          <group position={[0, 0.008, 0]}>
-            <FoodModel
-              dish={p.dish}
-              quality={p.quality}
-              condition={p.condition}
-              finish={p.recipeFinish as "classic" | "herb" | undefined}
-              scale={0.32}
-            />
-          </group>
-        </group>
-      ))}
+      <mesh position={[Math.cos(a + 0.5) * radius * 0.92, height - 0.001, Math.sin(a + 0.5) * radius * 0.92]} rotation={[0, a, 0]}>
+        <boxGeometry args={[0.018, 0.0035, 0.007]} />
+        <meshStandardMaterial color="#4c7047" roughness={0.8} />
+      </mesh>
     </group>
+  );
+}
+
+/** One trip's food, drawn identically on the tray and on the table it lands
+ *  on: real FoodModels at .27 scale on small cream plates with the same
+ *  petrol band the pass uses, in a 2×2 that fits the .45 m tray envelope.
+ *  The herb/rim brush mark is derived from each plate's ticketId —
+ *  deterministic, never RNG. Bread rides in its own basket, never plated
+ *  as a course. */
+export function TripPlates({ trip }: { trip: Trip }) {
+  if (trip.kind === "bread") {
+    return (
+      <group>
+        {/* the bread basket — wicker bowl, folded cloth, the loaf */}
+        <mesh>
+          <cylinderGeometry args={[0.13, 0.1, 0.07, 12]} />
+          <meshStandardMaterial color="#8a6a3a" roughness={0.9} />
+        </mesh>
+        <mesh position={[0, 0.04, 0]}>
+          <cylinderGeometry args={[0.115, 0.115, 0.012, 12]} />
+          <meshStandardMaterial color="#f2ead6" roughness={0.95} />
+        </mesh>
+        {[0, 1].map((i) => (
+          <mesh key={i} position={[(i - 0.5) * 0.07, 0.075, i * 0.03 - 0.015]} rotation={[0.2, i * 0.7, 1.2]}>
+            <capsuleGeometry args={[0.028, 0.09, 4, 8]} />
+            <meshStandardMaterial color="#c8955a" roughness={0.8} />
+          </mesh>
+        ))}
+      </group>
+    );
+  }
+  return (
+    <group>
+      {trip.plates.slice(0, 4).map((p, i, arr) => {
+        // a lone plate rides centred; a table's worth spreads on the 2x2
+        const px = arr.length === 1 ? 0 : (i % 2 - 0.5) * 0.3;
+        const pz = arr.length === 1 ? 0 : (Math.floor(i / 2) - 0.5) * 0.3;
+        return (
+          <group key={p.ticketId} position={[px, 0, pz]}>
+            {/* small cream ceramic, gold band — reads as service, not prep */}
+            <mesh>
+              <cylinderGeometry args={[0.13, 0.11, 0.014, 18]} />
+              <meshStandardMaterial color="#f2ead6" roughness={0.55} />
+            </mesh>
+            <mesh position={[0, 0.008, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+              <ringGeometry args={[0.105, 0.118, 18]} />
+              <meshStandardMaterial color={PETROL} metalness={0.3} roughness={0.5} />
+            </mesh>
+            {LIVING_PASS && <TicketMark ticketId={p.ticketId} radius={0.095} />}
+            <group name={`ServedPlate-${p.ticketId}`} position={[0, 0.014, 0]}>
+              <FoodModel
+                dish={p.dish}
+                quality={p.quality}
+                condition={p.condition}
+                finish={p.recipeFinish as "classic" | "herb" | undefined}
+                scale={0.27}
+              />
+            </group>
+          </group>
+        );
+      })}
+    </group>
+  );
+}
+
+/** The copper board the plates actually ride on while he carries them —
+ *  hidden again once the table owns the plates. */
+export function TrayCarry({ n }: { n: number }) {
+  const w = n > 1 ? 0.55 : 0.34;
+  const d = n > 2 ? 0.55 : 0.34;
+  return (
+    <mesh position={[0, -0.018, 0]} castShadow>
+      <boxGeometry args={[w, 0.024, d]} />
+      <meshStandardMaterial color={COPPER} roughness={0.4} metalness={0.5} />
+    </mesh>
   );
 }
 
@@ -117,11 +191,10 @@ function CleanPlateStack() {
 
 export default function CommisRunner() {
   const gltf = useGLTF(commisURL);
-  // LP3: the runner keys on the dispatch record's id, never on the mutable
-  // lastDelivery reference — a newer serve or bread basket cannot replace the
-  // payload of a trip already in flight
-  const dispatch = useGame((s) => s.lastDispatch);
-  const delivery = useGame((s) => s.lastDelivery);
+  // the carried payload is the ACTIVE trip in the delivery FIFO — the only
+  // source in both build modes; a newer serve or the bread basket can never
+  // swap what is visibly in his hands
+  const trip = useGame((s) => s.delivery.active);
   const reduced = useReducedMotion();
   const root = useRef<Group>(null);
 
@@ -184,15 +257,14 @@ export default function CommisRunner() {
   }, [gltf]);
 
   const st = useRef<{
-    phase: Phase;
-    t: number;
     x: number;
-    /** lane depth: damped toward LANE[phase] so turns are walks, not pops */
+    /** lane depth: damped toward the lane for the current beat */
     z: number;
-    yaw: number;
     clip: string;
-    deliveredId: number | null;
-    queuedIds: number[];
+    /** the trip currently being served — the fetch job's trigger */
+    tripId: number;
+    /** the lift clatter fires once per trip */
+    lifted: boolean;
     stepT: number;
     /** standby life: seconds of his own clock, never the service clock */
     life: number;
@@ -203,14 +275,11 @@ export default function CommisRunner() {
     /** a fetch is banked and taken at the next off-frame beat */
     fetch: boolean;
   }>({
-    phase: "idle",
-    t: 0,
     x: STANDBY_X,
     z: LANE.idle,
-    yaw: 0,
     clip: "Ready",
-    deliveredId: dispatch?.id ?? null,
-    queuedIds: [],
+    tripId: -1,
+    lifted: false,
     stepT: 0,
     life: 0,
     deliveries: 0,
@@ -219,6 +288,8 @@ export default function CommisRunner() {
   });
   const foodRef = useRef<Group>(null);
   const cleanRef = useRef<Group>(null);
+  const qq = useRef(new Quaternion());
+  const tp = useRef(new Vector3());
 
   useFrame((_, dt) => {
     const s = useGame.getState();
@@ -244,140 +315,164 @@ export default function CommisRunner() {
       }
     };
 
-    // out of service or reduced motion: park him at the standby spot
+    // out of service or reduced motion: park him out of frame
     if (s.phase !== "service" || reduced) {
       g.visible = false;
-      R.phase = "idle";
       R.x = STANDBY_X;
-      R.deliveredId = null;
-      R.queuedIds = [];
       R.carrying = false;
       R.fetch = false;
+      R.tripId = -1;
       play("Ready");
       return;
     }
-    g.visible = R.phase !== "through";
-    R.z += (LANE[R.phase] - R.z) * (1 - Math.exp(-5 * step));
-    g.position.set(R.x, 0, R.z);
-    g.rotation.y = MathUtils.damp(g.rotation.y, R.yaw, 8, step);
 
-    if (
-      dispatch &&
-      dispatch.id !== R.deliveredId &&
-      !R.queuedIds.includes(dispatch.id)
-    ) {
-      if (R.phase === "idle") {
-        R.deliveredId = dispatch.id;
-        R.phase = "toPickup";
-        R.deliveries += 1;
-        // every third run he banks a fetch: the man is never empty-handed twice
-        if (R.deliveries % 3 === 0) R.fetch = true;
-      } else if (R.phase === "out" || R.phase === "back" || R.phase === "through") {
-        R.queuedIds.push(dispatch.id);
-      }
+    // one phase machine for both builds: the shared trip sampler reads the
+    // delivery FIFO's active trip and says where the food is; flag-off only
+    // reprojects that progress onto the old standby/pickup/out lane.
+    const trip = s.delivery.active;
+    const sm = trip ? sampleTrip(trip, s.serviceTime) : null;
+    // a fresh trip activating is the only delivery event he knows
+    if (trip && trip.id !== R.tripId) {
+      R.tripId = trip.id;
+      R.deliveries += 1;
+      // every third run he banks a fetch: never empty-handed twice
+      if (R.deliveries % 3 === 0) R.fetch = true;
+      R.lifted = false;
+      R.carrying = false; // a stale fetch can never outlive its trip
     }
+    // yaw eases by the shortest angular distance — no long-way spins at ±PI
+    const dampYaw = (want: number) => {
+      let d = want - g.rotation.y;
+      d = ((((d + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)) - Math.PI;
+      g.rotation.y += d * (1 - Math.exp(-8 * step));
+    };
 
-    switch (R.phase) {
-      case "idle":
-        play("Ready");
-        R.yaw = 0; // faces the dining room — his portrait reads while waiting
-        // standby life: he is not a statue between runs — weight shifts, the
-        // shoulders settle, and the shift is visible even at camera distance
+    if (!trip || !sm || sm.missingSocket) {
+      // at rest he holds at his spot, facing the pass — never off-frame
+      g.visible = true;
+      if (LIVING_PASS) {
+        g.position.set(PICKUP_X, 0, PICKUP_Z);
+        dampYaw(0);
+      } else {
         R.life += step;
         applyStandbySway(rig, R.life, 3.1);
-        g.position.x = STANDBY_X + Math.sin(R.life * 0.52) * 0.03;
-        g.position.y = Math.sin(R.life * 1.15) * 0.008;
-        break;
-      case "toPickup": {
-        play("Walking");
-        R.yaw = -Math.PI / 2;
-        R.x -= WALK_SPEED * step;
-        stride(0.36, 0.5);
-        if (R.x <= PICKUP_X) {
-          R.x = PICKUP_X;
-          R.phase = "lift";
-          R.t = 0;
-          sfx("clatter", { pan: PICKUP_X / 8, vol: 0.8 });
-        }
-        break;
+        R.z += (LANE.idle - R.z) * (1 - Math.exp(-5 * step));
+        R.x = STANDBY_X + Math.sin(R.life * 0.52) * 0.03;
+        g.position.set(R.x, Math.sin(R.life * 1.15) * 0.008, R.z);
+        dampYaw(0); // faces the dining room — his portrait reads while waiting
       }
-      case "lift": {
-        play("Lift");
-        R.yaw = Math.PI;
-        R.t += step;
-        if (R.t >= 1.1) {
-          R.phase = "out";
-          R.t = 0;
-        }
-        break;
-      }
-      case "out": {
-        play("Carry");
-        R.yaw = Math.PI / 2 - 0.55; // angled toward the room — his face reads
-        R.x += CARRY_SPEED * step;
-        stride(0.5, 0.7);
-        if (R.x >= EXIT_X) {
-          R.phase = "through";
-          R.t = 0;
-        }
-        break;
-      }
-      case "through": {
-        R.t += step;
+      play("Ready");
+      rig.tray.visible = false;
+      rig.tray.position.set(0.007, -0.204, 0.17);
+      if (foodRef.current) foodRef.current.position.set(0, 0, 0);
+      return;
+    }
+
+    g.visible = true;
+    // clip vocabulary: Ready waits, Lift raises/sets, Carry is the tray
+    // walk, Walking is the empty return — blended, never teleported
+    const want =
+      sm.phase === "lift" || sm.phase === "place"
+        ? "Lift"
+        : sm.phase === "carry" || sm.phase === "door"
+          ? "Carry"
+          : sm.phase === "return"
+            ? R.carrying
+              ? "Carry"
+              : "Walking"
+            : "Ready";
+    play(want);
+    if (sm.phase === "lift" && !R.lifted) {
+      R.lifted = true;
+      sfx("clatter", { pan: PICKUP_X / 8, vol: 0.8 });
+    }
+    if (want === "Carry" || want === "Walking")
+      stride(0.42, want === "Carry" ? 0.7 : 0.45);
+
+    if (LIVING_PASS) {
+      // the measured service-door route owns position outright; R.x tracks
+      // it so the stride panners still sweep with the actual route
+      g.position.set(sm.pos[0], sm.pos[1], sm.pos[2]);
+      R.x = sm.pos[0];
+      dampYaw(sm.yaw);
+    } else {
+      // the same progress reprojected onto the old lane: standby -> pickup
+      // over the lift, out along x over the carry, offscreen for the
+      // place/release beat, the return leg walking back to standby
+      let laneZ = LANE.idle;
+      let yaw = 0;
+      if (sm.phase === "lift") {
+        R.x = MathUtils.lerp(STANDBY_X, PICKUP_X, sm.progress);
+        laneZ = MathUtils.lerp(LANE.idle, LANE.lift, sm.progress);
+        yaw = MathUtils.lerp(-Math.PI / 2, Math.PI, sm.progress);
+      } else if (sm.phase === "carry" || sm.phase === "door") {
+        R.x = PICKUP_X + sm.progress * (EXIT_X - PICKUP_X);
+        laneZ = LANE.out;
+        yaw = Math.PI / 2 - 0.55; // angled toward the room — his face reads
+      } else if (sm.phase === "place" || sm.phase === "release") {
         // off frame: the only honest place to pick up the clean stack
+        R.x = EXIT_X + 1.2 + sm.progress * 0.5;
+        g.visible = false;
         if (R.fetch) {
           R.fetch = false;
           R.carrying = true;
         }
-        if (R.t >= 0.7) {
-          const next = R.queuedIds.shift();
-          if (next != null) {
-            R.deliveredId = next;
-            R.phase = "toPickup";
-          } else {
-            R.phase = "back";
-          }
-          R.t = 0;
-        }
-        break;
+        laneZ = LANE.out;
+        yaw = Math.PI / 2 - 0.55;
+      } else {
+        // return: empty walk back to standby (loaded if a fetch was banked)
+        R.x = EXIT_X + 1.2 - sm.progress * (EXIT_X + 1.2 - STANDBY_X);
+        laneZ = LANE.back;
+        yaw = -Math.PI / 2;
+        if (sm.progress >= 0.98) R.carrying = false; // stack lands on the pass
       }
-      case "back": {
-        play(R.carrying ? "Carry" : "Walking");
-        R.yaw = -Math.PI / 2;
-        R.x -= WALK_SPEED * step;
-        stride(0.36, 0.45);
-        if (R.x <= STANDBY_X) {
-          R.x = STANDBY_X;
-          // the stack lands on the pass and he goes back to standing by
-          R.carrying = false;
-          const next = R.queuedIds.shift();
-          if (next != null) {
-            R.deliveredId = next;
-            R.phase = "toPickup";
-          } else {
-            R.phase = "idle";
-          }
-        }
-        break;
+      R.z += (laneZ - R.z) * (1 - Math.exp(-5 * step));
+      g.position.set(R.x, 0, R.z);
+      dampYaw(yaw);
+    }
+
+    // the tray exists only while the plates are in his hands: lift to place
+    const carrying =
+      sm.phase === "lift" || sm.phase === "carry" || sm.phase === "door" || sm.phase === "place" ||
+      (sm.phase === "return" && R.carrying);
+    rig.tray.visible = carrying;
+    // tray stays world-horizontal and keeps the runner's yaw despite the
+    // clip's spine sway
+    if (rig.tray.parent) {
+      rig.tray.parent.getWorldQuaternion(qq.current);
+      rig.tray.quaternion.copy(qq.current.invert());
+    }
+    // through the place beat the tray eases onto the table's real top —
+    // the plates the room keeps are the same TripPlates, no pop
+    if (LIVING_PASS && (sm.phase === "place" || sm.phase === "release")) {
+      const seat = trip.table - 10;
+      if (seat >= 0 && seat <= 4) {
+        const top = tableTop(seat);
+        tp.current.set(top[0], top[1] + 0.01, top[2]);
+        rig.tray.parent?.worldToLocal(tp.current);
+        rig.tray.position
+          .set(0.007, -0.204, 0.17)
+          .lerp(tp.current, sm.phase === "place" ? sm.progress : 1);
+      }
+    } else {
+      rig.tray.position.set(0.007, -0.204, 0.17);
+    }
+    // at pickup the payload slides onto the tray from the pass — not up
+    // through the floor
+    if (foodRef.current) {
+      if (sm.phase === "lift") {
+        tp.current.set(PICKUP_X, 1.18, PASS_Z - 0.25);
+        rig.tray.worldToLocal(tp.current);
+        foodRef.current.position.copy(tp.current).multiplyScalar(1 - sm.progress);
+      } else {
+        foodRef.current.position.set(0, 0, 0);
       }
     }
-    rig.tray.visible =
-      R.phase === "out" || R.phase === "lift" || (R.phase === "back" && R.carrying);
     if (foodRef.current) foodRef.current.visible = !R.carrying;
     if (cleanRef.current) cleanRef.current.visible = R.carrying;
   });
 
   if (reduced) return null;
-  // the carried plates are the ACTIVE trip's payload (dispatch identity), so a
-  // newer serve or the bread basket cannot swap what is visibly in his hands
-  const active =
-    dispatch && dispatch.id === st.current.deliveredId ? dispatch : null;
-  const plates =
-    active?.kind === "course"
-      ? active.plates.slice(0, 4)
-      : active?.kind === "bread"
-        ? [{ dish: "Bread & butter", quality: 100 }]
-        : (delivery?.plates.slice(0, 4) ?? []);
   return (
     <group ref={root} position={[STANDBY_X, 0, LANE.idle]} visible={false}>
       <primitive object={rig.scene} dispose={null} />
@@ -390,7 +485,12 @@ export default function CommisRunner() {
       {createPortal(
         <>
           <group ref={foodRef}>
-            <TrayBoard plates={plates} />
+            {trip && (
+              <>
+                <TrayCarry n={trip.kind === "course" ? Math.min(4, trip.plates.length) : 1} />
+                <TripPlates trip={trip} />
+              </>
+            )}
           </group>
           <group ref={cleanRef} visible={false}>
             <CleanPlateStack />

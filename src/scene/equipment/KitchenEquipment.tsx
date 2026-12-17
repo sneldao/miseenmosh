@@ -15,6 +15,7 @@ import { useFrame } from "@react-three/fiber";
 import { CanvasTexture, Group, SRGBColorSpace } from "three";
 import { useGame } from "../../game/state";
 import { sfx } from "../../game/sound";
+import { LIVING_PASS } from "../livingPass";
 import { COPPER, INK, LINE_SHIFT, MUSTARD, PETROL, signTexture, useReducedMotion } from "../artDirection";
 import GrillLine from "./GrillLine";
 import SteamField, { STEAM } from "./Steam";
@@ -145,7 +146,7 @@ function WashUp() {
     <group position={[-6.0, 0, -4.3]}>
       <StaticMerge>
       {/* the sign on the back wall above the station */}
-      <mesh position={[0, 2.15, -0.52]}>
+      <mesh name="WashUpSign" position={[0, 2.15, -0.52]}>
         <planeGeometry args={[1.5, 0.38]} />
         <meshStandardMaterial map={sign} roughness={0.8} />
       </mesh>
@@ -222,7 +223,12 @@ function Crates() {
   return (
     <group>
       <StaticMerge>
-      {[[5.8, -4.3, 0], [5.75, -4.28, 1], [6.35, -3.8, 0.4]].map(([cx, cz, ry], i) => (
+      {/* Living Pass: the service door corridor needs the floor — the
+          crate corner shifts 1.5 m right against the wall */}
+      {(LIVING_PASS
+        ? [[7.3, -4.3, 0], [7.25, -4.28, 1], [7.85, -3.8, 0.4]]
+        : [[5.8, -4.3, 0], [5.75, -4.28, 1], [6.35, -3.8, 0.4]]
+      ).map(([cx, cz, ry], i) => (
         <group key={i} position={[cx, i === 1 ? 0.34 : 0.17, cz]} rotation={[0, ry + i * 0.14, 0]}>
           {/* slatted crate: frame + darker hollow top */}
           <mesh castShadow>

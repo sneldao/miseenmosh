@@ -21,10 +21,11 @@ import {
 import { impulseAmp } from "../game/cameraImpulse";
 import { gestureAt, gestureWeight } from "../game/gestures";
 import FoodModel from "./FoodModel";
+import { TicketMark } from "./CommisRunner";
 import PlateCorrection from "./PlateCorrection";
 import { INK, PASS_Z, useReducedMotion } from "./artDirection";
 import { canStartOrder } from "../game/culinary";
-import { panClickStation } from "../game/actionGuard";
+import { stationAction } from "../game/actionGuard";
 import { nudgeWhiskSteer, setWhiskSteer } from "../game/whiskSteer";
 import { takeoverCamera } from "./stationCameras";
 import {
@@ -33,7 +34,10 @@ import {
   PASS_CAM,
   PASS_EYE,
   STANCE_VIEWS,
+  SEAT_ANCHORS,
+  tableTop,
 } from "./restaurantLayout";
+import { LIVING_PASS } from "./livingPass";
 
 /**
  * Phase 1 — the first-person pass.
@@ -107,6 +111,9 @@ export default function FirstPerson() {
   const aimTick = useRef(0);
   const keys = useRef({ left: false, right: false, fwd: false, back: false });
   const reduced = useReducedMotion();
+  const prevStance = useRef<string | null>(null);
+  // the look the player had before the room's auto-aim — handed back on exit
+  const roomLook = useRef<{ yaw: number; pitch: number } | null>(null);
 
   const scratch = useRef({
     inspPos: new Vector3(0, 2.6, 3.7),
@@ -122,6 +129,9 @@ export default function FirstPerson() {
     inspectPos: new Vector3(0.55, 2.05, PASS_Z + 2.35),
     qInspect: new Quaternion(),
     qFp: new Quaternion(),
+    qFpStance: new Quaternion(),
+    qFpFinal: new Quaternion(),
+    qTmp: new Quaternion(),
     euler: new Euler(0, 0, 0, "YXZ"),
     // a camera dummy: Object3D.lookAt points +Z at the target, cameras look -Z
     dummy: new PerspectiveCamera(),
@@ -144,14 +154,17 @@ export default function FirstPerson() {
     const onMouse = (e: MouseEvent) => {
       if (document.pointerLockElement !== canvas) return;
       const g = useGame.getState();
+      // LP2.4: during a committed correction the pointer steers the whisk
+      // within the pool (food-space, clamped to the rim by the holder) —
+      // ahead of inspection, and the camera stays put while hands work
+      if (g.correction) {
+        if (!g.paused && g.firstPerson)
+          nudgeWhiskSteer(e.movementX * 0.00045, e.movementY * 0.00045);
+        return;
+      }
       if (g.inspecting) {
         g.turnPlate(e.movementX * 0.015);
         return;
-      }
-      // LP2.4: during a committed correction the pointer steers the whisk
-      // within the pool (food-space, clamped to the rim by the holder)
-      if (g.correction) {
-        nudgeWhiskSteer(-e.movementX * 0.00045, -e.movementY * 0.00045);
       }
       // in the room the head turns all the way — check on the pass you left
       const yawMax = g.stance === "room" ? ROOM_YAW_MAX : YAW_MAX;
@@ -173,34 +186,35 @@ export default function FirstPerson() {
           if (it) {
             const g = useGame.getState();
             if (it.kind === "station") {
-              // a real fire smothers first; otherwise take that station's
-              // ready plate, else aim and fire whatever it's cooking — but a
-              // live split at this station whisks instead of firing, and a
-              // running correction owns the hands (no pan click advertised)
-              if (g.cooks[it.index]?.burning) g.smotherFire(it.index);
-              else {
-                const pan = panClickStation(it.index, {
-                  sauce: g.sauce,
-                  tickets: g.tickets,
-                  correction: g.correction,
-                  serviceTime: g.serviceTime,
-                });
-                if (pan.whisk && pan.station === it.index) {
-                  g.whisk();
-                  return;
-                }
+              // one guarded resolution: fire smothers first, a live split on
+              // THIS pan whisks, a held split at its own station starts the
+              // correction, a running correction owns the hands — otherwise
+              // ordinary collect then fire
+              const act = stationAction(it.index, {
+                held: g.tickets.find((t) => t.state === "pass") ?? null,
+                sauce: g.sauce,
+                tickets: g.tickets,
+                correction: g.correction,
+                serviceTime: g.serviceTime,
+                burning: !!g.cooks[it.index]?.burning,
+              });
+              if (act === "fire") g.smotherFire(it.index);
+              else if (act === "whisk") {
+                g.whisk();
+                return;
+              } else if (act === "correct") g.correctPlate();
+              else if (act === "ready") {
                 const ready = g.tickets.find(
                   (t) => t.station === it.index && t.state === "ready",
                 );
                 if (ready) g.collectPlate(ready.id);
-                else {
-                  const cooking = g.tickets.find(
-                    (t) => t.station === it.index && t.state === "plating",
-                  );
-                  if (cooking) {
-                    g.selectTicket(cooking.id);
-                    g.firePlate(cooking.id);
-                  }
+              } else if (act === "cooking") {
+                const cooking = g.tickets.find(
+                  (t) => t.station === it.index && t.state === "plating",
+                );
+                if (cooking) {
+                  g.selectTicket(cooking.id);
+                  g.firePlate(cooking.id);
                 }
               }
             } else if (it.kind === "guest") g.flagGuest(it.id);
@@ -243,6 +257,7 @@ export default function FirstPerson() {
     };
     const onUp = (e: MouseEvent) => {
       if (e.button === 2) useGame.getState().setInspecting(false);
+      if (e.button === 0) setWhiskSteer(null); // pointer release: authored stroke resumes
     };
     const onContext = (e: MouseEvent) => e.preventDefault();
 
@@ -256,7 +271,10 @@ export default function FirstPerson() {
       else return;
       e.preventDefault();
     };
-    const onBlur = () => useGame.getState().setInspecting(false);
+    const onBlur = () => {
+      useGame.getState().setInspecting(false);
+      setWhiskSteer(null);
+    };
     const kd = (e: KeyboardEvent) => onKey(e, true);
     const ku = (e: KeyboardEvent) => onKey(e, false);
 
@@ -279,6 +297,7 @@ export default function FirstPerson() {
       window.removeEventListener("keyup", ku);
       window.removeEventListener("blur", onBlur);
       document.body.classList.remove("pointer-locked");
+      setWhiskSteer(null);
     };
   }, [camera, gl, scene]);
 
@@ -407,6 +426,50 @@ export default function FirstPerson() {
     sc.dummy.lookAt(sv.l[0], sv.l[1], sv.l[2]);
     sc.qStance.copy(sc.dummy.quaternion);
     sc.stancePos.copy(sc.dummy.position);
+    // Living Pass: entering the room from the pass aims once at the guest a
+    // delivery is running to — then the look controls are the player's again
+    if (
+      LIVING_PASS &&
+      s.firstPerson &&
+      s.phase === "service" &&
+      s.stance === "room" &&
+      prevStance.current === "pass"
+    ) {
+      const guestId =
+        s.delivery.active?.guestId ?? s.delivery.pending[0]?.guestId ?? -1;
+      const guest = s.guests.find((gg) => gg.id === guestId);
+      const seat = guest ? SEAT_ANCHORS[guest.table - 10] : null;
+      if (seat) {
+        // keep the look they came in with — leaving the room hands it back
+        roomLook.current = { yaw: yaw.current, pitch: pitch.current };
+        const top = tableTop(guest!.table - 10);
+        sc.dummy.position.set(sv.p[0], sv.p[1], sv.p[2]);
+        sc.dummy.lookAt(seat[0] - 0.12, top[1] + 0.24, seat[1] + 0.36);
+        sc.qTmp.copy(sc.qStance).invert().multiply(sc.dummy.quaternion);
+        sc.euler.setFromQuaternion(sc.qTmp, "YXZ");
+        yaw.current = clamp(sc.euler.y, -ROOM_YAW_MAX, ROOM_YAW_MAX);
+        pitch.current = clamp(sc.euler.x, PITCH_MIN, PITCH_MAX);
+        sc.qFp.setFromEuler(sc.euler);
+      }
+    }
+    // back at the pass the player faces where they faced before — the
+    // room's auto-aim is a guest of the room stance, not a new home yaw
+    if (
+      LIVING_PASS &&
+      prevStance.current === "room" &&
+      s.stance !== "room" &&
+      roomLook.current
+    ) {
+      yaw.current = roomLook.current.yaw;
+      pitch.current = roomLook.current.pitch;
+      sc.qFp.setFromEuler(sc.euler.set(pitch.current, yaw.current, 0));
+      roomLook.current = null;
+    }
+    prevStance.current = s.stance;
+    // the player's mouse offset is a delta from wherever the stance puts the
+    // head — premultiplying keeps it relative instead of snapping back
+    sc.qFpStance.copy(sc.qFp).premultiply(sc.qStance);
+    sc.qFpFinal.copy(sc.qFp).slerp(sc.qFpStance, LIVING_PASS ? sw : 0);
     // the stand moves with the stance; the head still looks where it looks
     sc.fpPos.x += sv.s[0] * sw;
     sc.fpPos.z += sv.s[1] * sw;
@@ -487,16 +550,32 @@ export default function FirstPerson() {
     camera.position.copy(sc.camPos);
     camera.quaternion
       .copy(sc.qMenu)
-      .slerp(sc.qFp, blend.current)
+      .slerp(sc.qFpFinal, blend.current)
       .slerp(sc.qInsp, ib);
 
     const pc = camera as PerspectiveCamera;
-    const fovMenu =
+    let fovMenu =
       FOV_MENU +
       (50 - FOV_MENU) * introFocus.current -
       9 * inspectFocus.current;
+    // diorama takes its fov from the stance it has leant into
+    const svFov =
+      s.stance === "pass"
+        ? PASS_CAM.fov
+        : (STANCE_VIEWS[s.stance as "sauce" | "sinks" | "room"]?.fov ??
+          PASS_CAM.fov);
+    if (LIVING_PASS) fovMenu += (svFov - fovMenu) * sw;
+    // first person closes the lens at the pan, opens it in the room
+    const fpStanceFov = LIVING_PASS
+      ? s.stance === "sauce"
+        ? 44
+        : s.stance === "room"
+          ? 40
+          : FOV_FP
+      : FOV_FP;
+    const fovFp = FOV_FP + (fpStanceFov - FOV_FP) * sw;
     const fov =
-      (fovMenu + (FOV_FP - fovMenu) * blend.current) * (1 - ib) + 40 * ib;
+      (fovMenu + (fovFp - fovMenu) * blend.current) * (1 - ib) + 40 * ib;
     if (Math.abs(pc.fov - fov) > 0.01) {
       pc.fov = fov;
       pc.updateProjectionMatrix();
@@ -549,7 +628,8 @@ export default function FirstPerson() {
     const lv = lift.current;
     const h = hands.current;
     if (h) {
-      h.visible = blend.current > 0.15 && !s.takeover;
+      h.visible =
+        blend.current > 0.15 && !s.takeover && !(LIVING_PASS && sw > 0.5);
       h.position.copy(camera.position);
       h.quaternion.copy(camera.quaternion);
       h.translateY(-0.26 + lv * 0.05 - (1 - blend.current) * 0.5);
@@ -697,6 +777,8 @@ export default function FirstPerson() {
         | "ready"
         | "held"
         | "cooking"
+        | "whisk"
+        | "correct"
         | null = null;
       if (s.phase === "service" && s.firstPerson && !s.paused) {
         camera.updateMatrixWorld();
@@ -709,18 +791,14 @@ export default function FirstPerson() {
             const it = o.userData?.interact as Interact | undefined;
             if (it) {
               if (it.kind === "station") {
-                kind = s.cooks[it.index]?.burning
-                  ? "fire"
-                  : s.tickets.some(
-                        (x) => x.station === it.index && x.state === "ready",
-                      )
-                    ? "ready"
-                    : s.tickets.some(
-                          (x) =>
-                            x.station === it.index && x.state === "plating",
-                        )
-                      ? "cooking"
-                      : "station";
+                kind = stationAction(it.index, {
+                  held: s.tickets.find((x) => x.state === "pass") ?? null,
+                  sauce: s.sauce,
+                  tickets: s.tickets,
+                  correction: s.correction,
+                  serviceTime: s.serviceTime,
+                  burning: !!s.cooks[it.index]?.burning,
+                });
               } else if (it.kind === "guest") {
                 if (!s.criticFlagged) kind = "guest";
               } else if (it.kind === "plate") {
@@ -793,6 +871,7 @@ export default function FirstPerson() {
               useGame.getState().setInspecting(!useGame.getState().inspecting);
             }}
           >
+            {LIVING_PASS && <TicketMark ticketId={pass.id} radius={0.105} />}
             <FoodModel
               dish={pass.dish}
               quality={pass.quality}

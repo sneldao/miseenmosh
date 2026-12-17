@@ -2,8 +2,10 @@ import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Group, Mesh, MeshStandardMaterial } from "three";
 import { useGame } from "../game/state";
+import { stationAction } from "../game/actionGuard";
 import { COPPER, INK, MUSTARD, PETROL, STATION_X, VERMILION, signTexture, useReducedMotion } from "./artDirection";
 import { MoodGlyph } from "./MoodGlyph";
+import { LIVING_PASS } from "./livingPass";
 import SauceStation from "./equipment/SauceStation";
 import PastryStation from "./equipment/PastryStation";
 import StaticMerge from "./StaticMerge";
@@ -258,10 +260,14 @@ export function Station({ x, index, squash }: { x: number; index: number; squash
       )}
       {index === 1 && (
         <group>
-          <mesh position={[-0.4, 1.17, 0]} castShadow>
-            <cylinderGeometry args={[0.24, 0.2, 0.1, 16]} />
-            <meshStandardMaterial color="#3a3028" metalness={0.55} roughness={0.45} />
-          </mesh>
+          {/* Living Pass: the real saucepan is the WorkingPan in
+              BrigadeKitchen — the static centre pan would be a duplicate */}
+          {!LIVING_PASS && (
+            <mesh position={[-0.4, 1.17, 0]} castShadow>
+              <cylinderGeometry args={[0.24, 0.2, 0.1, 16]} />
+              <meshStandardMaterial color="#3a3028" metalness={0.55} roughness={0.45} />
+            </mesh>
+          )}
           {/* cutting board + knife */}
           <mesh position={[0.6, 1.15, 0.15]} castShadow>
             <boxGeometry args={[0.7, 0.025, 0.45]} />
@@ -314,9 +320,30 @@ export function Station({ x, index, squash }: { x: number; index: number; squash
         visible={false}
         userData={{ interact: { kind: "station", index } }}
         onClick={(e) => {
-          if (!useGame.getState().cooks[index]?.burning) return;
-          e.stopPropagation();
-          smotherFire(index);
+          const g = useGame.getState();
+          // the shared resolution — first-person clicks already went through
+          // the reticle raycast, so this serves the unlocked mouse only
+          if (g.firstPerson || document.pointerLockElement) return;
+          const act = stationAction(index, {
+            held: g.tickets.find((t) => t.state === "pass") ?? null,
+            sauce: g.sauce,
+            tickets: g.tickets,
+            correction: g.correction,
+            serviceTime: g.serviceTime,
+            burning: !!g.cooks[index]?.burning,
+          });
+          if (act === "fire") {
+            e.stopPropagation();
+            smotherFire(index);
+          } else if (act === "whisk") {
+            // sauce only: the unlocked click whisks the splitting pan —
+            // ordinary collect/fire stays on the other inputs
+            e.stopPropagation();
+            g.whisk();
+          } else if (act === "correct") {
+            e.stopPropagation();
+            g.correctPlate();
+          }
         }}
         onPointerOver={() => {
           if (useGame.getState().cooks[index]?.burning) document.body.style.cursor = "pointer";

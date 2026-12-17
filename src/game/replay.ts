@@ -15,6 +15,8 @@
 import type { useGame } from "./state";
 import { advanceSimulation, SIM_STEP } from "./timing";
 import { mulberry32 } from "./seed";
+import { sampleTrip } from "./delivery";
+import { bandOf } from "./taste";
 
 /** replay frame cadence: inputs are sampled at 60 Hz, but the sim still
  *  advances in SIM_STEP ticks through the same accumulator the live loop
@@ -55,6 +57,9 @@ export interface ReplayScene {
   name: string;
   seed: number;
   start: "arcade" | { night: number };
+  /** pin the ticket snapshot to this id instead of the list tail — the
+   *  "same ticket" check follows one order across serve/removal */
+  trackTicketId?: number;
   steps: ReplayStep[];
 }
 
@@ -89,7 +94,22 @@ export interface ReplaySnapshot {
     id: number;
     table: number;
     recipient: { id: number; kind: string; isCritic: boolean } | null;
-    plates: { dish: string; quality: number; sauce: string | null }[];
+    plates: {
+      dish: string;
+      quality: number;
+      sauce: string | null;
+      ticketId?: number;
+      markSeed?: number;
+    }[];
+    /** tracked scenes: where the followed plate is in the delivery FIFO —
+     *  the trip's phase while it is carried, the active trip id, the
+     *  serviceTime it landed, and the guest's reaction once it lands */
+    tracked?: {
+      phase: string | null;
+      activeTripId: number | null;
+      landedAt: number | null;
+      reaction: string | null;
+    };
   } | null;
 }
 
@@ -97,7 +117,12 @@ export type ReplayStore = Pick<typeof useGame, "getState" | "setState">;
 
 type GameState = ReturnType<ReplayStore["getState"]>;
 
-function snapshotOf(name: string, t: number, s: GameState): ReplaySnapshot {
+function snapshotOf(
+  name: string,
+  t: number,
+  s: GameState,
+  trackTicketId?: number,
+): ReplaySnapshot {
   const plates = s.lastDelivery?.plates ?? [];
   const last = plates[plates.length - 1];
   let tasteBand: string | null = s.taste?.band ?? null;
@@ -110,11 +135,48 @@ function snapshotOf(name: string, t: number, s: GameState): ReplaySnapshot {
       }
     }
   }
-  const live = s.tickets[s.tickets.length - 1];
+  const live =
+    trackTicketId !== undefined
+      ? (s.tickets.find((x) => x.id === trackTicketId) ?? null)
+      : (s.tickets[s.tickets.length - 1] ?? null);
   const so = s.career.lastSauceOutcome;
-  const recipient = s.lastDelivery
-    ? s.guests.find((g) => g.table === s.lastDelivery!.table) ?? null
+  // tracked scenes follow the plate through the delivery FIFO itself — a
+  // newer bread dispatch must never rename an older course still in flight
+  const landed =
+    trackTicketId !== undefined
+      ? s.delivery.arrivals.find((a) =>
+          a.trip.plates.some((p) => p.ticketId === trackTicketId),
+        )
+      : undefined;
+  const trackedTrip =
+    trackTicketId !== undefined
+      ? (landed?.trip ??
+        [s.delivery.active, ...s.delivery.pending].find((t) =>
+          t?.plates.some((p) => p.ticketId === trackTicketId),
+        ) ??
+        null)
+      : null;
+  const carrying =
+    s.delivery.active &&
+    s.delivery.active.plates.some((p) => p.ticketId === trackTicketId)
+      ? s.delivery.active
+      : null;
+  const carryingPhase = carrying
+    ? sampleTrip(carrying, s.serviceTime).phase
     : null;
+  const trackedPlate = trackedTrip?.plates.find(
+    (p) => p.ticketId === trackTicketId,
+  );
+  // tracked scenes name the recipient by the trip's guestId — never a
+  // guessed table index; untracked scenes keep the table projection
+  const recipient =
+    trackTicketId !== undefined
+      ? trackedTrip
+        ? (s.guests.find((g) => g.id === trackedTrip.guestId) ?? null)
+        : null
+      : s.lastDelivery
+        ? (s.guests.find((g) => g.table === s.lastDelivery!.table) ?? null)
+        : null;
   return {
     name,
     t: Math.round(t * 1000) / 1000,
@@ -143,20 +205,52 @@ function snapshotOf(name: string, t: number, s: GameState): ReplaySnapshot {
           sauceState: live.condition?.sauce ?? null,
         }
       : null,
-    delivery: s.lastDelivery
-      ? {
-          id: s.lastDelivery.id,
-          table: s.lastDelivery.table,
-          recipient: recipient
-            ? { id: recipient.id, kind: recipient.kind, isCritic: recipient.isCritic }
-            : null,
-          plates: s.lastDelivery.plates.map((p) => ({
-            dish: p.dish,
-            quality: Math.round(p.quality),
-            sauce: p.condition?.sauce ?? null,
-          })),
-        }
-      : null,
+    delivery:
+      trackTicketId !== undefined
+        ? trackedTrip
+          ? {
+              id: trackedTrip.courseId,
+              table: trackedTrip.table,
+              recipient: recipient
+                ? { id: recipient.id, kind: recipient.kind, isCritic: recipient.isCritic }
+                : null,
+              plates: trackedTrip.plates.map((p) => ({
+                dish: p.dish,
+                quality: Math.round(p.quality),
+                sauce: p.condition?.sauce ?? null,
+                ticketId: p.ticketId,
+                markSeed: p.markSeed,
+              })),
+              tracked: {
+                phase: carryingPhase,
+                activeTripId:
+                  carrying &&
+                  carryingPhase !== "return" &&
+                  carryingPhase !== "release"
+                    ? carrying.id
+                    : null,
+                landedAt: landed ? Math.round(landed.at * 1000) / 1000 : null,
+                reaction:
+                  landed && trackedPlate && s.serviceTime >= landed.at + 1.5
+                    ? bandOf(trackedPlate.quality)
+                    : null,
+              },
+            }
+          : null
+        : s.lastDelivery
+          ? {
+              id: s.lastDelivery.id,
+              table: s.lastDelivery.table,
+              recipient: recipient
+                ? { id: recipient.id, kind: recipient.kind, isCritic: recipient.isCritic }
+                : null,
+              plates: s.lastDelivery.plates.map((p) => ({
+                dish: p.dish,
+                quality: Math.round(p.quality),
+                sauce: p.condition?.sauce ?? null,
+              })),
+            }
+          : null,
   };
 }
 
@@ -230,6 +324,8 @@ export function createReplayPlayer(
    *  advances in SIM_STEP ticks, so 30/60/120 Hz agree on tick boundaries */
   hz = 60,
 ): ReplayPlayer {
+  if (!Number.isFinite(hz) || hz <= 0)
+    throw new Error(`replay: invalid frame cadence ${hz}`);
   // stable sort by time so authoring order is preserved at equal t
   const steps = scene.steps
     .map((step, index) => ({ step, index }))
@@ -238,19 +334,24 @@ export function createReplayPlayer(
   const recorded: ReplaySnapshot[] = [];
   let cursor = 0;
   let frame = 0;
+  let elapsed = 0;
   let accum = 0;
   let started = false;
 
   const frameStep = 1 / hz;
   function advanceTo(t: number) {
-    const target = Math.max(frame, Math.round(t * hz));
-    while (frame < target) {
-      // feed real frame deltas through the same accumulator as the live loop:
-      // the sim always steps in SIM_STEP ticks, never a bare frame step
-      accum = advanceSimulation(accum, frameStep, (dt) =>
-        store.getState().tick(dt),
+    // inputs land at their exact timestamp: whole frame deltas, then the
+    // sub-frame remainder, all through the same SIM_STEP accumulator the
+    // live loop uses — no rounding across tick boundaries
+    while (elapsed < t - 1e-9) {
+      const next = (Math.floor(elapsed / frameStep + 1e-9) + 1) * frameStep;
+      const dt = Math.min(next, t) - elapsed;
+      if (dt <= 0) break;
+      accum = advanceSimulation(accum, dt, (x) =>
+        store.getState().tick(x),
       );
-      frame++;
+      elapsed += dt;
+      frame = Math.floor(elapsed / frameStep + 1e-9);
     }
   }
 
@@ -278,6 +379,7 @@ export function createReplayPlayer(
     recorded.length = 0;
     cursor = 0;
     frame = 0;
+    elapsed = 0;
     accum = 0;
     started = true;
     startScene(store, scene);
@@ -290,7 +392,7 @@ export function createReplayPlayer(
       advanceTo(step.t);
       apply(step);
       if (step.beat) {
-        const snap = snapshotOf(step.beat, step.t, store.getState());
+        const snap = snapshotOf(step.beat, step.t, store.getState(), scene.trackTicketId);
         recorded.push(snap);
         return snap;
       }

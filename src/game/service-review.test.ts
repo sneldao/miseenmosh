@@ -818,6 +818,54 @@ describe("store integration", () => {
     expect(useGame.getState().cooks[0].walkedOut).toBe(false);
   });
 
+  it("the sauce rescuer survives continueNext into the next morning", () => {
+    const dimitri = useGame
+      .getState()
+      .cooks.find((c) => c.name === "DIMITRI")!;
+    useGame.setState({
+      phase: "service",
+      paused: false,
+      serviceTime: 149.9,
+      guests: [],
+      tickets: [],
+      cooks: [dimitri],
+      sauceMemory: { night: 1, ticketId: 1, rescuer: "dimitri" },
+      career: {
+        ...useGame.getState().career,
+        night: 1,
+        venue: 1,
+        cash: 500,
+        criticPersona: "gilliam",
+        // his own save, recorded — the stale help flag must not hand it to the chef
+        lastSauceOutcome: {
+          night: 1,
+          cookName: "DIMITRI",
+          dish: "Béarnaise",
+          result: "saved",
+          lesson: "first-sauce",
+        },
+        lastSauceHelp: { night: 1, cookName: "DIMITRI", dish: "Béarnaise" },
+      },
+    } satisfies Partial<State>);
+    useGame.getState().tick(0.2); // the busy clock closes the service
+    expect(useGame.getState().phase).toBe("review");
+    useGame.getState().continueNext();
+    const morning = useGame.getState();
+    expect(morning.phase).toBe("briefing");
+    expect(morning.sauceMemory).toEqual({
+      night: 1,
+      ticketId: 1,
+      rescuer: "dimitri",
+    });
+    const card = morningCards(
+      morning.career,
+      morning.cooks,
+      morning.sauceMemory,
+    ).find((c) => c.speaker === "DIMITRI");
+    expect(card?.line).toContain("I caught my Béarnaise");
+    expect(card?.line).not.toContain("You brought my");
+  });
+
   it("folklore expiry and ticket miss on the closing tick reach the review", () => {
     const anwar = { ...useGame.getState().cooks[2], morale: 90 };
     const critic = {
@@ -2408,6 +2456,48 @@ describe("flagship station and recipe flow", () => {
     } satisfies Partial<State>);
     useGame.getState().runTable(true);
     expect(useGame.getState().served).toBe(0);
+  });
+
+  it("runTable still dispatches when the narrative log is at its bound", () => {
+    let events: readonly ServiceEvent[] = [];
+    for (let i = 0; i < MAX_SERVICE_EVENTS + 5; i += 1)
+      events = appendServiceEvent(events, {
+        kind: "folklore",
+        test: "fork",
+        result: "answered",
+        table: 12,
+        at: i,
+      });
+    expect(events.length).toBe(MAX_SERVICE_EVENTS);
+    toService({
+      events: [...events],
+      tickets: [
+        rail({
+          id: 1,
+          table: 12,
+          dish: "Beef Wellington",
+          state: "pass",
+          readyAt: 10,
+          condition: pristine(),
+          quality: 88,
+        }),
+      ],
+    });
+    useGame.getState().runTable(true);
+    const s = useGame.getState();
+    expect(s.served).toBe(1);
+    // the judged serve is the last event on a full log — no slice arithmetic
+    expect(s.events.length).toBe(MAX_SERVICE_EVENTS);
+    expect(s.events.at(-1)).toMatchObject({
+      kind: "plate",
+      ticketId: 1,
+      verdict: "serve",
+    });
+    // and the runner actually left the pass
+    expect(s.delivery.pending.length + (s.delivery.active ? 1 : 0)).toBe(1);
+    expect(
+      (s.delivery.active ?? s.delivery.pending[0]).plates[0].dish,
+    ).toBe("Beef Wellington");
   });
 
   it("H: the second teaching plate opens a real, authored rush", () => {

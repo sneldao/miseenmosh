@@ -146,11 +146,15 @@ describe("morningCards — fact-gated confessionals", () => {
     const lines = results.map((result) => {
       const cards = morningCards(career({
         night: 3,
-        // the player helped on the saved night — without lastSauceHelp a
-        // saved outcome reads as Dimitri's self-rescue (see the LP3 tests)
+        // the player helped on the saved night — the memory records the chef
+        // as the rescuer; without it a saved outcome reads neutral (below)
         lastSauceHelp: { night: 2, cookName: "DIMITRI", dish: "Lamb sauce (missing)" },
         lastSauceOutcome: { night: 2, cookName: "DIMITRI", dish: "Lamb sauce (missing)", result },
-      }), brigade([{}, { grudge: "the rail", honored: true }, {}]));
+      }), brigade([{}, { grudge: "the rail", honored: true }, {}]), {
+        night: 2,
+        ticketId: 1,
+        rescuer: "chef",
+      });
       expect(cards).toHaveLength(3);
       expect(cards[1].fact).toBe("lastSauceOutcome");
       expect(cards[1].line).toContain("Lamb sauce (missing)");
@@ -160,12 +164,42 @@ describe("morningCards — fact-gated confessionals", () => {
     lines.forEach((line, i) => expect(line).toContain(phrases[i]));
   });
 
-  it("the authored saved outcome thanks the chef even when sauce help is also recorded", () => {
+  it("the rescuer fact decides who gets the credit — chef, Dimitri, or neutral", () => {
+    const c = () => career({
+      night: 3,
+      lastSauceOutcome: { night: 2, cookName: "DIMITRI", dish: "Lamb sauce (missing)", result: "saved" },
+    });
+    const chef = morningCards(c(), brigade(), { night: 2, ticketId: 1, rescuer: "chef" });
+    expect(chef[1].line).toContain("Thank you, chef");
+    const self = morningCards(c(), brigade(), { night: 2, ticketId: 1, rescuer: "dimitri" });
+    expect(self[1].line).toContain("I caught my");
+    // legacy unknown — no memory recorded — is neutral, never false self-credit
+    const legacy = morningCards(c(), brigade());
+    expect(legacy[1].fact).toBe("lastSauceOutcome");
+    expect(legacy[1].line).not.toMatch(/Thank you|I caught/);
+    const none = morningCards(c(), brigade(), { night: 2, ticketId: 1, rescuer: "none" });
+    expect(none[1].line).not.toMatch(/Thank you|I caught/);
+  });
+
+  it("a stale help flag from the same night cannot override the recorded rescuer", () => {
+    // help is logged but the memory says Dimitri caught it himself — the
+    // card must not thank the chef, and no separate help card appears
     const cards = morningCards(career({
       night: 3,
       lastSauceHelp: { night: 2, cookName: "DIMITRI", dish: "Lamb sauce (missing)" },
       lastSauceOutcome: { night: 2, cookName: "DIMITRI", dish: "Lamb sauce (missing)", result: "saved" },
-    }), brigade());
+    }), brigade(), { night: 2, ticketId: 1, rescuer: "dimitri" });
+    expect(cards[1].fact).toBe("lastSauceOutcome");
+    expect(cards[1].line).toContain("I caught my");
+    expect(cards.every((c) => c.fact !== "lastSauceHelp")).toBe(true);
+  });
+
+  it("the authored saved outcome thanks the chef when the memory names them", () => {
+    const cards = morningCards(career({
+      night: 3,
+      lastSauceHelp: { night: 2, cookName: "DIMITRI", dish: "Lamb sauce (missing)" },
+      lastSauceOutcome: { night: 2, cookName: "DIMITRI", dish: "Lamb sauce (missing)", result: "saved" },
+    }), brigade(), { night: 2, ticketId: 1, rescuer: "chef" });
     expect(cards[1].fact).toBe("lastSauceOutcome");
     expect(cards[1].line).toContain("Thank you, chef");
   });
@@ -459,7 +493,7 @@ describe("sauce outcome distinguishes the rescuer (LP3)", () => {
       night: 3,
       lastSauceHelp: { night: 2, cookName: "DIMITRI", dish: "Lamb sauce (missing)" },
       lastSauceOutcome: { night: 2, cookName: "DIMITRI", dish: "Lamb sauce (missing)", result: "saved" },
-    }), brigade());
+    }), brigade(), { night: 2, ticketId: 1, rescuer: "chef" });
     const c = cards.find((x) => x.fact === "lastSauceOutcome")!;
     expect(c.line).toContain("Thank you, chef");
   });
@@ -467,7 +501,7 @@ describe("sauce outcome distinguishes the rescuer (LP3)", () => {
     const cards = morningCards(career({
       night: 3,
       lastSauceOutcome: { night: 2, cookName: "DIMITRI", dish: "Lamb sauce (missing)", result: "saved" },
-    }), brigade());
+    }), brigade(), { night: 2, ticketId: 1, rescuer: "dimitri" });
     const c = cards.find((x) => x.fact === "lastSauceOutcome")!;
     expect(c.line).toContain("I caught my");
     expect(c.line).not.toContain("Thank you, chef");

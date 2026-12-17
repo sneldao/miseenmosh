@@ -37,7 +37,13 @@ import { clone as skeletonClone } from "three/examples/jsm/utils/SkeletonUtils.j
 import { useGame } from "../game/state";
 import { sfx } from "../game/sound";
 import { useReducedMotion, INK } from "./artDirection";
+
 import { PortraitHead } from "./IllustratedCook";
+import DimitriHead from "./DimitriHead";
+import { LIVING_PASS } from "./livingPass";
+import { createReach } from "./reach";
+import { seatForTable } from "../game/delivery";
+import { SAUCE_PAN } from "./restaurantLayout";
 import {
   applyMoodPose,
   applyStandbySway,
@@ -51,8 +57,25 @@ import {
 } from "./idleLoops";
 import type { GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 
+/** brass ferrule on the spoon — the toolkit's one metal accent */
+const GOLD = "#c9a24a";
+
 // per-frame gaze scratch: three quaternions and three axes, allocated once
 // for the whole page rather than nine objects per cook per frame
+const SCRATCH = new Vector3();
+const SCRATCH2 = new Vector3();
+const SCRATCH3 = new Vector3();
+const SCRATCH4 = new Vector3();
+const SCRATCH_GOAL = new Vector3();
+const GRIP_OFF = new Vector3();
+const SCRATCH_Q = new Quaternion();
+const SCRATCH2_Q = new Quaternion();
+const SCRATCH3_Q = new Quaternion();
+/** wrist->tip offset while tasting: mostly horizontal, bowl toward the mouth */
+const TASTE_OFFSET = new Vector3(0.19, -0.025, -0.13);
+/** wrist->tip offset while pouring over the plate: bowl hanging just above */
+const POUR_OFFSET = new Vector3(0.04, -0.22, 0.105);
+const PLATE_ABOVE = new Vector3(0, 0.12, 0);
 const GAZE_Y = new Quaternion();
 const GAZE_P = new Quaternion();
 const GAZE_R = new Quaternion();
@@ -97,7 +120,7 @@ export const BRIGADE: Record<number, { glb: string; config: Omit<BrigadeConfig, 
     config: {
       portraitScale: 0.52,
       sockets: [
-        { bone: "mixamorigRightHand", position: [0, 0, 0.04], rotation: [-1.384, -0.115, 0.202], prop: "spoon" },
+        { bone: "mixamorigRightHand", position: [0, 0, 0.058], rotation: [-1.384, -0.115, 0.202], prop: "spoon" },
       ],
     },
   },
@@ -126,18 +149,56 @@ function findBone(root: Object3D, ...names: string[]): Bone | null {
  *  ink handles, wood spoon, steel whisk wires, cream bowl. Built along -Y
  *  from the socket origin so the probe-measured sockets aim the working
  *  end, not the grip. */
-function ToolProp({ kind }: { kind: SocketSpec["prop"] }) {
+function ToolProp({
+  kind,
+  tip,
+}: {
+  kind: SocketSpec["prop"];
+  /** Living Pass: the probe-measured spoon-bowl centre, shared with the
+   *  working pan so the sauce wake follows the real spoon */
+  tip?: React.MutableRefObject<Group | null>;
+}) {
   if (kind === "spoon") {
+    const metal = (
+      <meshStandardMaterial color={INK} metalness={0.5} roughness={0.5} />
+    );
     return (
       <group>
-        <mesh position={[0, -0.1, 0]} castShadow>
-          <cylinderGeometry args={[0.011, 0.011, 0.22, 8]} />
-          <meshStandardMaterial color={INK} metalness={0.5} roughness={0.5} />
-        </mesh>
-        <mesh position={[0, -0.245, 0]} scale={[0.8, 1.4, 0.55]} castShadow>
-          <sphereGeometry args={[0.035, 10, 8]} />
+        {/* handle and ferrule aimed through the palm — the group carries the
+            measured palm-space transform so the shaft runs through the fist
+            without moving the tip contact */}
+        <group
+          position={LIVING_PASS ? [0, -0.245, 0.004] : [0, 0, 0]}
+          rotation={LIVING_PASS ? [0.1938, -0.01607, -0.16497] : [0, 0, 0]}
+        >
+          <mesh position={[0, LIVING_PASS ? 0.196675 : -0.0775, 0]} castShadow>
+            <cylinderGeometry args={[0.011, 0.011, LIVING_PASS ? 0.39335 : 0.285, 8]} />
+            {metal}
+          </mesh>
+          <mesh position={[0, LIVING_PASS ? 0.036 : -0.212, 0]}>
+            <cylinderGeometry args={[0.014, 0.011, 0.03, 8]} />
+            <meshStandardMaterial color={GOLD} metalness={0.7} roughness={0.35} />
+          </mesh>
+        </group>
+        {/* the scooped oval bowl, tipped so the rim reads open — the probe
+            anchors on this mesh, the bead group below is just the sauce */}
+        <mesh name="SpoonTip" position={[0, -0.245, 0.004]} rotation={[0.35, 0, 0]} scale={[0.85, 1.35, 0.5]} castShadow>
+          <sphereGeometry args={[0.035, 12, 9]} />
           <meshStandardMaterial color="#6a4a30" roughness={0.6} />
         </mesh>
+        {/* spoon tip socket: the bowl's measured centre [0,-.245,0] — the
+            sauce wake feeds from this node */}
+        <group ref={tip} position={[0, -0.245, 0]}>
+          {/* a bead of sauce clinging to the lift — what he just drew up */}
+          <mesh position={[0, -0.004, 0.014]}>
+            <sphereGeometry args={[0.011, 8, 6]} />
+            <meshStandardMaterial color="#7a4a22" roughness={0.3} />
+          </mesh>
+          <mesh position={[0, -0.012, 0.012]} scale={[0.5, 1.6, 0.5]}>
+            <sphereGeometry args={[0.006, 6, 5]} />
+            <meshStandardMaterial color="#7a4a22" roughness={0.3} />
+          </mesh>
+        </group>
       </group>
     );
   }
@@ -172,7 +233,7 @@ function ToolProp({ kind }: { kind: SocketSpec["prop"] }) {
   );
 }
 
-export default function BrigadeCook({ x, cookId, gltf, config }: { x: number; cookId: number; gltf: GLTF; config: Omit<BrigadeConfig, "cookId" | "x"> }): JSX.Element {
+export default function BrigadeCook({ x, cookId, gltf, config, tip }: { x: number; cookId: number; gltf: GLTF; config: Omit<BrigadeConfig, "cookId" | "x">; tip?: React.MutableRefObject<Group | null> }): JSX.Element {
   const root = useRef<Group>(null);
   const reduced = useReducedMotion();
 
@@ -183,6 +244,11 @@ export default function BrigadeCook({ x, cookId, gltf, config }: { x: number; co
     const spine1 = findBone(scene, "mixamorig:Spine1", "mixamorigSpine1");
     const spine2 = findBone(scene, "mixamorig:Spine2", "mixamorigSpine2");
     const leftArm = findBone(scene, "mixamorig:LeftArm", "mixamorigLeftArm");
+    const rightArm = findBone(scene, "mixamorig:RightArm", "mixamorigRightArm");
+    const rightFore = findBone(scene, "mixamorig:RightForeArm", "mixamorigRightForeArm");
+    const rightHand = findBone(scene, "mixamorig:RightHand", "mixamorigRightHand");
+    const leftFore = findBone(scene, "mixamorig:LeftForeArm", "mixamorigLeftForeArm");
+    const leftHand = findBone(scene, "mixamorig:LeftHand", "mixamorigLeftHand");
     if (!socket) throw new Error(`${BRIGADE[cookId].glb}.glb: PortraitSocket node missing`);
     if (!head) throw new Error(`${BRIGADE[cookId].glb}.glb: head bone missing`);
 
@@ -195,6 +261,11 @@ export default function BrigadeCook({ x, cookId, gltf, config }: { x: number; co
     // (reduced motion and the pre-first-ticket hold park on it), and the idle
     // loops are measured neutral windows of the same clip
     clips.set("Ready", AnimationUtils.subclip(clips.get("Work")!, "Ready", 0, 1, 30));
+    if (cookId === 1 && LIVING_PASS) {
+      // the measured stir window: Work frames 27..72 keep the spoon inside
+      // the actual pot — the clip's first and last frames pierce the worktop
+      clips.set("Stir", AnimationUtils.subclip(clips.get("Work")!, "Stir", 27, 73, 30));
+    }
     for (const idleClip of buildIdleClips(clips, cookId)) clips.set(idleClip.name, idleClip);
 
     // tool sockets: Groups hard-parented to bones at the measured local
@@ -229,6 +300,17 @@ export default function BrigadeCook({ x, cookId, gltf, config }: { x: number; co
       }
     });
 
+    // PropertyMixer skips writes on held frames. Undo additive pose layers
+    // even when the clip does not advance.
+    const poseBones = [spine1, spine2, leftArm].flatMap((bone) =>
+      bone ? [{ bone, raw: bone.quaternion.clone() }] : [],
+    );
+    const restorePose = () => {
+      for (const { bone, raw } of poseBones) bone.quaternion.copy(raw);
+    };
+    const capturePose = () => {
+      for (const { bone, raw } of poseBones) raw.copy(bone.quaternion);
+    };
     const mixer = new AnimationMixer(scene);
     const actions = new Map<string, AnimationAction>();
     for (const [name, clip] of clips) {
@@ -240,10 +322,15 @@ export default function BrigadeCook({ x, cookId, gltf, config }: { x: number; co
     const ready = actions.get("Ready")!;
     ready.reset().play();
     mixer.update(0);
+    capturePose();
     scene.updateMatrixWorld(true);
 
     const spineBind = spine2 ? spine2.scale.clone() : null;
-    return { scene, socket, head, spine1, spine2, spineBind, leftArm, clips, mixer, actions, ownedMaterials: owned, sockets };
+    // two-bone IK on each arm: overrides are captured after the mixer writes
+    // and restored before it runs again, so clip poses are never eaten
+    const reachR = rightArm && rightFore && rightHand ? createReach(rightArm, rightFore, rightHand) : null;
+    const reachL = leftArm && leftFore && leftHand ? createReach(leftArm, leftFore, leftHand) : null;
+    return { scene, socket, head, spine1, spine2, spineBind, leftArm, rightArm, rightFore, rightHand, leftFore, leftHand, reachR, reachL, restorePose, capturePose, clips, mixer, actions, ownedMaterials: owned, sockets };
   }, [gltf, cookId, config]);
 
   useEffect(() => {
@@ -257,6 +344,7 @@ export default function BrigadeCook({ x, cookId, gltf, config }: { x: number; co
     const ready = rig.actions.get("Ready")!;
     ready.reset().play();
     rig.mixer.update(0);
+    rig.capturePose();
     current.current = ready;
     headRaw.current.copy(rig.head.quaternion);
     return () => {
@@ -298,6 +386,13 @@ export default function BrigadeCook({ x, cookId, gltf, config }: { x: number; co
   const queued = useRef<{ kind: "Smug" | "Relief"; until: number; readyAt?: number } | null>(null);
   /** the idle loop state for this body: window, phase, beats */
   const idle = useRef<IdleDrive | null>(null);
+  /** Dimitri's sauce arc: which beat the face/spoon are playing and when it
+   *  opened on the service clock (capture ties to serviceTime - startedAt) */
+  const sauceMood = useRef<"warn" | "saved" | "split" | null>(null);
+  const sauceAt = useRef(0);
+  /** wrist overrides ride beside the arm reaches: capture the clip-written
+   *  pose each frame, rotate the grip so wrist->tip points at the target */
+  const wristPose = useRef({ applied: false, saved: new Quaternion() });
 
   const crossfade = (next: AnimationAction) => {
     if (current.current === next) return;
@@ -311,7 +406,7 @@ export default function BrigadeCook({ x, cookId, gltf, config }: { x: number; co
     current.current = next;
   };
 
-  useFrame((_, frameDelta) => {
+  useFrame((rs, frameDelta) => {
     const g = root.current;
     if (!g) return;
     const s = useGame.getState();
@@ -334,16 +429,23 @@ export default function BrigadeCook({ x, cookId, gltf, config }: { x: number; co
       wasService.current = false;
       time.current = 0;
       idle.current = null;
+      sauceMood.current = null;
+      sauceAt.current = 0;
+      wristPose.current.applied = false;
+      rig.reachR?.restore();
+      rig.reachL?.restore();
       gaze.current.yaw = 0;
       gaze.current.pitch = 0;
       gaze.current.roll = 0;
       g.visible = true;
       g.position.set(x, 0, -3.95);
       g.rotation.set(0, 0, 0);
+      rig.restorePose();
       rig.mixer.stopAllAction();
       const ready = rig.actions.get("Ready")!;
       ready.reset().play();
       rig.mixer.update(0);
+      rig.capturePose();
       current.current = ready;
       headRaw.current.copy(rig.head.quaternion);
       if (rig.spine2 && rig.spineBind) rig.spine2.scale.copy(rig.spineBind);
@@ -364,16 +466,19 @@ export default function BrigadeCook({ x, cookId, gltf, config }: { x: number; co
     wasService.current = true;
     if (s.paused) return;
 
-    const serviceDelta = Math.max(0, Math.min(0.1, s.serviceTime - previousServiceTime.current));
-    // the service clock stops while it waits on the player (the opening hold,
-    // and the moment the player is deciding). The room must not stop with it:
-    // the body breathes and preps on frame time whenever the clock is stalled.
-    // Animation reads it; nothing in the simulation does.
-    const delta = exitTail
-      ? Math.max(0, Math.min(0.1, frameDelta))
-      : serviceDelta > 0
-        ? serviceDelta
-        : Math.min(0.1, frameDelta);
+    // rewind last frame's arm/wrist overrides before the mixer rewrites the
+    // clip pose — a no-op when none were applied
+    rig.reachR?.restore();
+    rig.reachL?.restore();
+    if (wristPose.current.applied && rig.rightHand) {
+      rig.rightHand.quaternion.copy(wristPose.current.saved);
+      wristPose.current.applied = false;
+    }
+
+    // animation runs on real frame delta only — warning/taste/reach read the
+    // real serviceTime separately; adding service steps here nearly doubled
+    // the hero pan's speed
+    const delta = Math.max(0, Math.min(0.1, frameDelta));
     previousServiceTime.current = s.serviceTime;
     time.current += delta;
     const t = time.current;
@@ -444,8 +549,10 @@ export default function BrigadeCook({ x, cookId, gltf, config }: { x: number; co
       g.position.z = -3.95;
       g.visible = g.position.x > -8.5;
       if (!g.visible && elapsed >= WALK_SLIDE_AT + 2.0) return;
+      rig.restorePose();
       rig.head.quaternion.copy(headRaw.current);
       rig.mixer.update(delta);
+      rig.capturePose();
       headRaw.current.copy(rig.head.quaternion);
       return;
     }
@@ -453,7 +560,6 @@ export default function BrigadeCook({ x, cookId, gltf, config }: { x: number; co
     g.visible = true;
     g.position.x = x;
     g.position.z = -3.95;
-    g.rotation.y = 0;
     // the only time these bodies leave the floor: a small hop on the clap,
     // frame-timed so it lands even while the service clock waits on the chef
     const clapSince = s.clapAt ? (performance.now() - s.clapAt) / 1000 : 99;
@@ -480,9 +586,58 @@ export default function BrigadeCook({ x, cookId, gltf, config }: { x: number; co
     const working = !!active;
     const mood = cook?.mood;
     const pose = moodPose(mood);
-    const work = rig.actions.get("Work")!;
+    // Dimitri's work IS the stir — the measured 27..72 window of Work where
+    // the spoon stays inside the actual pot
+    const workName = cookId === 1 && LIVING_PASS ? "Stir" : "Work";
+    const work = rig.actions.get(workName) ?? rig.actions.get("Work")!;
 
-    if (!working && !reduced) {
+    // --- Dimitri's sauce arc: the live warn beats a countdown on the real
+    // service clock; its end resolves to the save or the miss
+    // the warn is THIS ticket's panic — another station's (or another
+    // job's) sauce never trips Dimitri's alarm
+    const liveWarn =
+      cookId === 1 &&
+      LIVING_PASS &&
+      !!s.sauce &&
+      active != null &&
+      s.sauce.ticketId === active.id &&
+      s.serviceTime + 1e-6 < s.sauce.until;
+    const warnAge = s.sauce?.startedAt != null ? s.serviceTime - s.sauce.startedAt : 0;
+    const resolvedPhase =
+      !s.sauce && s.lastSauceCue && s.lastSauceCue.station === 1
+        ? s.lastSauceCue.phase
+        : null;
+    const sauceNow = liveWarn
+      ? "warn"
+      : resolvedPhase === "saved"
+        ? "saved"
+        : resolvedPhase === "split"
+          ? "split"
+          : null;
+    if (sauceNow && sauceNow !== sauceMood.current) {
+      sauceMood.current = sauceNow;
+      sauceAt.current = s.serviceTime;
+    } else if (!sauceNow && sauceMood.current && s.serviceTime - sauceAt.current > 4) {
+      sauceMood.current = null;
+    }
+
+    // the Living Pass hero beat: Night 2's first five seconds, while the
+    // first-sauce lamb is still on the rail and nothing is cooking, Dimitri
+    // stirs the pot, lifts, tastes and checks the range — real service
+    // clock, so pause and new-night both hold
+    const hero =
+      cookId === 1 &&
+      LIVING_PASS &&
+      !reduced &&
+      s.career.night === 2 &&
+      s.serviceTime < 5 &&
+      !working &&
+      s.tickets.some((tk) => tk.lesson === "first-sauce" && tk.state === "rail");
+
+    if (hero) {
+      crossfade(rig.actions.get("Stir") ?? rig.actions.get("Work")!);
+      idle.current = null;
+    } else if (!working && !reduced) {
       // the loop is the body's whole idle life: its own tempo, its own
       // window per loop, its own beats — and the beats are what Dev 3
       // published the SFX names for
@@ -538,15 +693,29 @@ export default function BrigadeCook({ x, cookId, gltf, config }: { x: number; co
       if (queued.current) queued.current.readyAt = undefined;
       crossfade(working ? work : rig.actions.get("Ready")!);
       if (working) {
-        work.setEffectiveTimeScale(workTimeScale(active!.plateDur, rig.clips.get("Work")!.duration, mood));
+        const base = workTimeScale(active!.plateDur, work.getClip().duration, mood);
+        if (liveWarn) {
+          // the warn: he keeps stirring, then the spoon eases onto the
+          // check-lift pose (Work frame 67 = Stir frame 40) inside 1.6 s
+          const arrest = Math.min(1, Math.max(0, warnAge) / 1.6);
+          work.setEffectiveTimeScale(base * (1 - arrest));
+          const liftT = 40 / 30; // frame 67 of Work inside the 27..72 subclip
+          work.time += (liftT - work.time) * Math.min(1, Math.max(0, warnAge) / 1.6) * 0.9;
+        } else {
+          work.setEffectiveTimeScale(base);
+        }
         // the next idle stretch starts on a fresh window and phase
         idle.current = null;
       }
     }
 
-    // --- head: restore last raw pose, let the clip write, gaze on top
+    // --- head: restore last raw pose, let the clip write, gaze on top.
+    // restorePose runs AFTER the arm-reach rewind and BEFORE the mixer so
+    // additive spine/arm offsets never accumulate on held frames
+    rig.restorePose();
     rig.head.quaternion.copy(headRaw.current);
     rig.mixer.update(delta);
+    rig.capturePose();
     headRaw.current.copy(rig.head.quaternion);
 
     const damp = 1 - Math.exp(-delta / 0.12);
@@ -574,6 +743,16 @@ export default function BrigadeCook({ x, cookId, gltf, config }: { x: number; co
       }
       if (reacting?.kind === "sendback") wantPitch += 0.14 * (1 - rp);
       if (reacting?.kind === "smash") wantYaw += (cookId % 2 ? -1 : 1) * 0.18 * (1 - rp);
+      // Dimitri's sauce arc rides the head too: raised to the chef at the
+      // warn, a nod-and-exhale on the save, a held slump on the miss
+      if (cookId === 1 && LIVING_PASS && sauceMood.current) {
+        const smAge = s.serviceTime - sauceAt.current;
+        if (liveWarn) wantPitch -= 0.3 * Math.min(1, Math.max(0, warnAge) / 1.6);
+        else if (sauceMood.current === "saved" && smAge < 1.4)
+          wantPitch += 0.16 * Math.sin(Math.min(1, smAge / 1.4) * Math.PI);
+        else if (sauceMood.current === "split" && smAge < 2.6)
+          wantPitch += 0.3 * Math.sin(Math.min(1, smAge / 2.6) * Math.PI * 0.5);
+      }
     }
     gaze.current.yaw += (wantYaw - gaze.current.yaw) * damp;
     gaze.current.pitch += (wantPitch - gaze.current.pitch) * damp;
@@ -600,19 +779,136 @@ export default function BrigadeCook({ x, cookId, gltf, config }: { x: number; co
         rig.spineBind.z * (1 + b)
       );
     }
+
+    // --- arm overrides: written after the mixer, rewound before the next
+    // update. The wrist grip rotates so the attached spoon's bowl centre
+    // lands on the target while the reach drives the wrist position.
+    const spoonTip = cookId === 1 && LIVING_PASS ? tip?.current : null;
+    let wristWeight = 0;
+    let wristGoal: Vector3 | null = null;
+    let gripDir: Vector3 | null = null;
+    if (hero && rig.rightHand && spoonTip) {
+      const mouthNode = rig.socket?.getObjectByName("DimitriMouth") ?? null;
+      // 1.5-2.2 lift to the mouth, 2.2-2.7 taste, 2.7-3.4 ease back down
+      const liftW =
+        MathUtils.smoothstep(s.serviceTime, 1.5, 2.2) *
+        (1 - MathUtils.smoothstep(s.serviceTime, 2.7, 3.4));
+      if (liftW > 0 && mouthNode) {
+        mouthNode.getWorldPosition(SCRATCH);
+        // the offset's direction is fixed, but its length is the actual
+        // wrist->bowl-centre distance this frame — no dead-reckoning
+        rig.rightHand.getWorldPosition(SCRATCH2);
+        spoonTip.getWorldPosition(SCRATCH3);
+        GRIP_OFF.copy(TASTE_OFFSET).setLength(SCRATCH2.distanceTo(SCRATCH3));
+        wristGoal = SCRATCH_GOAL.copy(SCRATCH).sub(GRIP_OFF);
+        gripDir = SCRATCH4.copy(TASTE_OFFSET).normalize();
+        wristWeight = liftW;
+      }
+      // 3.4-4.6 the left hand reaches the range's brass control, then backs off
+      const ctrlW =
+        MathUtils.smoothstep(s.serviceTime, 3.4, 3.8) *
+        (1 - MathUtils.smoothstep(s.serviceTime, 4.2, 4.6));
+      if (ctrlW > 0 && rig.reachL) {
+        SCRATCH.set(SAUCE_PAN.x + 0.3, SAUCE_PAN.y - 0.16, SAUCE_PAN.z + 0.26);
+        rig.reachL.aim(SCRATCH, ctrlW);
+      }
+    }
+    // the real resolution arc: while the stamp is fresh the same technique
+    // carries the spoon over the ticket's actual plate — the ribbon's
+    // 0.22..0.55 window is when the bowl is held above it
+    if (
+      cookId === 1 &&
+      LIVING_PASS &&
+      !reduced &&
+      !hero &&
+      rig.rightHand &&
+      spoonTip &&
+      s.lastSauceCue &&
+      s.lastSauceCue.station === 1 &&
+      !s.sauce &&
+      s.tickets.some(
+        (tk) =>
+          tk.id === s.lastSauceCue!.ticketId &&
+          (tk.state === "ready" || tk.state === "plating"),
+      )
+    ) {
+      const stampAge = s.serviceTime - s.lastSauceCue.at;
+      const pourW =
+        stampAge >= 0 && stampAge <= 0.7
+          ? MathUtils.smoothstep(stampAge, 0, 0.22) *
+            (1 - MathUtils.smoothstep(stampAge, 0.55, 0.7))
+          : 0;
+      if (pourW > 0) {
+        const plateNode = rs.scene.getObjectByName(`PlateTarget-${s.lastSauceCue.ticketId}`);
+        if (plateNode && rig.rightHand && spoonTip) {
+          plateNode.getWorldPosition(SCRATCH).add(PLATE_ABOVE);
+          rig.rightHand.getWorldPosition(SCRATCH2);
+          spoonTip.getWorldPosition(SCRATCH3);
+          GRIP_OFF.copy(POUR_OFFSET).setLength(SCRATCH2.distanceTo(SCRATCH3));
+          wristGoal = SCRATCH_GOAL.copy(SCRATCH).sub(GRIP_OFF);
+          gripDir = SCRATCH4.copy(POUR_OFFSET).normalize();
+          wristWeight = Math.max(wristWeight, pourW);
+        }
+      }
+    }
+    if (wristGoal && wristWeight > 0 && rig.reachR && rig.rightHand && spoonTip) {
+      rig.reachR.aim(wristGoal, wristWeight);
+      wristPose.current.saved.copy(rig.rightHand.quaternion);
+      wristPose.current.applied = true;
+      rig.rightHand.getWorldPosition(SCRATCH);
+      spoonTip.getWorldPosition(SCRATCH2).sub(SCRATCH).normalize();
+      if (gripDir && SCRATCH2.lengthSq() > 1e-6) {
+        SCRATCH_Q.setFromUnitVectors(SCRATCH2, gripDir); // world-space align
+        SCRATCH2_Q.identity().slerp(SCRATCH_Q, wristWeight); // blended delta
+        rig.rightHand.parent?.getWorldQuaternion(SCRATCH_Q);
+        rig.rightHand.getWorldQuaternion(SCRATCH3_Q).premultiply(SCRATCH2_Q);
+        rig.rightHand.quaternion.copy(SCRATCH_Q.invert().multiply(SCRATCH3_Q));
+      }
+    } else {
+      wristPose.current.applied = false;
+    }
+
+    // --- shoulder turn: the whole body eases toward the table his own plate
+    // just landed on, but only while the bench is idle — work, the warn and
+    // walkouts own the body; it damps back the moment they claim him
+    let wantTurn = 0;
+    if (cookId === 1 && LIVING_PASS && !reduced && !working && !liveWarn) {
+      const arrs = s.delivery.arrivals;
+      const lastA = arrs[arrs.length - 1];
+      if (lastA && lastA.trip.plates.some((pp) => pp.cookName === "DIMITRI")) {
+        const aAge = s.serviceTime - lastA.at;
+        if (aAge >= 0.4 && aAge < 3.4) {
+          const seat = seatForTable(lastA.trip.table);
+          wantTurn = Math.sign((seat?.[0] ?? 0) || 1) * 1.65;
+        }
+      }
+    }
+    g.rotation.y = MathUtils.damp(g.rotation.y, wantTurn, 7, delta);
   });
 
   return (
     <group ref={root} position={[x, 0, -3.95]}>
       <primitive object={rig.scene} dispose={null} />
       {createPortal(
-        <group scale={config.portraitScale}>
-          <PortraitHead cookId={cookId} />
-        </group>,
+        LIVING_PASS && cookId === 1 ? (
+          <DimitriHead />
+        ) : (
+          <group scale={config.portraitScale}>
+            <PortraitHead cookId={cookId} />
+          </group>
+        ),
         rig.socket
       )}
       {rig.sockets.map((sock, i) => (
-        <Fragment key={i}>{createPortal(<ToolProp kind={config.sockets[i].prop} />, sock)}</Fragment>
+        <Fragment key={i}>
+          {createPortal(
+            <ToolProp
+              kind={config.sockets[i].prop}
+              tip={cookId === 1 && config.sockets[i].prop === "spoon" ? tip : undefined}
+            />,
+            sock
+          )}
+        </Fragment>
       ))}
     </group>
   );

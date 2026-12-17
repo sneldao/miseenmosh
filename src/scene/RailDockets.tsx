@@ -32,7 +32,7 @@ import {
 // pitch, not card width: nine cards have to fit the bar, and the hold reaches
 // nine by night 6. Cards hang close together like paper on a real rail.
 const SLOT = 0.34;
-const HANG_Y = 1.70;
+const HANG_Y = 1.94;
 // Compact rail, left of the held plate. The row is laid out from slot 0, so a
 // short rail used to hang at the bar's far-left end: with three cards that put
 // them at x -2.66…-1.98, i.e. 51–55° off the gaze — outside the 16:9 half-frame

@@ -270,7 +270,335 @@ describe("deterministic replay stepper", () => {
   });
 });
 
+describe("sub-frame input timing (LP0)", () => {
+  const lambScene = (whiskAt: number) =>
+    ({
+      name: "lamb-timing",
+      seed: 9001,
+      start: { night: 2 },
+      trackTicketId: 1,
+      steps: [
+        { t: 0.05, kind: "action", name: "plateToPass", args: [1] },
+        { t: whiskAt, kind: "action", name: "whisk" },
+        { t: 8.2, kind: "action", name: "collectPlate", args: [1] },
+        { t: 8.217, kind: "action", name: "judge", args: ["serve"] },
+      ],
+    }) as unknown as ReplayScene;
+
+  it("agrees at 30/60/120 Hz: a whisk at 6.999 saves, at 7.001 splits the lamb called at 0.05", async () => {
+    for (const hz of [30, 60, 120]) {
+      const save = await freshReplay();
+      save.replay
+        .createReplayPlayer(save.useGame, lambScene(6.999), hz)
+        .run();
+      expect(
+        save.useGame.getState().career.lastSauceOutcome?.result,
+        `hz=${hz} save`,
+      ).toBe("saved");
+      const miss = await freshReplay();
+      miss.replay
+        .createReplayPlayer(miss.useGame, lambScene(7.001), hz)
+        .run();
+      expect(
+        miss.useGame.getState().career.lastSauceOutcome?.result,
+        `hz=${hz} miss`,
+      ).toBe("split");
+    }
+  });
+
+  it("rejects an invalid frame cadence instead of stepping garbage", async () => {
+    const { useGame, replay } = await freshReplay();
+    for (const hz of [0, -30, NaN, Infinity]) {
+      expect(() =>
+        replay.createReplayPlayer(useGame, lambScene(3), hz),
+      ).toThrow(/invalid frame cadence/);
+    }
+  });
+});
+
 describe("sauce cue stamp (LP2)", () => {
+  it("a saved stamp keeps its original at through ready; served, it expires on the hold", async () => {
+    const { useGame, replay } = await freshReplay();
+    const player = replay.createReplayPlayer(useGame, {
+      name: "cue-refresh",
+      seed: 9001,
+      start: { night: 2 },
+      trackTicketId: 1,
+      steps: [
+        { t: 0.05, kind: "action", name: "plateToPass", args: [1] },
+        { t: 3, kind: "action", name: "whisk" },
+        { t: 3.1, kind: "press", key: "Shift", beat: "stamped" },
+        { t: 4.05, kind: "press", key: "Shift", beat: "stillReady" },
+        { t: 4.1, kind: "action", name: "collectPlate", args: [1] },
+        { t: 4.2, kind: "action", name: "judge", args: ["serve"] },
+        { t: 6.8, kind: "press", key: "Shift", beat: "withinHold" },
+        { t: 7.4, kind: "press", key: "Shift", beat: "expired" },
+      ],
+    } as unknown as ReplayScene);
+    const seen: Record<string, { at?: number; phase?: string; ticketId?: number; present: boolean }> = {};
+    for (;;) {
+      const snap = player.next();
+      if (!snap) break;
+      const cue = useGame.getState().lastSauceCue;
+      seen[snap.name] = {
+        at: cue?.at,
+        phase: cue?.phase,
+        ticketId: cue?.ticketId,
+        present: !!cue,
+      };
+    }
+    // the whisk stamps the save directly at t=3 — not at the next selector tick
+    expect(seen.stamped).toMatchObject({ present: true, phase: "saved", ticketId: 1 });
+    // ticks while the plate sits ready must reuse the stamp, never refresh it
+    expect(seen.stillReady?.at).toBe(seen.stamped?.at);
+    // served at ~4.2: the same stamp rides out the hold window...
+    expect(seen.withinHold?.ticketId).toBe(1);
+    expect(seen.withinHold?.at).toBe(seen.stamped?.at);
+    // ...then expires once the hold lapses — a re-stamped `at` would linger
+    expect(seen.expired?.ticketId).not.toBe(1);
+  });
+
+  it("the cue is gone 4.2 s after the serve — and across a restart", async () => {
+    const { useGame, replay } = await freshReplay();
+    replay
+      .createReplayPlayer(useGame, {
+        name: "cue-fade",
+        seed: 9001,
+        start: { night: 2 },
+        trackTicketId: 1,
+        steps: [
+          { t: 0.05, kind: "action", name: "plateToPass", args: [1] },
+          { t: 3, kind: "action", name: "whisk" },
+          { t: 4.1, kind: "action", name: "collectPlate", args: [1] },
+          { t: 4.2, kind: "action", name: "judge", args: ["serve"] },
+          { t: 8.0, kind: "press", key: "Shift", beat: "held" },
+          { t: 8.5, kind: "press", key: "Shift", beat: "faded" },
+        ],
+      } as unknown as ReplayScene)
+      .run();
+    let s = useGame.getState();
+    // the stamp was still holding at ~8.0 (serve ~4.2 + 4 s hold)
+    expect(s.lastSauceCue).toBeNull(); // past the hold by 8.5 service time
+    // a fresh service starts clean — the stamp never crosses the reset
+    useGame.setState({ phase: "briefing" });
+    useGame.getState().startService(9002);
+    s = useGame.getState();
+    expect(s.lastSauceCue ?? null).toBeNull();
+    expect(s.delivery.active).toBeNull();
+    expect(s.delivery.pending).toHaveLength(0);
+    expect(s.delivery.arrivals).toHaveLength(0);
+  });
+
+  it("consecutive serve + bread queue in lift; pause freezes the trip; restart clears it", async () => {
+    const { useGame, replay } = await freshReplay();
+    replay
+      .createReplayPlayer(useGame, {
+        name: "queue",
+        seed: 9001,
+        start: { night: 2 },
+        trackTicketId: 1,
+        steps: [
+          { t: 0.05, kind: "action", name: "plateToPass", args: [1] },
+          { t: 3, kind: "action", name: "whisk" },
+          { t: 4.1, kind: "action", name: "collectPlate", args: [1] },
+          { t: 4.2, kind: "action", name: "judge", args: ["serve"] },
+        ],
+      } as unknown as ReplayScene)
+      .run();
+    let s = useGame.getState();
+    // the plate's trip just left — bread queues behind it while it lifts
+    useGame.setState({ career: { ...s.career, cash: 50 } });
+    useGame.getState().sendBread();
+    s = useGame.getState();
+    expect(s.delivery.active?.kind).toBe("course");
+    expect(s.delivery.active?.plates[0].ticketId).toBe(1);
+    expect(s.delivery.pending.map((t) => t.kind)).toEqual(["bread"]);
+    const active = s.delivery.active!;
+    // pause: tick is frozen, the trip cannot advance
+    useGame.setState({ paused: true });
+    useGame.getState().tick(0.1);
+    s = useGame.getState();
+    expect(s.delivery.active?.id).toBe(active.id);
+    expect(s.delivery.arrivals).toHaveLength(0);
+    useGame.setState({ paused: false });
+    // resume: run the trip to completion, the bread trip then activates
+    const { tripDuration } = await import("./delivery");
+    const done = (active.startedAt ?? active.at) + tripDuration(active);
+    for (let t = s.serviceTime; t < done + 0.2; t += 0.1)
+      useGame.getState().tick(0.1);
+    s = useGame.getState();
+    expect(s.delivery.arrivals).toHaveLength(1);
+    expect(s.delivery.arrivals[0].trip.plates[0].ticketId).toBe(1);
+    expect(s.delivery.active?.kind).toBe("bread");
+    // restart clears every trace of both trips
+    useGame.setState({ phase: "briefing" });
+    useGame.getState().startService(9003);
+    s = useGame.getState();
+    expect(s.delivery).toMatchObject({
+      active: null,
+      pending: [],
+      arrivals: [],
+    });
+  });
+
+  it("attributes the rescue: player whisk is 'chef', Dimitri's keepsake is 'dimitri'", async () => {
+    // player whisk — the memory says the chef did it
+    const { useGame, replay } = await freshReplay();
+    replay
+      .createReplayPlayer(useGame, {
+        name: "help",
+        seed: 9001,
+        start: { night: 2 },
+        steps: [
+          { t: 0.05, kind: "action", name: "plateToPass", args: [1] },
+          { t: 3, kind: "action", name: "whisk" },
+        ],
+      } as unknown as ReplayScene)
+      .run();
+    expect(useGame.getState().sauceMemory).toMatchObject({
+      night: 2,
+      ticketId: 1,
+      rescuer: "chef",
+    });
+    // self-rescue: Dimitri's keepsake catches it — no help credited
+    const b = await freshReplay();
+    const bp = b.replay.createReplayPlayer(b.useGame, {
+      name: "keepsake",
+      seed: 9001,
+      start: { night: 2 },
+      steps: [
+        { t: 0.05, kind: "action", name: "plateToPass", args: [1] },
+        { t: 7.5, kind: "press", key: "Shift" },
+      ],
+    } as unknown as ReplayScene);
+    bp.start(); // scene running — arm the keepsake after start, not before
+    b.useGame.setState({
+      cooks: b.useGame
+        .getState()
+        .cooks.map((c) =>
+          c.station === 1 ? { ...c, honored: true, honoredUsed: false } : c,
+        ),
+    });
+    bp.run();
+    expect(b.useGame.getState().sauceMemory).toMatchObject({
+      night: 2,
+      ticketId: 1,
+      rescuer: "dimitri",
+    });
+    expect(b.useGame.getState().career.lastSauceHelp).toBeUndefined();
+    // a later help at another pan spreads lastSauceHelp but cannot rewrite
+    // who caught the first — the lesson stays locked to ticket 1 / dimitri
+    const t99 = {
+      id: 99, dish: "Lamb sauce (missing)", table: 12, station: 1,
+      state: "plating", sauce: null, lesson: undefined,
+    };
+    b.useGame.setState({
+      tickets: [...b.useGame.getState().tickets, t99] as never,
+      sauce: { ticketId: 99, until: b.useGame.getState().serviceTime + 5 },
+    });
+    b.useGame.getState().whisk();
+    expect(b.useGame.getState().career.lastSauceHelp).toBeTruthy();
+    expect(b.useGame.getState().sauceMemory).toMatchObject({
+      night: 2,
+      ticketId: 1,
+      rescuer: "dimitri",
+    });
+  });
+
+  it("a split that goes out records 'none' — nobody rescued it", async () => {
+    const { useGame, replay } = await freshReplay();
+    replay
+      .createReplayPlayer(
+        useGame,
+        livingPassMiss as unknown as ReplayScene,
+      )
+      .run();
+    expect(useGame.getState().sauceMemory).toMatchObject({
+      night: 2,
+      ticketId: 1,
+      rescuer: "none",
+    });
+  });
+
+  it("tracked snapshots follow the dispatch, not the ticket list tail", async () => {
+    const { useGame, replay } = await freshReplay();
+    const snaps = replay
+      .createReplayPlayer(
+        useGame,
+        livingPassSave as unknown as ReplayScene,
+      )
+      .run();
+    const served = snaps.find((x) => x.name === "lamb-served")!;
+    // the tracked ticket is followed by id — served 'done', not whatever
+    // happens to sit at the tail of the list
+    expect(served.ticket).toMatchObject({ id: 1, state: "done", sauce: "saved" });
+    const d = served.delivery!;
+    expect(d.plates[0].ticketId).toBe(1);
+    expect(typeof d.plates[0].markSeed).toBe("number");
+    // recipient resolved from the dispatch's guestId — the regulars
+    expect(d.recipient?.kind).toBe("regulars");
+    // the tracked plate is mid-trip and not yet landed
+    expect(d.tracked?.activeTripId).toBe(1);
+    expect(d.tracked?.landedAt).toBeNull();
+    // later: the arrival lands once, on the tracked identity — wherever the
+    // trip is by then (already landed, still active, or queued)
+    const s = useGame.getState();
+    const { tripDuration } = await import("./delivery");
+    const trip =
+      s.delivery.arrivals.find((a) =>
+        a.trip.plates.some((p) => p.ticketId === 1),
+      )?.trip ??
+      s.delivery.active ??
+      s.delivery.pending[0];
+    const done = (trip!.startedAt ?? trip!.at) + tripDuration(trip!);
+    for (let t = s.serviceTime; t < done + 0.2; t += 0.1)
+      useGame.getState().tick(0.1);
+    const arrivals = useGame.getState().delivery.arrivals;
+    expect(
+      arrivals.filter((a) => a.trip.plates.some((p) => p.ticketId === 1)),
+    ).toHaveLength(1);
+    // further ticks leave the arrival history alone — no reappend on return
+    const before = useGame.getState().delivery.arrivals.length;
+    for (let i = 0; i < 5; i++) useGame.getState().tick(0.1);
+    expect(useGame.getState().delivery.arrivals).toHaveLength(before);
+  });
+  it("bread mid-lift still snapshots the lamb trip — before and after landing", async () => {
+    const { useGame, replay } = await freshReplay();
+    const player = replay.createReplayPlayer(useGame, {
+      name: "mid-lift",
+      seed: 9001,
+      start: { night: 2 },
+      trackTicketId: 1,
+      steps: [
+        { t: 0.05, kind: "action", name: "plateToPass", args: [1] },
+        { t: 3, kind: "action", name: "whisk" },
+        { t: 4.1, kind: "action", name: "collectPlate", args: [1] },
+        { t: 4.2, kind: "action", name: "judge", args: ["serve"], beat: "lamb-dispatched" },
+        { t: 4.4, kind: "action", name: "sendBread", beat: "bread-queued" },
+        { t: 6.0, kind: "action", name: "tick", args: [0], beat: "mid-lift" },
+        { t: 20, kind: "press", key: "Shift", beat: "after-landing" },
+      ],
+    } as unknown as ReplayScene);
+    const dispatched = player.next()!; // runs through the serve beat
+    useGame.setState({
+      career: { ...useGame.getState().career, cash: 50 }, // bread needs the till
+    });
+    const snaps = [dispatched];
+    for (let snap = player.next(); snap; snap = player.next()) snaps.push(snap);
+    const mid = snaps.find((x) => x.name === "mid-lift")!;
+    const after = snaps.find((x) => x.name === "after-landing")!;
+    // while the bread trip is queued/lifting, the tracked snapshot still
+    // names the lamb trip — lastDispatch/lastDelivery now point at bread
+    expect(mid.delivery?.plates[0]?.ticketId).toBe(1);
+    expect(mid.delivery?.plates[0]?.dish).toBe("Lamb sauce (missing)");
+    expect(mid.delivery?.tracked?.activeTripId).not.toBeNull();
+    // after landing the same trip identity persists, and the reaction lands
+    expect(after.delivery?.plates[0]?.ticketId).toBe(1);
+    expect(after.delivery?.tracked?.landedAt).not.toBeNull();
+    expect(after.delivery?.tracked?.reaction).not.toBeNull();
+    expect(useGame.getState().lastDispatch?.kind).toBe("bread"); // proves the trap
+  });
+
   it("whisk intervention carries ticketId and the saved stamp is retained after serve", async () => {
     const { useGame, replay } = await freshReplay();
     replay

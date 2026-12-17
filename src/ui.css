@@ -4310,3 +4310,82 @@ button.ticket:disabled:hover {
     transition: none !important;
   }
 }
+
+/* Living Pass: the at-station stance view needs the rail and the lock hint
+   out of the eyes — rail docks top-left, the hint drops to the bottom edge */
+.hud.at-station .order-rail {
+  left: 1rem;
+  top: 3rem;
+  max-width: 22vw;
+  transform: none;
+}
+.hud.at-station .lockhint {
+  left: 50%;
+  top: auto;
+  bottom: 1rem;
+}
+@media (max-height: 500px) {
+  .hud.at-station .order-rail .ticket {
+    max-height: 4rem;
+    overflow-y: auto;
+  }
+  .hud.at-station .order-rail {
+    top: 0.35rem;
+  }
+}
+/* reticle, aim tag and lock hint never swallow clicks — .hud > * would
+   otherwise re-enable pointer events on them */
+.hud .reticle,
+.hud .aimtag,
+.hud .lockhint {
+  pointer-events: none;
+}
+
+/* room stance: the FLAG THEM prompt must not swallow the dish it points at */
+.hud.at-room .aimtag.guest {
+  top: auto;
+  bottom: 3.5rem;
+}
+
+/* At the pan, keep the worktop clear and put the hint under the docket. */
+.hud.at-pan .house-left {
+  top: 11rem;
+  bottom: auto;
+  width: min(22vw, 14rem);
+  max-height: 22vh;
+  overflow-y: auto;
+}
+.hud.at-pan .house-left .status {
+  display: flex;
+}
+.hud.at-pan .house-left .status .stat:not(:nth-child(4)),
+.hud.at-pan .house-left .status-extra,
+.hud.at-pan .house-left .brigade,
+.hud.at-pan .house-left .qmeter,
+.hud.at-pan .house-left .ticker {
+  display: none;
+}
+.hud.at-pan .ticket.plating {
+  opacity: 1;
+}
+@media (max-height: 500px) {
+  .hud.at-pan .house-left {
+    top: 6rem;
+  }
+  .hud.at-pan .order-rail .ticket {
+    max-height: 5rem;
+    box-sizing: border-box;
+  }
+}
+@media (min-width: 761px) {
+  .hud .pass-panel.inspecting {
+    top: 4.5rem;
+    max-height: calc(100dvh - 6rem);
+    overflow-y: auto;
+    flex-wrap: nowrap;
+    box-sizing: border-box;
+  }
+  .hud:has(.pass-panel.inspecting) .house-actions {
+    display: none;
+  }
+}

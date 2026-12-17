@@ -62,12 +62,12 @@
         "lesson": "first-sauce"
       },
       "ticket": {
-        "id": 2,
-        "dish": "Beef Wellington",
-        "state": "rail",
-        "quality": -1,
-        "sauce": null,
-        "sauceState": null
+        "id": 1,
+        "dish": "Lamb sauce (missing)",
+        "state": "ready",
+        "quality": 70,
+        "sauce": "split",
+        "sauceState": "split"
       },
       "delivery": null
     },
@@ -88,12 +88,12 @@
         "lesson": "first-sauce"
       },
       "ticket": {
-        "id": 2,
-        "dish": "Beef Wellington",
-        "state": "rail",
-        "quality": -1,
-        "sauce": null,
-        "sauceState": null
+        "id": 1,
+        "dish": "Lamb sauce (missing)",
+        "state": "ready",
+        "quality": 70,
+        "sauce": "split",
+        "sauceState": "split"
       },
       "delivery": null
     },
@@ -114,12 +114,12 @@
         "lesson": "first-sauce"
       },
       "ticket": {
-        "id": 2,
-        "dish": "Beef Wellington",
-        "state": "rail",
-        "quality": -1,
-        "sauce": null,
-        "sauceState": null
+        "id": 1,
+        "dish": "Lamb sauce (missing)",
+        "state": "done",
+        "quality": 70,
+        "sauce": "split",
+        "sauceState": "split"
       },
       "delivery": {
         "id": 1,
@@ -133,9 +133,17 @@
           {
             "dish": "Lamb sauce (missing)",
             "quality": 70,
-            "sauce": "split"
+            "sauce": "split",
+            "ticketId": 1,
+            "markSeed": 3545091765
           }
-        ]
+        ],
+        "tracked": {
+          "phase": "lift",
+          "activeTripId": 1,
+          "landedAt": null,
+          "reaction": null
+        }
       }
     },
     {
@@ -155,12 +163,12 @@
         "lesson": "first-sauce"
       },
       "ticket": {
-        "id": 2,
-        "dish": "Beef Wellington",
-        "state": "rail",
-        "quality": -1,
-        "sauce": null,
-        "sauceState": null
+        "id": 1,
+        "dish": "Lamb sauce (missing)",
+        "state": "done",
+        "quality": 70,
+        "sauce": "split",
+        "sauceState": "split"
       },
       "delivery": {
         "id": 1,
@@ -174,9 +182,17 @@
           {
             "dish": "Lamb sauce (missing)",
             "quality": 70,
-            "sauce": "split"
+            "sauce": "split",
+            "ticketId": 1,
+            "markSeed": 3545091765
           }
-        ]
+        ],
+        "tracked": {
+          "phase": "lift",
+          "activeTripId": 1,
+          "landedAt": null,
+          "reaction": null
+        }
       }
     },
     {
@@ -196,12 +212,12 @@
         "lesson": "first-sauce"
       },
       "ticket": {
-        "id": 2,
-        "dish": "Beef Wellington",
-        "state": "rail",
-        "quality": -1,
-        "sauce": null,
-        "sauceState": null
+        "id": 1,
+        "dish": "Lamb sauce (missing)",
+        "state": "done",
+        "quality": 70,
+        "sauce": "split",
+        "sauceState": "split"
       },
       "delivery": {
         "id": 1,
@@ -215,9 +231,227 @@
           {
             "dish": "Lamb sauce (missing)",
             "quality": 70,
-            "sauce": "split"
+            "sauce": "split",
+            "ticketId": 1,
+            "markSeed": 3545091765
           }
-        ]
+        ],
+        "tracked": {
+          "phase": "lift",
+          "activeTripId": 1,
+          "landedAt": null,
+          "reaction": null
+        }
+      }
+    },
+    {
+      "name": "commis-carry",
+      "t": 9.2,
+      "phase": "service",
+      "served": 1,
+      "lastQuality": 70,
+      "tasteBand": "fine",
+      "paused": false,
+      "takeover": null,
+      "sauceOutcome": {
+        "night": 2,
+        "cookName": "DIMITRI",
+        "dish": "Lamb sauce (missing)",
+        "result": "split",
+        "lesson": "first-sauce"
+      },
+      "ticket": null,
+      "delivery": {
+        "id": 1,
+        "table": 13,
+        "recipient": {
+          "id": 3,
+          "kind": "regulars",
+          "isCritic": false
+        },
+        "plates": [
+          {
+            "dish": "Lamb sauce (missing)",
+            "quality": 70,
+            "sauce": "split",
+            "ticketId": 1,
+            "markSeed": 3545091765
+          }
+        ],
+        "tracked": {
+          "phase": "carry",
+          "activeTripId": 1,
+          "landedAt": null,
+          "reaction": null
+        }
+      }
+    },
+    {
+      "name": "set-down",
+      "t": 16.2,
+      "phase": "service",
+      "served": 1,
+      "lastQuality": 70,
+      "tasteBand": "fine",
+      "paused": false,
+      "takeover": null,
+      "sauceOutcome": {
+        "night": 2,
+        "cookName": "DIMITRI",
+        "dish": "Lamb sauce (missing)",
+        "result": "split",
+        "lesson": "first-sauce"
+      },
+      "ticket": null,
+      "delivery": {
+        "id": 1,
+        "table": 13,
+        "recipient": {
+          "id": 3,
+          "kind": "regulars",
+          "isCritic": false
+        },
+        "plates": [
+          {
+            "dish": "Lamb sauce (missing)",
+            "quality": 70,
+            "sauce": "split",
+            "ticketId": 1,
+            "markSeed": 3545091765
+          }
+        ],
+        "tracked": {
+          "phase": "place",
+          "activeTripId": 1,
+          "landedAt": null,
+          "reaction": null
+        }
+      }
+    },
+    {
+      "name": "examine",
+      "t": 17.2,
+      "phase": "service",
+      "served": 1,
+      "lastQuality": 70,
+      "tasteBand": "fine",
+      "paused": false,
+      "takeover": null,
+      "sauceOutcome": {
+        "night": 2,
+        "cookName": "DIMITRI",
+        "dish": "Lamb sauce (missing)",
+        "result": "split",
+        "lesson": "first-sauce"
+      },
+      "ticket": null,
+      "delivery": {
+        "id": 1,
+        "table": 13,
+        "recipient": {
+          "id": 3,
+          "kind": "regulars",
+          "isCritic": false
+        },
+        "plates": [
+          {
+            "dish": "Lamb sauce (missing)",
+            "quality": 70,
+            "sauce": "split",
+            "ticketId": 1,
+            "markSeed": 3545091765
+          }
+        ],
+        "tracked": {
+          "phase": "return",
+          "activeTripId": null,
+          "landedAt": 16.523,
+          "reaction": null
+        }
+      }
+    },
+    {
+      "name": "first-mouthful",
+      "t": 18.4,
+      "phase": "service",
+      "served": 1,
+      "lastQuality": 70,
+      "tasteBand": "fine",
+      "paused": false,
+      "takeover": null,
+      "sauceOutcome": {
+        "night": 2,
+        "cookName": "DIMITRI",
+        "dish": "Lamb sauce (missing)",
+        "result": "split",
+        "lesson": "first-sauce"
+      },
+      "ticket": null,
+      "delivery": {
+        "id": 1,
+        "table": 13,
+        "recipient": {
+          "id": 3,
+          "kind": "regulars",
+          "isCritic": false
+        },
+        "plates": [
+          {
+            "dish": "Lamb sauce (missing)",
+            "quality": 70,
+            "sauce": "split",
+            "ticketId": 1,
+            "markSeed": 3545091765
+          }
+        ],
+        "tracked": {
+          "phase": "return",
+          "activeTripId": null,
+          "landedAt": 16.523,
+          "reaction": "fine"
+        }
+      }
+    },
+    {
+      "name": "look-back",
+      "t": 19.2,
+      "phase": "service",
+      "served": 1,
+      "lastQuality": 70,
+      "tasteBand": "fine",
+      "paused": false,
+      "takeover": null,
+      "sauceOutcome": {
+        "night": 2,
+        "cookName": "DIMITRI",
+        "dish": "Lamb sauce (missing)",
+        "result": "split",
+        "lesson": "first-sauce"
+      },
+      "ticket": null,
+      "delivery": {
+        "id": 1,
+        "table": 13,
+        "recipient": {
+          "id": 3,
+          "kind": "regulars",
+          "isCritic": false
+        },
+        "plates": [
+          {
+            "dish": "Lamb sauce (missing)",
+            "quality": 70,
+            "sauce": "split",
+            "ticketId": 1,
+            "markSeed": 3545091765
+          }
+        ],
+        "tracked": {
+          "phase": "return",
+          "activeTripId": null,
+          "landedAt": 16.523,
+          "reaction": "fine"
+        }
       }
     },
     {
@@ -236,14 +470,7 @@
         "result": "split",
         "lesson": "first-sauce"
       },
-      "ticket": {
-        "id": 4,
-        "dish": "Lamb sauce (missing)",
-        "state": "rail",
-        "quality": -1,
-        "sauce": null,
-        "sauceState": null
-      },
+      "ticket": null,
       "delivery": {
         "id": 1,
         "table": 13,
@@ -256,18 +483,18 @@
           {
             "dish": "Lamb sauce (missing)",
             "quality": 70,
-            "sauce": "split"
+            "sauce": "split",
+            "ticketId": 1,
+            "markSeed": 3545091765
           }
-        ]
+        ],
+        "tracked": {
+          "phase": "return",
+          "activeTripId": null,
+          "landedAt": 16.523,
+          "reaction": "fine"
+        }
       }
     }
-  ],
-  "grabs": {
-    "taste-broken": {
-      "calls": 433,
-      "triangles": 1976807,
-      "submitCpuMs": 5.9,
-      "intervalMs": 18.2
-    }
-  }
+  ]
 }

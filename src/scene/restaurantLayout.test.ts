@@ -3,6 +3,10 @@ import {
   CARRY_ENVELOPE_M,
   CLEARANCE_MARGIN_M,
   COMMIS_RUN,
+  FRONT_AISLE_Z,
+  PICKUP_Z,
+  SERVICE_DOOR_X,
+  SERVICE_DOOR_Z,
   COOK_Z,
   DINING_DADO_Z,
   GUEST_REACH_Z,
@@ -18,6 +22,16 @@ import {
   WALKER_FRONT_M,
   WALKER_HALF_DEPTH_M,
 } from "./restaurantLayout";
+import { LIVING_PASS } from "./livingPass";
+import {
+  createCourseDispatch,
+  seatForTable,
+  enqueueDelivery,
+  emptyDelivery,
+  sampleTrip,
+  tripDuration,
+  carrySpeed,
+} from "../game/delivery";
 import { LINE_SHIFT, PASS_Z, STATION_X } from "./artDirection";
 
 describe("restaurantLayout", () => {
@@ -63,12 +77,110 @@ describe("restaurantLayout", () => {
         // at the serve dwell the walker steps toward the table: model the
         // step as the walker front reaching WAITER_LANE_Z + WALKER_FRONT_M
         const dz = Math.abs(WAITER_LANE_Z + WALKER_FRONT_M * dir - sz);
-        const clearance = dz - SEAT_ENVELOPE_M - CARRY_ENVELOPE_M * 0.5;
+        // full envelope arithmetic: the walker's .45 radius against the
+        // seated .62, with the .10 m air margin required on top
+        const clearance = dz - SEAT_ENVELOPE_M - CARRY_ENVELOPE_M;
         expect(clearance).toBeGreaterThanOrEqual(CLEARANCE_MARGIN_M);
         expect(sx).toBeGreaterThanOrEqual(SEAT_ANCHORS[0][0]);
       }
     }
   });
+
+  it(
+    "the door route sweeps every seat, clears bodies and counters, crosses twice",
+    () => {
+      const guest = { id: 1, table: 10, isCritic: false, kind: "walkin" as const };
+      // station counter boxes (world): STATION_X±1.65, z -2.2..-1.0
+      const counters = [-3.6, 0, 3.6].map((cx) => ({
+        x0: cx - 1.65,
+        x1: cx + 1.65,
+        z0: -2.2,
+        z1: -1.0,
+      }));
+      for (let seat = 0; seat < SEAT_ANCHORS.length; seat += 1) {
+        const table = 10 + seat;
+        const dispatch = createCourseDispatch(
+          1, 100, table, { ...guest, table },
+          [
+            {
+              ticketId: table * 10 + 1,
+              cookName: "DIMITRI",
+              dish: "Lamb sauce (missing)",
+              quality: 88,
+              condition: {
+                technique: "right",
+                structure: "intact",
+                temperature: "hot",
+                plating: "composed",
+                recipeFinish: "classic",
+                sauce: "smooth",
+              },
+            },
+          ],
+        );
+        const st = enqueueDelivery(emptyDelivery(), dispatch);
+        const trip = st.active!;
+        const end = tripDuration(trip);
+        const phases = new Set<string>();
+        let doorOut = 0;
+        let doorBack = 0;
+        let closest = Infinity;
+        // distance to the actual simulated table centre: the seat anchor
+        // plus the .62 m table offset — not the rendered world top
+        const [tx, sz] = seatForTable(table)!;
+        const tz = sz + 0.62;
+        for (let t = 0; t <= end + 0.05; t += 0.05) {
+          const s = sampleTrip(trip, trip.at + t);
+          phases.add(s.phase);
+          const [x, y, z] = s.pos;
+          expect(Number.isFinite(x)).toBe(true);
+          expect(y).toBeGreaterThanOrEqual(-0.01);
+          expect(z).toBeLessThanOrEqual(-PICKUP_Z + 0.02); // never behind the pass
+          // counter edges: the runner body (r .45) never enters a station box
+          for (const c of counters) {
+            const inside =
+              x > c.x0 - CARRY_ENVELOPE_M &&
+              x < c.x1 + CARRY_ENVELOPE_M &&
+              z > c.z0 - CARRY_ENVELOPE_M &&
+              z < c.z1 + CARRY_ENVELOPE_M;
+            expect(inside).toBe(false);
+          }
+          // seated diners: .45 carry envelope vs BOTH the .62 diner body at
+          // the seat anchor AND the .52 table centre .62 m in front of it,
+          // plus .10 air — the approach point itself must keep it (the
+          // runner stops short of the cloth, not beside it)
+          for (let t2 = 10; t2 <= 14; t2++) {
+            const seat2 = seatForTable(t2);
+            if (!seat2) continue;
+            expect(Math.hypot(x - seat2[0], z - seat2[1])).toBeGreaterThanOrEqual(
+              CARRY_ENVELOPE_M + 0.62 + CLEARANCE_MARGIN_M - 1e-9,
+            );
+            expect(Math.hypot(x - seat2[0], z - seat2[1] - 0.62)).toBeGreaterThanOrEqual(
+              CARRY_ENVELOPE_M + 0.52 + CLEARANCE_MARGIN_M - 1e-9,
+            );
+          }
+          // the open door line at SERVICE_DOOR_Z: every sample crossing it
+          // must sit inside the jamb's open span with body + air to spare
+          if (Math.abs(z - SERVICE_DOOR_Z) < 0.2) {
+            expect(Math.abs(x - SERVICE_DOOR_X) + CARRY_ENVELOPE_M + CLEARANCE_MARGIN_M).toBeLessThanOrEqual(0.8);
+            if (s.phase === "return") doorBack += 1;
+            else doorOut += 1;
+          }
+          closest = Math.min(closest, Math.hypot(x - tx, z - tz));
+        }
+        // every phase does real time — the whole journey, nothing skipped
+        for (const ph of ["lift", "carry", "door", "place", "release", "return"])
+          expect(phases.has(ph)).toBe(true);
+        expect(doorOut).toBeGreaterThan(0); // outbound crossing
+        expect(doorBack).toBeGreaterThan(0); // the return leg crosses again
+        // ends beside the table, at arm's length
+        expect(closest).toBeLessThan(1.7);
+        expect(closest).toBeGreaterThan(CARRY_ENVELOPE_M);
+        // brisk service: the carry is a genuinely quick leg
+        expect(end).toBeLessThan(30 + SEAT_ANCHORS.length / carrySpeed);
+      }
+    },
+  );
 
   it("runner lanes: standby behind the line, lift at the pass, out through the hatch", () => {
     for (const run of [COMMIS_RUN, PORTER_RUN]) {

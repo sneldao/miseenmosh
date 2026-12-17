@@ -12,6 +12,7 @@ import { useGame } from "../../game/state";
 import { COPPER, INK, useReducedMotion } from "../artDirection";
 import SteamField, { STEAM } from "./Steam";
 import SauceSurface from "../SauceSurface";
+import { LIVING_PASS } from "../livingPass";
 
 const STEEL = "#8f979c";
 
@@ -98,9 +99,11 @@ export default function SauceStation() {
               <cylinderGeometry args={[0.095, 0.085, 0.12, 16]} />
               <meshStandardMaterial color={STEEL} metalness={0.7} roughness={0.35} />
             </mesh>
-            {i === 0 ? (
+            {i === 0 && !LIVING_PASS ? (
               // the hero pot: reads the sauce cue (LP2) — split shows as oil
-              // islands breaking the edge ring, saved rejoins the pool
+              // islands breaking the edge ring, saved rejoins the pool.
+              // Under Living Pass the cue lives on the WORKING pan's
+              // SauceSurface — these stay decorative simmer discs.
               <SauceSurface color={sauce as string} level={level} station={1} />
             ) : (
               <SimmerDisc color={sauce as string} level={level} />

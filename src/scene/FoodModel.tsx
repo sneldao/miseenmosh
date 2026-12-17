@@ -22,6 +22,7 @@ import {
 } from "three";
 import { useGLTF } from "@react-three/drei";
 import { INK, VERMILION } from "./artDirection";
+import { LIVING_PASS } from "./livingPass";
 import { type DishCondition, conditionFromCooking } from "../game/culinary";
 import StaticMerge from "./StaticMerge";
 import PropBoundary from "./PropBoundary";
@@ -34,6 +35,9 @@ export interface FoodModelProps {
   finish?: "classic" | "herb"; // supported Wellington revision, future state wiring
   condition?: DishCondition; // canonical assessment — drives defects when present
   scale?: number;
+  /** withhold the sauce decal entirely (a live/pending sauce has no final
+   *  look yet) — keeps the condition honest instead of a guessed smooth */
+  suppressSauce?: boolean;
 }
 
 const FISH_PINK = "#e8a0a0";
@@ -559,9 +563,21 @@ function Risotto({ technique }: { technique: DishCondition["technique"] }) {
 
 function LambChop({ technique }: { technique: DishCondition["technique"] }) {
   const meat = useMemo(() => {
-    const s = new Shape();
-    s.absarc(0, 0, 0.12, 0, Math.PI * 2);
-    s.holes.push(new Shape().absarc(0.02, 0.01, 0.035, 0, Math.PI * 2, true));
+    let s: Shape;
+    if (LIVING_PASS) {
+      // an actual cutlet: the irregular teardrop of a trimmed chop — wide
+      // at the meat end, sweeping in to the bone side. No bone hole: the
+      // bone sits proud beside the face instead
+      s = new Shape();
+      s.moveTo(0.15, 0.025);
+      s.bezierCurveTo(0.09, 0.065, 0.03, 0.15, -0.08, 0.11);
+      s.bezierCurveTo(-0.21, 0.07, -0.17, -0.12, -0.045, -0.115);
+      s.bezierCurveTo(0.08, -0.116, 0.12, -0.05, 0.15, 0.025);
+    } else {
+      s = new Shape();
+      s.absarc(0, 0, 0.12, 0, Math.PI * 2);
+      s.holes.push(new Shape().absarc(0.02, 0.01, 0.035, 0, Math.PI * 2, true));
+    }
     const g = new ExtrudeGeometry(s, {
       depth: 0.045,
       bevelEnabled: true,
@@ -573,31 +589,110 @@ function LambChop({ technique }: { technique: DishCondition["technique"] }) {
     return g;
   }, []);
   useLayoutEffect(() => () => meat.dispose(), [meat]);
+  const crust =
+    technique === "under"
+      ? "#7a3a34"
+      : technique === "over"
+        ? "#5a3a28"
+        : "#8a4a30"; // LP: the charred dark rim of a hard sear
+  if (!LIVING_PASS) {
+    return (
+      <group>
+        <mesh geometry={meat} position={[0, 0.02, 0]} castShadow>
+          <meshStandardMaterial
+            color={
+              technique === "under"
+                ? "#7a3a34"
+                : technique === "over"
+                  ? "#8a8278"
+                  : "#a86a58"
+            }
+            roughness={0.7}
+          />
+        </mesh>
+        {/* cut face + bone */}
+        <mesh position={[0, 0.052, 0]} scale={[0.8, 1, 0.8]}>
+          <cylinderGeometry args={[0.095, 0.095, 0.01, 16]} />
+          <meshStandardMaterial color={MEAT_PINK} roughness={0.7} />
+        </mesh>
+        <mesh position={[0.14, 0.04, 0.02]} rotation={[0, 0, Math.PI / 2]}>
+          <cylinderGeometry args={[0.018, 0.018, 0.16, 8]} />
+          <meshStandardMaterial color="#efe6d0" roughness={0.7} />
+        </mesh>
+        <mesh position={[0.21, 0.04, 0.02]}>
+          <sphereGeometry args={[0.028, 8, 8]} />
+          <meshStandardMaterial color="#efe6d0" roughness={0.7} />
+        </mesh>
+      </group>
+    );
+  }
   return (
     <group>
+      {/* charred rim — the crust carries the sear, the same silhouette */}
       <mesh geometry={meat} position={[0, 0.02, 0]} castShadow>
+        <meshStandardMaterial color={crust} roughness={0.65} />
+      </mesh>
+      {/* the pink cut face, inset inside the char */}
+      <mesh
+        geometry={meat}
+        position={[0, 0.035, 0]}
+        scale={[0.84, 0.92, 0.84]}
+      >
         <meshStandardMaterial
           color={
             technique === "under"
-              ? "#7a3a34"
+              ? "#a86a72"
               : technique === "over"
-                ? "#8a8278"
-                : "#a86a58"
+                ? "#8a7a70"
+                : MEAT_PINK
           }
           roughness={0.7}
         />
       </mesh>
-      {/* cut face + bone */}
-      <mesh position={[0, 0.052, 0]} scale={[0.8, 1, 0.8]}>
-        <cylinderGeometry args={[0.095, 0.095, 0.01, 16]} />
-        <meshStandardMaterial color={MEAT_PINK} roughness={0.7} />
-      </mesh>
-      <mesh position={[0.14, 0.04, 0.02]} rotation={[0, 0, Math.PI / 2]}>
-        <cylinderGeometry args={[0.018, 0.018, 0.16, 8]} />
+      {/* parallel sear hash across the face */}
+      {[-0.05, 0, 0.05].map((o) => (
+        <mesh key={o} position={[o * 0.5 - 0.03, 0.087, o]} rotation={[0, 0.5, 0]}>
+          <boxGeometry args={[0.12 - Math.abs(o) * 0.6, 0.004, 0.012]} />
+          <meshStandardMaterial color="#3a2214" roughness={0.8} />
+        </mesh>
+      ))}
+      {/* a thyme sprig — stem plus small leaves */}
+      <group position={[-0.04, 0.062, -0.14]} rotation={[0, 0.4, 0]}>
+        <mesh rotation={[0, 0, Math.PI / 2]}>
+          <cylinderGeometry args={[0.003, 0.003, 0.11, 5]} />
+          <meshStandardMaterial color="#3f5f3a" roughness={0.8} />
+        </mesh>
+        {[0, 1, 2, 3].map((i) => (
+          <mesh key={i} position={[(i - 1.5) * 0.025, 0.004, (i % 2 - 0.5) * 0.012]}>
+            <sphereGeometry args={[0.006, 5, 4]} />
+            <meshStandardMaterial color="#4c7047" roughness={0.85} />
+          </mesh>
+        ))}
+      </group>
+      {/* sides opposite the sauce: carrot batons + golden potato halves */}
+      <group position={[-0.18, 0.012, -0.1]}>
+        {[0, 1].map((i) => (
+          <mesh key={i} position={[i * 0.05, 0.012, i * 0.02 - 0.01]} rotation={[0, 0.2 + i * 0.5, Math.PI / 2]}>
+            <capsuleGeometry args={[0.011, 0.07, 3, 6]} />
+            <meshStandardMaterial color="#c05e22" roughness={0.7} />
+          </mesh>
+        ))}
+      </group>
+      <group position={[-0.16, 0.012, 0.08]}>
+        {[0, 1].map((i) => (
+          <mesh key={i} position={[i * 0.055, 0.014, 0]} scale={[1, 0.6, 0.85]} rotation={[0, i * 0.9, 0]}>
+            <sphereGeometry args={[0.032, 10, 8]} />
+            <meshStandardMaterial color="#d9a84a" roughness={0.6} />
+          </mesh>
+        ))}
+      </group>
+      {/* the bone, proud off the narrow end */}
+      <mesh position={[0.17, 0.045, 0.015]} rotation={[0, 0, Math.PI / 2]}>
+        <cylinderGeometry args={[0.016, 0.016, 0.14, 8]} />
         <meshStandardMaterial color="#efe6d0" roughness={0.7} />
       </mesh>
-      <mesh position={[0.21, 0.04, 0.02]}>
-        <sphereGeometry args={[0.028, 8, 8]} />
+      <mesh position={[0.23, 0.045, 0.015]}>
+        <sphereGeometry args={[0.026, 8, 8]} />
         <meshStandardMaterial color="#efe6d0" roughness={0.7} />
       </mesh>
     </group>
@@ -1713,6 +1808,7 @@ export default function FoodModel({
   finish = "classic",
   condition,
   scale = 1,
+  suppressSauce = false,
 }: FoodModelProps): JSX.Element {
   // legacy callers without a condition get a pure, deterministic derivation —
   // quality is already qualityOfCondition's output in the live path, so the
@@ -1724,8 +1820,9 @@ export default function FoodModel({
       recipeFinish: finish,
     });
   const technique = eff.technique;
-  const sauceState =
-    eff.sauce === "none"
+  const sauceState = suppressSauce
+    ? null
+    : eff.sauce === "none"
       ? null
       : eff.sauce === "split"
         ? ("split" as const)
@@ -1802,7 +1899,7 @@ export default function FoodModel({
       <Fallback quality={quality} />
     );
   const hurried = eff.plating === "hurried";
-  const bakeKey = `${dish}|${quality}|${sauce ?? "-"}|${finish}|${scale}|${JSON.stringify(eff)}`;
+  const bakeKey = `${dish}|${quality}|${sauce ?? "-"}|${finish}|${scale}|${suppressSauce ? "ns" : ""}|${JSON.stringify(eff)}`;
   return (
     <group scale={scale}>
       <StaticMerge key={bakeKey}>

@@ -44,6 +44,7 @@ import { ticketVisualSig, sameTickets } from "../game/ticketSig";
 import { speakReview, voiceEnabled, setVoiceEnabled } from "../game/voice";
 import { sfx } from "../game/sound";
 import { preloadKitchenModels } from "../scene/preloadModels";
+import { LIVING_PASS } from "../scene/livingPass";
 import { INTRO } from "../game/introCopy";
 import stampServe from "../../assets/recraft/vector/stamp-serve.svg";
 import stampBack from "../../assets/recraft/vector/stamp-send-back.svg";
@@ -1331,9 +1332,10 @@ function Briefing() {
   // one screen: art, three facts, one button. After night 1, an unread
   // morning of confessionals auto-opens the book too — beats hidden in a
   // closed book are beats nobody sees.
+  const sauceMemory = useGame((s) => s.sauceMemory);
   const [bookOpen, setBookOpen] = useState(
     (career.bookSeenNight ?? 0) < career.night &&
-      morningCards(career, cooks).length > 0,
+      morningCards(career, cooks, sauceMemory).length > 0,
   );
   if (career.night === 1) return <NightOneBrief />;
   if (arcade) return <ArcadeBrief />;
@@ -1962,6 +1964,7 @@ function ThemeMoment() {
  *  everything else (recipe, house rule, feud, market, side order, meal). */
 function QuickBrief({ onBook }: { onBook: () => void }) {
   const career = useGame((s) => s.career);
+  const sauceMemory = useGame((s) => s.sauceMemory);
   const theme = themeForNight(career.night);
   const cooks = useGame((s) => s.cooks);
   const startService = useGame((s) => s.startService);
@@ -1988,7 +1991,7 @@ function QuickBrief({ onBook }: { onBook: () => void }) {
           <button className="btn ghost" onClick={onBook}>
             KITCHEN BOOK
             {(career.bookSeenNight ?? 0) < career.night &&
-              morningCards(career, cooks).length > 0 && (
+              morningCards(career, cooks, sauceMemory).length > 0 && (
                 <span className="bnew">new entry</span>
               )}
           </button>
@@ -2019,10 +2022,11 @@ function PrepBook({ onBack }: { onBack: () => void }) {
   const startService = useGame((s) => s.startService);
   const canSave = useGame((s) => s.canSave);
   const markBookSeen = useGame((s) => s.markBookSeen);
+  const sauceMemory = useGame((s) => s.sauceMemory);
   const v = VENUES[career.venue];
   const [beat, setBeat] = useState(0);
   // this morning's confessionals — the reason the book carries the badge
-  const cards = morningCards(career, cooks);
+  const cards = morningCards(career, cooks, sauceMemory);
   useEffect(() => {
     markBookSeen();
   }, [markBookSeen]);
@@ -2900,6 +2904,7 @@ function Glossary() {
 export default function HUD() {
   useHotkeys();
   const phase = useGame((s) => s.phase);
+  const stance = useGame((s) => s.stance);
   const glossary = useGame((s) => s.glossary);
   const initPlatform = useGame((s) => s.initPlatform);
   const [ogHandle, setOgHandle] = useState<string | null>(() => ogHandleNow());
@@ -3049,7 +3054,7 @@ export default function HUD() {
     ) : null;
 
   return (
-    <div className="hud">
+    <div className={`hud${LIVING_PASS && stance !== "pass" ? " at-station" : ""}${LIVING_PASS && stance === "room" ? " at-room" : ""}${LIVING_PASS && stance === "sauce" ? " at-pan" : ""}`}>
       {glossary && <Glossary />}
       {phase === "title" && (
         <div className="title-card title-simple">
@@ -3057,7 +3062,7 @@ export default function HUD() {
             className="hero-lineup"
             src={lineupArt}
             alt="MISE EN MOSH — the brigade at the pass"
-            fetchPriority="high"
+            {...{ fetchpriority: "high" }}
             loading="eager"
             decoding="async"
           />
@@ -3285,7 +3290,11 @@ export default function HUD() {
                       ? "INSPECT"
                       : aim === "cooking"
                         ? "FIRE"
-                        : "FLAG THEM"}
+                        : aim === "whisk"
+                          ? "WHISK"
+                          : aim === "correct"
+                            ? "FIX IT"
+                            : "FLAG THEM"}
             </div>
           )}
           {firstPerson && !locked && !paused && (
@@ -3306,7 +3315,9 @@ export default function HUD() {
                       : request
                         ? `Table ${request.table} wants it ${request.mod} — D refuses.`
                         : live.some((t) => t.state === "ready")
-                          ? "A plate is up — aim at it and click."
+                          ? LIVING_PASS && stance !== "pass"
+                            ? "0 to return to the pass, F to collect."
+                            : "A plate is up — aim at it and click."
                           : live.some((t) => t.state === "plating")
                             ? "Let it cook to the gold, then click to fire."
                             : railAll.length > 0

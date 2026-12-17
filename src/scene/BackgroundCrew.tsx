@@ -85,6 +85,8 @@ interface WorkerSpec {
  * gaps at x ≈ ±1 and the two flanks score 83–100%. That is why these bodies
  * stand where they do.
  */
+import { LIVING_PASS } from "./livingPass";
+
 const WORKERS: WorkerSpec[] = [
   // the pot-wash bay, left flank. The sink table centre is (-6.0, -4.3), so he
   // stands in front of it facing it: back to the room, hands in the basin.
@@ -113,9 +115,14 @@ const WORKERS: WorkerSpec[] = [
       hair: "bandana", hairColor: "#3c4d3e", rolled: true, face: 4,
     },
   },
-  // the crate corner, right flank — slow lift, set down, straighten
+  // the crate corner, right flank — slow lift, set down, straighten.
+  // Living Pass moves him clear of the service-door corridor (x ~6.25).
   {
-    kind: "crate", x: 6.05, z: -3.25, yaw: -0.6, seed: 37,
+    kind: "crate",
+    x: LIVING_PASS ? 7.55 : 6.05,
+    z: LIVING_PASS ? -3.0 : -3.25,
+    yaw: -0.6,
+    seed: 37,
     look: {
       height: 1.84, build: 1.1, shirt: "#c9c3b4", apron: "#7c6a52", trouser: "#33302a",
       hair: "cap", hairColor: "#6b4a30", rolled: false, face: 2,

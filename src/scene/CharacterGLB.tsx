@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useGLTF, useAnimations } from "@react-three/drei";
 import { Bone, Group, Mesh, SkinnedMesh } from "three";
+import { useGame } from "../game/state";
 
 /** Drop-in for generated rigged models (Rodin / Meshy GLBs).
  *  Plays the first clip found; override `clip` to pick one.
@@ -24,7 +25,7 @@ export default function CharacterGLB({
 }: { url: string; clip?: string; fade?: number; pinRoot?: boolean } & React.ComponentProps<"group">) {
   const group = useRef<Group>(null);
   const { scene, animations } = useGLTF(url);
-  const { actions } = useAnimations(animations, group);
+  const { actions, mixer } = useAnimations(animations, group);
   const invalidate = useThree((s) => s.invalidate);
   // skinned bodies at dining distance pop when the bind-pose bounds leave
   // the frustum mid-clip — culling stays off, same as the brigade bodies
@@ -58,6 +59,11 @@ export default function CharacterGLB({
       }
     };
   }, [actions, animations, clip, fade]);
+  // a paused service holds the pose: stop the mixer before drei's own
+  // update runs (priority -1), resume it the frame the pause lifts
+  useFrame(() => {
+    mixer.timeScale = useGame.getState().paused ? 0 : 1;
+  }, -1);
   // drei's own mixer update subscribes from useAnimations (called above), so
   // this frame callback runs after the clip has written its hips position
   useFrame(() => {

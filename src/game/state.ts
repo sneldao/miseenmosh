@@ -107,13 +107,18 @@ import {
   type ServiceEvent,
   type TellKind,
 } from "./serviceEvents";
-import { selectSauceCue, type SauceCueStamp } from "./sauceCue";
+import { SAUCE_CUE_HOLD_SECONDS, selectSauceCue, type SauceCueStamp } from "./sauceCue";
 import {
+  advanceDelivery,
   createBreadDispatch,
   createCourseDispatch,
+  emptyDelivery,
+  enqueueDelivery,
   resolveRecipient,
   toLastDelivery,
+  type DeliveryState,
   type Dispatch,
+  type JudgedPlate,
 } from "./delivery";
 import { deriveMood, spikeStrengths } from "./mood";
 import { evidenceBark } from "./evidenceBark";
@@ -1037,6 +1042,15 @@ function markIntroSeen() {
   }
 }
 
+/** transient per-night record of who saved the sauce — distinct from the
+ *  persisted outcome (what happened) and the persisted help flag (that a
+ *  whisk intervention happened at all). Service-local, never saved. */
+export interface SauceMemory {
+  night: number;
+  ticketId: number;
+  rescuer: "chef" | "dimitri" | "none";
+}
+
 interface GameState {
   phase: Phase;
   rng: () => number;
@@ -1079,7 +1093,7 @@ interface GameState {
   /** one table request at a time: FAST or EXTRA CHAR, D to refuse */
   request: ServiceRequest | null;
   /** split-sauce event on a plating ticket: WHISK (M) it back */
-  sauce: { ticketId: number; until: number } | null;
+  sauce: { ticketId: number; until: number; startedAt?: number } | null;
   /** transient: last resolved sauce cue (split/saved), retained briefly
    *  across its ticket's removal so the pan can still read the aftermath.
    *  Never persisted. */
@@ -1130,6 +1144,8 @@ interface GameState {
     | "ready"
     | "held"
     | "cooking"
+    | "whisk"
+    | "correct"
     | null;
   rivalIdx: number;
   rivalAt: number; // serviceTime of last Beefcakes appearance
@@ -1180,6 +1196,14 @@ interface GameState {
   /** transient: the last dispatch record (LP3 identity: guest, marks).
    *  `lastDelivery` below stays as the compatibility projection. */
   lastDispatch?: Dispatch | null;
+  /** transient: the service-local delivery FIFO — the runner, tray, table
+   *  and camera all read one payload. Never persisted. */
+  delivery: DeliveryState;
+  /** transient: who actually saved the night's sauce — chef, Dimitri's
+   *  keepsake, or nobody. Written only when rememberSauceOutcome accepts a
+   *  new outcome; read by the morning so the card never lies about the
+   *  rescue. Never persisted. */
+  sauceMemory: SauceMemory | null;
   /** the last table run: what actually went out, for the delivery tray */
   lastDelivery: {
     id: number;
@@ -1464,6 +1488,37 @@ function authoredTicket(
     sauce: null,
     lesson,
   };
+}
+
+/** a judged plate frozen into a dispatch plate — the same condition
+ *  fallback the taste session uses, never a second quality roll */
+function judgedPlate(plate: Ticket, cooks: Cook[]): JudgedPlate {
+  return {
+    ticketId: plate.id,
+    cookName: plate.byChef
+      ? "THE CHEF"
+      : (cooks.find((c) => c.station === plate.station)?.name ?? "THE KITCHEN"),
+    dish: plate.dish,
+    quality: plate.quality,
+    condition: plate.condition ?? conditionFromCooking(plate.dish, 60),
+    recipeFinish: plate.recipeFinish,
+  };
+}
+
+/** the night's rescuer fact — written only when rememberSauceOutcome
+ *  actually accepted a new outcome (the first lesson stays locked) */
+function sauceMemoryIfAccepted(
+  before: Career,
+  after: Career,
+  ticket: Ticket,
+  rescuer: SauceMemory["rescuer"],
+  fallback: SauceMemory | null,
+): SauceMemory | null {
+  // whisk & correction spread the career either way (lastSauceHelp rides
+  // along); only a newly recorded outcome counts as acceptance
+  return after.lastSauceOutcome === before.lastSauceOutcome
+    ? fallback
+    : { night: after.night, ticketId: ticket.id, rescuer };
 }
 
 function rememberSauceOutcome(
@@ -2018,6 +2073,9 @@ export const useGame = create<GameState>((set, get) => ({
   correction: null,
   lastDelivery: null,
   lastDispatch: null,
+  delivery: emptyDelivery(),
+  lastSauceCue: null,
+  sauceMemory: null,
   tasteOffer: null,
   taste: null,
   tastedDishes: [],
@@ -2137,6 +2195,9 @@ export const useGame = create<GameState>((set, get) => ({
         correction: null,
         lastDelivery: null,
         lastDispatch: null,
+        delivery: emptyDelivery(),
+        lastSauceCue: null,
+        sauceMemory: null,
         tasteOffer: null,
         taste: null,
         tastedDishes: [],
@@ -2198,6 +2259,9 @@ export const useGame = create<GameState>((set, get) => ({
         correction: null,
         lastDelivery: null,
         lastDispatch: null,
+        delivery: emptyDelivery(),
+        lastSauceCue: null,
+        sauceMemory: null,
         tasteOffer: null,
         taste: null,
         tastedDishes: [],
@@ -2263,6 +2327,7 @@ export const useGame = create<GameState>((set, get) => ({
       career,
       cooks,
       feud: null,
+      sauceMemory: null,
       hasSave: false,
       canSave: canPersist(),
       saveIssue: null,
@@ -2275,6 +2340,8 @@ export const useGame = create<GameState>((set, get) => ({
       correction: null,
       lastDelivery: null,
       lastDispatch: null,
+      delivery: emptyDelivery(),
+      lastSauceCue: null,
       tasteOffer: null,
       taste: null,
       tastedDishes: [],
@@ -2638,6 +2705,8 @@ export const useGame = create<GameState>((set, get) => ({
       correction: null,
       lastDelivery: null,
       lastDispatch: null,
+      delivery: emptyDelivery(),
+      lastSauceCue: null,
       tasteOffer: null,
       taste: null,
       tastedDishes: [],
@@ -2649,6 +2718,7 @@ export const useGame = create<GameState>((set, get) => ({
       goalPin: null,
       creditedGoals: [],
       firstPerson: coldOpen ? false : s.firstPerson,
+      sauceMemory: null,
       serviceTime: 0,
       served: 0,
       sentBack: 0,
@@ -2758,6 +2828,8 @@ export const useGame = create<GameState>((set, get) => ({
         dailyKey: null,
         rng: () => Math.random(),
         review: s.review,
+        delivery: emptyDelivery(),
+        sauceMemory: null,
       });
       return;
     }
@@ -2875,6 +2947,7 @@ export const useGame = create<GameState>((set, get) => ({
       lots: done ? [] : makeLots(career.night),
       menuBuffs: [0, 0, 0],
       feed: pushFeed(s.feed, morningPaperLine(s.review), "info"),
+      delivery: emptyDelivery(),
     });
   },
 
@@ -3555,6 +3628,7 @@ export const useGame = create<GameState>((set, get) => ({
     let stance = s.stance;
     let dessertDone = s.dessertDone;
     let sauce = s.sauce;
+    let sauceMemory = s.sauceMemory;
     let themePlay = s.themePlay;
     let request = s.request;
     let runner = s.runner;
@@ -3904,6 +3978,7 @@ export const useGame = create<GameState>((set, get) => ({
           "good",
           cook?.name,
         );
+        const beforeCorrectionOutcome = career;
         career = {
           ...rememberSauceOutcome(
             career,
@@ -3917,6 +3992,13 @@ export const useGame = create<GameState>((set, get) => ({
             dish: held.dish,
           },
         };
+        sauceMemory = sauceMemoryIfAccepted(
+          beforeCorrectionOutcome,
+          career,
+          held,
+          "chef",
+          sauceMemory,
+        );
         saveCareer(career, s.cooks);
       }
       correction = null;
@@ -3927,7 +4009,7 @@ export const useGame = create<GameState>((set, get) => ({
       const st = tickets.find((t) => t.id === sauce!.ticketId);
       if (!st || st.state !== "plating")
         sauce = null; // plated, fired or binned — drama over
-      else if (serviceTime >= sauce.until) {
+      else if (serviceTime + 1e-6 >= sauce.until) {
         const dimi = s.cooks.find((dd) => dd.station === st.station);
         if (
           dimi &&
@@ -3941,7 +4023,11 @@ export const useGame = create<GameState>((set, get) => ({
           dimi.spikes = { ...dimi.spikes, reliefAt: serviceTime };
           sauce = null;
           st.sauce = "saved";
-          career = rememberSauceOutcome(career, st, dimi.name, "saved");
+          {
+            const before = career;
+            career = rememberSauceOutcome(career, st, dimi.name, "saved");
+            sauceMemory = sauceMemoryIfAccepted(before, career, st, "dimitri", sauceMemory);
+          }
           feed = pushFeed(
             feed,
             `${dimi.name} is already there, whisk in hand. He saw it split before it split. (keepsake spent)`,
@@ -3969,12 +4055,16 @@ export const useGame = create<GameState>((set, get) => ({
         } else {
           sauce = null;
           st.sauce = "split";
-          career = rememberSauceOutcome(
-            career,
-            st,
-            dimi?.name ?? "THE KITCHEN",
-            "split",
-          );
+          {
+            const before = career;
+            career = rememberSauceOutcome(
+              career,
+              st,
+              dimi?.name ?? "THE KITCHEN",
+              "split",
+            );
+            sauceMemory = sauceMemoryIfAccepted(before, career, st, "none", sauceMemory);
+          }
           feed = pushFeed(
             feed,
             `The ${st.dish} split. It goes out broken.`,
@@ -3992,6 +4082,7 @@ export const useGame = create<GameState>((set, get) => ({
         sauce = {
           ticketId: plating.id,
           until: serviceTime + (career.sauceGentled ? 4 : 7),
+          startedAt: serviceTime,
         };
         career = { ...career, sauceGentled: true };
         feed = pushFeed(
@@ -5170,6 +5261,9 @@ export const useGame = create<GameState>((set, get) => ({
         cooks,
         guests,
         feed,
+        delivery: advanceDelivery(s.delivery, serviceTime),
+        lastSauceCue: null,
+        sauceMemory,
         serviceTime,
         sideFlags: fireIgnited ? { ...s.sideFlags, fire: true } : s.sideFlags,
         creditedGoals,
@@ -5296,32 +5390,48 @@ export const useGame = create<GameState>((set, get) => ({
       }
     }
 
-    // retain the resolved sauce cue across its ticket's removal (LP2)
+    // retain the resolved sauce cue across its ticket's removal (LP2) —
+    // live-only: the selector reports what is actually on the pan, the store
+    // keeps the stamp for its real hold, and a fresh plating job at the
+    // sauce station never sits under another job's old cue
     const cueNow = selectSauceCue({
       sauce,
       tickets,
       serviceTime,
       night: career.night,
       regularsTable: guests.find((g) => g.kind === "regulars")?.table ?? -1,
-      lastCue: s.lastSauceCue ?? null,
+      lastCue: null,
+      station: 1,
     });
+    const cueAge = serviceTime - (s.lastSauceCue?.at ?? -Infinity);
     const lastSauceCue =
       cueNow && cueNow.phase !== "warn"
-        ? {
-            ticketId: cueNow.ticketId,
-            station: cueNow.station,
-            dish: cueNow.dish,
-            table: cueNow.table,
-            lesson: cueNow.lesson,
-            phase: cueNow.phase,
-            at: serviceTime,
-          }
-        : s.lastSauceCue ?? null;
+        ? // an identical live cue keeps its original stamp — re-stamping
+          // serviceTime every tick would churn references and fake freshness
+          s.lastSauceCue?.ticketId === cueNow.ticketId &&
+          s.lastSauceCue.phase === cueNow.phase
+          ? s.lastSauceCue
+          : {
+              ticketId: cueNow.ticketId,
+              station: cueNow.station,
+              dish: cueNow.dish,
+              table: cueNow.table,
+              lesson: cueNow.lesson,
+              phase: cueNow.phase,
+              at: serviceTime,
+            }
+        : cueAge >= 0 &&
+            cueAge <= SAUCE_CUE_HOLD_SECONDS &&
+            !tickets.some((t) => t.station === 1 && t.state === "plating")
+          ? (s.lastSauceCue ?? null)
+          : null;
 
     set({
       // identity-preserving commits: a tick that only advanced the clocks
       // leaves these references alone, so nothing downstream re-renders
       lastSauceCue,
+      sauceMemory,
+      delivery: advanceDelivery(s.delivery, serviceTime),
       tickets: unchanged(s.tickets, tickets) ? s.tickets : tickets,
       cooks: unchanged(s.cooks, cooks) ? s.cooks : cooks,
       guests: unchanged(s.guests, guests) ? s.guests : guests,
@@ -5378,7 +5488,8 @@ export const useGame = create<GameState>((set, get) => ({
 
   plateToPass: (id) => {
     const s = get();
-    if (s.phase !== "service" || s.paused || s.glossary) return;
+    if (s.phase !== "service" || s.paused || s.glossary || s.correction)
+      return;
     if (s.stance !== "pass") {
       set({
         feed: pushFeed(
@@ -5429,7 +5540,11 @@ export const useGame = create<GameState>((set, get) => ({
       s.career.night === 2 &&
       t.lesson === "first-sauce" &&
       !t.requestedCorrection
-        ? { ticketId: t.id, until: s.serviceTime + (s.arcade ? 12 : 7) }
+        ? {
+            ticketId: t.id,
+            until: s.serviceTime + (s.arcade ? 12 : 7),
+            startedAt: s.serviceTime,
+          }
         : null;
     set({
       tickets: s.tickets.map((x) =>
@@ -5477,7 +5592,13 @@ export const useGame = create<GameState>((set, get) => ({
 
   firePlate: (id?: number) => {
     const s = get();
-    if (s.phase !== "service" || s.paused || s.glossary || s.openingStep)
+    if (
+      s.phase !== "service" ||
+      s.paused ||
+      s.glossary ||
+      s.openingStep ||
+      s.correction
+    )
       return;
     if (s.stance !== "pass") {
       set({
@@ -5548,8 +5669,9 @@ export const useGame = create<GameState>((set, get) => ({
     const liveCook = cooks.find((c) => c.station === t.station);
     let feed = s.feed;
     let sauce = s.sauce;
+    const earlySplit = sauce?.ticketId === t.id;
     const career: Career =
-      sauce?.ticketId === t.id && t.lesson === "first-sauce"
+      earlySplit && t.lesson === "first-sauce"
         ? rememberSauceOutcome(
             s.career,
             t,
@@ -5618,6 +5740,26 @@ export const useGame = create<GameState>((set, get) => ({
       feed,
       sauce,
       chatterAnswerAt,
+      // an early fire keeps the split on the ticket AND stamps the cue now,
+      // so a serve in the same beat cannot lose the pot's verdict
+      lastSauceCue: earlySplit
+        ? {
+            ticketId: t.id,
+            station: t.station,
+            dish: t.dish,
+            table: t.table,
+            lesson: t.lesson,
+            phase: "split",
+            at: s.serviceTime,
+          }
+        : (s.lastSauceCue ?? null),
+      sauceMemory: sauceMemoryIfAccepted(
+        s.career,
+        career,
+        t,
+        "none",
+        s.sauceMemory,
+      ),
       tickets: s.tickets.map((x) =>
         x.id === t.id
           ? {
@@ -5627,6 +5769,7 @@ export const useGame = create<GameState>((set, get) => ({
               quality: res.quality,
               condition: res.condition,
               sear: searFlag,
+              sauce: earlySplit ? "split" : x.sauce,
             }
           : x,
       ),
@@ -5806,7 +5949,8 @@ export const useGame = create<GameState>((set, get) => ({
       s.paused ||
       s.glossary ||
       s.openingStep ||
-      s.correction
+      s.correction ||
+      s.taste
     )
       return;
     if (s.stance !== "pass") {
@@ -5826,38 +5970,37 @@ export const useGame = create<GameState>((set, get) => ({
     const peers = includePeers
       ? s.tickets.filter((t) => t.state === "ready" && t.table === held.table)
       : [];
-    const plates: {
-      dish: string;
-      quality: number;
-      condition?: DishCondition;
-      recipeFinish?: RecipeFinish;
-    }[] = [];
-    const heldIds: number[] = [];
-    const heldStations: number[] = [];
+    const plates: JudgedPlate[] = [];
+    // a plate only joins the batch when its serve actually landed — served
+    // incremented AND the plate event names this ticket. No ghost dispatch.
+    const serveLanded = (ticketId: number, servedBefore: number): boolean => {
+      const a = get();
+      const e = a.events.at(-1);
+      return (
+        a.served === servedBefore + 1 &&
+        e?.kind === "plate" &&
+        e.ticketId === ticketId &&
+        e.verdict === "serve"
+      );
+    };
     // serve the held plate through the real judgment first, freeing the pass
-    plates.push({
-      dish: held.dish,
-      quality: held.quality,
-      condition: held.condition,
-      recipeFinish: held.recipeFinish,
-    });
-    heldIds.push(held.id);
-    heldStations.push(held.station);
-    get().judge("serve", { batch: true });
+    {
+      const servedBefore = get().served;
+      get().judge("serve", { batch: true });
+      if (serveLanded(held.id, servedBefore)) {
+        plates.push(judgedPlate(held, s.cooks));
+      }
+    }
     // each same-table ready peer then walks the same honest path: collect, serve
     for (const peer of peers) {
       get().collectPlate(peer.id);
       const cur = get().tickets.find((t) => t.id === peer.id);
       if (cur?.state !== "pass") continue;
-      plates.push({
-        dish: cur.dish,
-        quality: cur.quality,
-        condition: cur.condition,
-        recipeFinish: cur.recipeFinish,
-      });
-      heldIds.push(cur.id);
-      heldStations.push(cur.station);
+      const servedBefore = get().served;
       get().judge("serve", { batch: true });
+      if (serveLanded(cur.id, servedBefore)) {
+        plates.push(judgedPlate(cur, s.cooks));
+      }
     }
     const after = get();
     if (plates.length === 0) return;
@@ -5871,27 +6014,12 @@ export const useGame = create<GameState>((set, get) => ({
         isCritic: false,
         kind: "walkin",
       },
-      plates.map((p, i) => ({
-        ticketId: heldIds[i] ?? -1,
-        cookName:
-          after.cooks.find((c) => c.station === (heldStations[i] ?? 0))?.name ??
-          "THE KITCHEN",
-        dish: p.dish,
-        quality: p.quality,
-        condition: p.condition ?? {
-          technique: "right",
-          sauce: "none",
-          structure: "intact",
-          temperature: "hot",
-          plating: "composed",
-          recipeFinish: "classic",
-        },
-        recipeFinish: p.recipeFinish,
-      })),
+      plates,
     );
     set({
       lastDispatch: batchDispatch,
       lastDelivery: toLastDelivery(batchDispatch),
+      delivery: enqueueDelivery(after.delivery, batchDispatch),
       selectedTicketId:
         after.selectedTicketId &&
         after.tickets.some(
@@ -6032,9 +6160,10 @@ export const useGame = create<GameState>((set, get) => ({
 
   whisk: () => {
     const s = get();
-    if (s.phase !== "service" || s.paused) return;
+    if (s.phase !== "service" || s.paused || s.correction) return;
     const ev = s.sauce;
     if (!ev) return;
+    if (s.serviceTime + 1e-6 >= ev.until) return; // the window closed — expiry owns it
     const t = s.tickets.find(
       (x) => x.id === ev.ticketId && x.state === "plating",
     );
@@ -6057,6 +6186,20 @@ export const useGame = create<GameState>((set, get) => ({
     saveCareer(career, s.cooks);
     set({
       sauce: null,
+      // stamp the save now for the watched station so the ready plate keeps
+      // the pot's verdict without waiting for the next tick's selector
+      lastSauceCue:
+        t.station === 1
+          ? {
+              ticketId: t.id,
+              station: 1,
+              dish: t.dish,
+              table: t.table,
+              lesson: t.lesson,
+              phase: "saved",
+              at: s.serviceTime,
+            }
+          : s.lastSauceCue,
       career,
       events: appendServiceEvent(s.events, {
         kind: "intervention",
@@ -6067,6 +6210,13 @@ export const useGame = create<GameState>((set, get) => ({
         ticketId: t.id,
       }),
       feed: pushFeed(s.feed, `Whisked back from the edge.`, "good", cook?.name),
+      sauceMemory: sauceMemoryIfAccepted(
+        s.career,
+        career,
+        t,
+        "chef",
+        s.sauceMemory,
+      ),
       tickets: s.tickets.map((x) =>
         x.id === t.id ? { ...x, sauce: "saved" } : x,
       ),
@@ -6279,6 +6429,7 @@ export const useGame = create<GameState>((set, get) => ({
       // the commis visibly walks the basket out — same tray the plates ride
       lastDispatch: breadDispatch,
       lastDelivery: toLastDelivery(breadDispatch),
+      delivery: enqueueDelivery(s.delivery, breadDispatch),
     });
   },
 
@@ -6954,25 +7105,7 @@ export const useGame = create<GameState>((set, get) => ({
               isCritic: false,
               kind: "walkin",
             },
-            [
-              {
-                ticketId: plate.id,
-                cookName:
-                  s.cooks.find((c) => c.station === plate.station)?.name ??
-                  "THE KITCHEN",
-                dish: plate.dish,
-                quality: plate.quality,
-                condition: plate.condition ?? {
-                  technique: "right",
-                  sauce: "none",
-                  structure: "intact",
-                  temperature: "hot",
-                  plating: "composed",
-                  recipeFinish: "classic",
-                },
-                recipeFinish: plate.recipeFinish,
-              },
-            ],
+            [judgedPlate(plate, s.cooks)],
           );
       const mismatch = harmlessMismatch(
         plate.table,
@@ -7021,6 +7154,9 @@ export const useGame = create<GameState>((set, get) => ({
         lastDelivery: options?.batch
           ? s.lastDelivery
           : toLastDelivery(dispatchNext as Dispatch),
+        delivery: options?.batch
+          ? s.delivery
+          : enqueueDelivery(s.delivery, dispatchNext as Dispatch),
         events: appendServiceEvent(s.events, {
           kind: "plate",
           at: s.serviceTime,
@@ -7051,15 +7187,24 @@ export const useGame = create<GameState>((set, get) => ({
         feed = pushFeed(feed, petraOpeningReply(v), "drama", "PETRA");
         speakLine(petraOpeningReply(v), 0);
       }
+      let sauceMemoryNext = s.sauceMemory;
       if (
         plate.lesson === "first-sauce" &&
         plate.condition?.sauce === "split"
       ) {
+        const before = career;
         career = rememberSauceOutcome(
           career,
           plate,
           cook?.name ?? "THE KITCHEN",
           "remade",
+        );
+        sauceMemoryNext = sauceMemoryIfAccepted(
+          before,
+          career,
+          plate,
+          "none",
+          s.sauceMemory,
         );
         saveCareer(career, s.cooks);
       }
@@ -7107,6 +7252,7 @@ export const useGame = create<GameState>((set, get) => ({
         cooks,
         career,
         feed,
+        sauceMemory: sauceMemoryNext,
         inspecting: false,
         inspectionTurn: 0,
         events: appendServiceEvent(s.events, {
@@ -7495,13 +7641,13 @@ export const useGame = create<GameState>((set, get) => ({
       });
       return;
     }
-    const cook0 =
-      s.cooks.find((c) => c.station === 0 && !c.walkedOut)?.name ?? "THE LINE";
+    const cook1 =
+      s.cooks.find((c) => c.station === 1 && !c.walkedOut)?.name ?? "THE LINE";
     const line =
       to === "pass"
         ? { text: "Back on the pass. Hands on the steel.", who: "THE PASS" }
         : to === "sauce"
-          ? { text: "On the pan. The line leans in.", who: cook0 }
+          ? { text: "On the pan. The line leans in.", who: cook1 }
           : to === "sinks"
             ? {
                 text: "Into the steam. The porter shifts over.",

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { panClickStation, resolveSauceAction, type GuardInput, type GuardTicket } from "./actionGuard";
+import { resolveSauceAction, stationAction, type GuardInput, type GuardTicket } from "./actionGuard";
 
 const plating: GuardTicket = {
   id: 1, station: 1, state: "plating",
@@ -10,13 +10,16 @@ const heldSplit: GuardTicket = {
   condition: { sauce: "split" },
 };
 
-function input(over: Partial<GuardInput> = {}): GuardInput {
+function input(
+  over: Partial<GuardInput & { burning: boolean }> = {},
+): GuardInput & { burning: boolean } {
   return {
     held: null,
     sauce: { ticketId: 1, until: 12 },
     tickets: [plating],
     correction: null,
     serviceTime: 5,
+    burning: false,
     ...over,
   };
 }
@@ -53,17 +56,39 @@ describe("resolveSauceAction", () => {
   });
 });
 
-describe("panClickStation", () => {
+describe("stationAction", () => {
   it("a click on the splitting station's pan whisks instead of firing", () => {
-    expect(panClickStation(1, input())).toEqual({ station: 1, whisk: true });
+    expect(stationAction(1, input({ burning: false }))).toBe("whisk");
   });
-  it("a click elsewhere does not whisk — the action is attributed to the interrupt's station, not the clicked one", () => {
-    // clicking station 0 while station 1 splits: the whisk belongs to
-    // station 1, so the caller's station check refuses it
-    expect(panClickStation(0, input())).toEqual({ station: 1, whisk: true });
-    expect(panClickStation(2, input({ sauce: null }))).toEqual({ station: 2, whisk: false });
+  it("a click on the wrong station does not whisk — the interrupt stays attributed to its own pan", () => {
+    // station 0 has nothing live: the click is inert, not a rescue
+    expect(stationAction(0, input({ burning: false }))).toBe("station");
+    // station 2's own ready plate still collects — the whisk elsewhere
+    // doesn't cancel an honest click
+    const ready: GuardTicket = { ...plating, id: 7, station: 2, state: "ready" };
+    expect(stationAction(2, input({ tickets: [plating, ready], burning: false }))).toBe("ready");
+    expect(stationAction(2, input({ sauce: null, tickets: [ready], burning: false }))).toBe("ready");
   });
-  it("while the correction runs, the pan click advertises nothing", () => {
-    expect(panClickStation(1, input({ correction: { ticketId: 2 } }))).toEqual({ station: 1, whisk: false });
+  it("smother beats everything — a real fire answers first", () => {
+    expect(stationAction(1, input({ burning: true }))).toBe("fire");
+  });
+  it("while the correction runs, the pan advertises nothing", () => {
+    expect(stationAction(1, input({ correction: { ticketId: 2 }, burning: false }))).toBe("station");
+  });
+  it("a held split owns its own station; another live pan fires nothing while held", () => {
+    const r = stationAction(1, input({ held: heldSplit, tickets: [plating], burning: false }));
+    expect(r).toBe("correct");
+    // clicking a different station's live pan while the split is held: the
+    // verb is the correction, not a fire on that pan
+    expect(stationAction(0, input({ held: heldSplit, tickets: [plating], burning: false }))).toBe("station");
+  });
+  it("ordinary collect and fire when nothing is splitting", () => {
+    const ready: GuardTicket = { ...plating, id: 7, station: 2, state: "ready" };
+    expect(stationAction(2, input({ sauce: null, tickets: [ready], burning: false }))).toBe("ready");
+    expect(stationAction(1, input({ sauce: null, burning: false }))).toBe("cooking");
+    expect(stationAction(0, input({ sauce: null, tickets: [], burning: false }))).toBe("station");
+  });
+  it("never whisks after the deadline", () => {
+    expect(stationAction(1, input({ serviceTime: 12, burning: false }))).toBe("cooking");
   });
 });

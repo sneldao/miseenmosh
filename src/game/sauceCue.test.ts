@@ -98,6 +98,82 @@ describe("selectSauceCue", () => {
     expect(cueAtStation(other, 0)).toBe(true);
   });
 
+  it("the judged condition beats the legacy flag: split is real, smooth resolves", () => {
+    // condition.split without the legacy flag still animates
+    const byCondition = selectSauceCue(input({
+      tickets: [{ ...LAMB, state: "ready", sauce: null, condition: { sauce: "split" } }],
+    }));
+    expect(byCondition?.phase).toBe("split");
+    // a legacy split resolved to smooth by the correction reads saved
+    const resolved = selectSauceCue(input({
+      tickets: [{ ...LAMB, state: "pass", sauce: "split", condition: { sauce: "smooth" } }],
+    }));
+    expect(resolved?.phase).toBe("saved");
+  });
+
+  it("ignores done and rail tickets, prefers plating then ready then pass", () => {
+    const gone: SauceCueTicket = { ...LAMB, state: "done", sauce: "split" };
+    const railed: SauceCueTicket = { ...LAMB, id: 5, state: "rail", sauce: "split" };
+    expect(selectSauceCue(input({ tickets: [gone, railed] }))).toBeNull();
+    const heldSaved: SauceCueTicket = { ...LAMB, id: 6, state: "pass", sauce: "saved" };
+    const readySplit: SauceCueTicket = { ...LAMB, id: 7, state: "ready", sauce: "split" };
+    const cue = selectSauceCue(input({ tickets: [heldSaved, readySplit] }));
+    expect(cue).toMatchObject({ ticketId: 7, phase: "split" });
+  });
+
+  it("station scope: another job's old stamp never overlays a fresh plating job", () => {
+    const stamp = {
+      ticketId: 1, station: 1, dish: LAMB.dish, table: 13, phase: "split" as const, at: 8,
+    };
+    const fresh: SauceCueTicket = { ...LAMB, id: 9, state: "plating", sauce: null };
+    // unscoped, the stamp still reads; scoped to station 1, the fresh job owns the pot
+    expect(selectSauceCue(input({ tickets: [fresh], serviceTime: 8.5, lastCue: stamp }))).toBeTruthy();
+    expect(
+      selectSauceCue(input({ tickets: [fresh], serviceTime: 8.5, lastCue: stamp, station: 1 })),
+    ).toBeNull();
+  });
+
+  it("station scope: a live interrupt at another station does not cue this pot", () => {
+    const other: SauceCueTicket = { ...LAMB, id: 9, station: 0, state: "plating", lesson: undefined };
+    // unscoped the warn reads; scoped to Dimitri's pot it does not exist
+    expect(
+      selectSauceCue(input({ sauce: { ticketId: 9, until: 12 }, tickets: [other] }))?.phase,
+    ).toBe("warn");
+    expect(
+      selectSauceCue(input({ sauce: { ticketId: 9, until: 12 }, tickets: [other], station: 1 })),
+    ).toBeNull();
+  });
+
+  it("station scope: a stale held split never outranks the current plating job", () => {
+    const heldSplit: SauceCueTicket = { ...LAMB, id: 8, state: "pass", sauce: "split" };
+    const freshJob: SauceCueTicket = { ...LAMB, id: 9, state: "plating", sauce: null };
+    // the fresh plating job owns the pot — the old split cannot shout over it
+    expect(
+      selectSauceCue(input({ tickets: [heldSplit, freshJob], station: 1 })),
+    ).toBeNull();
+    // and when the current job is saved, the save wins over the older split
+    const savedJob: SauceCueTicket = { ...freshJob, sauce: "saved" };
+    expect(
+      selectSauceCue(input({ tickets: [heldSplit, savedJob], station: 1 })),
+    ).toMatchObject({ ticketId: 9, phase: "saved" });
+    // the retained stamp at another station is also out of scope
+    const stamp = {
+      ticketId: 8, station: 0, dish: LAMB.dish, table: 13,
+      phase: "split" as const, at: 8,
+    };
+    expect(
+      selectSauceCue(input({ tickets: [], serviceTime: 8.5, lastCue: stamp, station: 1 })),
+    ).toBeNull();
+  });
+
+  it("the live cue carries the interrupt's own startedAt and deadline", () => {
+    const cue = selectSauceCue(input({
+      sauce: { ticketId: 1, until: 12, startedAt: 5 },
+      serviceTime: 5,
+    }));
+    expect(cue).toMatchObject({ phase: "warn", until: 12, startedAt: 5 });
+  });
+
   it("returns null when nothing is in trouble — no invented hazards", () => {
     expect(selectSauceCue(input({ tickets: [{ ...LAMB, sauce: null }] }))).toBeNull();
     expect(selectSauceCue(input({ tickets: [] }))).toBeNull();
@@ -114,11 +190,16 @@ describe("selectSauceCue", () => {
 describe("splitLevel", () => {
   it("ramps with the closing warn window, is 1 when split, 0 when saved or absent", async () => {
     const { splitLevel } = await import("./sauceCue");
-    const warn = (until: number) =>
-      selectSauceCue(input({ sauce: { ticketId: 1, until }, serviceTime: 5 }));
+    const warn = (until: number, startedAt?: number) =>
+      selectSauceCue(input({ sauce: { ticketId: 1, until, startedAt }, serviceTime: 5 }));
     expect(splitLevel(null, 5)).toBe(0);
     expect(splitLevel(warn(12), 5)).toBeCloseTo((1 - 7 / 7) * 0.85); // full window left -> 0
     expect(splitLevel(warn(6), 5)).toBeCloseTo((1 - 1 / 7) * 0.85); // 1s left -> near full
+    // a stamped startedAt makes the window exact: a 4 s gentle ramp is
+    // nearly done with 1 s left, not 6/7 of the way like a 7 s window
+    expect(splitLevel(warn(9, 5), 8)).toBeCloseTo((1 - 1 / 4) * 0.85);
+    // an extended deadline still measures from the original start
+    expect(splitLevel(warn(16, 5), 5)).toBeCloseTo((1 - 11 / 11) * 0.85);
     const split = selectSauceCue(input({ sauce: { ticketId: 1, until: 7 }, serviceTime: 7.2 }));
     expect(splitLevel(split, 7.2)).toBe(1);
     const saved = selectSauceCue(input({ tickets: [{ ...LAMB, state: "pass", sauce: "saved" }] }));

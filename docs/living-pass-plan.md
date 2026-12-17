@@ -6,6 +6,44 @@ Make a player look up from the tickets because they noticed **Dimitri stop stirr
 
 This is a post-freeze production track, not a change to the jam candidate. It implements the [flagship direction](design.md) and the [M0-M3 acceptance contract](player-attachment-plan.md). Keep the [direct opening and approved identities](kitchen-production-plan.md). The prototype is one station **inside the real restaurant**. It is not a substitute for whole-room acceptance. No new spend, deployment or release date is assumed.
 
+## Trying the working slice
+
+Run `VITE_LIVING_PASS=1 npm run dev` on `living-pass/working-service`. Use an isolated browser profile for testing. The flag selects the new character, workstation, cameras and physical route; the action guards, delivery ledger and replay clock are shared with the control. Neither build changes the service deadline. **M** (motion) owns the performance; **I** (illustration) identifies the cook. There is no new verb.
+
+On Night 2, let Dimitri work for five seconds before calling the first lamb with `1`. Press `Q` to step up to the pan. Press `M` to save it or let the warning expire. `0` returns to the pass; `F` collects the selected **ready** plate, `I` inspects it, and `S` serves. `W` from the pass steps into the room. The operator can skip the close-ups. Night 1 intentionally keeps the player at the pass. To test a late correction, let the sauce split, collect the plate and press `M` before serving. Pointer movement steers the committed correction in first person; the keyboard-only stroke still works.
+
+The hero combines the existing `assets/meshy/dimitri-pilot/runtime-dimitri.glb` body and Work clip with a dimensional head authored against `assets/recraft/playable/dimitri.webp`, bone-space grip and two-bone reach. The pot, food and wake are authored locally. The existing `runtime-commis.glb` and `public/models/characters/guest-*.glb` rigs carry the delivery and response. This is a hybrid prototype, not a new Blender facial rig or a replacement cast.
+
+### Reproducing the evidence
+
+Use Playwright in an isolated context. If it isn't installed in the project, set `PLAYWRIGHT_MODULE` to the absolute path to its `index.mjs`; `CHROME_PATH` optionally selects an installed browser. Each script starts its own dev server.
+
+```sh
+node scripts/probe-layout.mjs
+node scripts/replay-film.mjs living-pass-save
+node scripts/replay-film.mjs living-pass-miss
+node scripts/replay-film.mjs first-bite
+VITE_LIVING_PASS=1 npm test -- src/game/serviceCapacity.test.ts
+```
+
+The probe checks camera travel and first visible surfaces, not merely projected positions. `film/working-service/` holds local angles. The film fixtures compare **state**, not pixels or frame rate. The stepped screenshots in `film/replays/` are for inspection; motion between beats is not sampled continuously. Use `--update` only after reviewing an intentional difference. The identity change follows ticket 1 rather than the last live ticket: after removal the ticket becomes `null` and its immutable dispatch continues to identify the dish. The optional player tasting card is not the diner's first bite.
+
+For seed 9001, the regulars occupy Table 13, guest 3. The expected mark is 3545091765. Save: smooth, 88, set down at service second 12.423, then nectar. Miss: split, 70, set down at 16.523, then fine. The room responds after a 1.5-second examination. These are fixture times, not a promise about a player who waits before firing or serving.
+
+**Rollout remains blocked by capacity.** The seeded stress test accounts for every single-plate judgment through the closing bell, distinguishing arrivals from in-flight and waiting plates. A green accounting test does not mean the queue drained. Keep the new route opt-in until the relay described under LP3 has been tested. Rescuer attribution survives the handoff to the next briefing in memory; a reload uses the recorded outcome without guessing who saved it.
+
+## Implementation status - 17 December 2026
+
+The first vertical slice is implemented on `living-pass/working-service`, opt-in behind `VITE_LIVING_PASS=1`. The frozen jam candidate is untouched.
+
+**Delivered.** LP0: shared `restaurantLayout.ts`, accumulator-driven replay/live clock parity, `probe-layout.mjs` sightline harness. LP1 partial: dimensional `DimitriHead` on the existing GLB body — eyes, lids, brows, jaw and moustache move; he stirs, tastes (tip within 5 mm of the mouth), reaches for the heat control, arrests on the warning, looks to the chef and reacts to the outcome. Pose layers restore before the mixer writes each frame; a PropertyMixer held-frame bug that folded him behind the pan is fixed and regression-tested. LP2: `SauceSurface` wake follows the real spoon tip inside the working copper pan, oil islands bead amber as the split develops, the pour ribbon lands on the actual `PlateTarget-<id>`, action guards unify raycast and keyboard, and pointer steering drives committed corrections. LP3 partial: immutable `ServedPlate`/`Dispatch` ledger, FIFO with linked trips over four plates, deterministic identity marks, the commis physically routes lift-carry-door-place-release-return to the correct guest's table, the diner examines, bites and reacts by `bandOf(quality)`, and the rescuer identity (`chef`/`dimitri`/`none`) carries into the next morning's beat.
+
+**Verified.** 512/512 Vitest, `tsc` clean, probe green including a 180-frame sustained-warning hold, live/miss/correction browser harnesses green with zero page errors, save/miss/first-bite goldens match, isolated production build (53 MB) serves with no debug hooks and no console errors at desktop and compact sizes. Headless Chrome rejects native pointer lock even on a bare page; the fallback and simulated-lock routing are verified, but native mouse capture still needs one manual browser run.
+
+**Known gaps, honestly.** Capacity: one runner lands only 9-10 of 45 individually served plates before close in the seeded stress test — the hatch relay in LP3 is required before enabling the route globally. Performance: the pan view draws ~315 calls / 1.39 M triangles, over the budget in `technical-art` terms; audit before LP4. Craft: the grip and facial sculpt are a prototype hybrid, not the Blender-authored rig of LP1; Petra and Anwar keep portrait heads; the room still lacks the authored architecture, wear and baked light of the target. The plan's remaining LP1 room/light production, LP4 ensemble and LP5 history are not started.
+
+**Next investment, in order:** (1) environment art pass — authored architecture, worn materials, baked light; (2) Blender-authored Dimitri refinement — fingers, facial sculpt, transitions; (3) hatch relay with independent leg queues and a visible staging shelf, measured against the capacity test before any global enable.
+
 ## What to build first
 
 | Order | Playable result | Depends on | Stop here if... |

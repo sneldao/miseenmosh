@@ -38,6 +38,8 @@ import { COPPER, MUSTARD } from "./artDirection";
 
 const SHELF_A = 1.35;
 const SHELF_B = 2.42;
+import { ROOM_SHIFT } from "./restaurantLayout";
+
 const SHELF_Z = -9.37;
 const SHELF_W = 6.6;
 const WALL_Z = -9.44;
@@ -457,7 +459,7 @@ export default function BackdropBar() {
   useEffect(() => () => menuTex.dispose(), [menuTex]);
 
   return (
-    <group name="backdrop-bar">
+    <group name="backdrop-bar" position={[0, 0, ROOM_SHIFT]}>
       {/* mirror between the shelf lines — the depth the flat wall was missing */}
       <mesh position={[0, 1.95, WALL_Z]}>
         <planeGeometry args={[4.4, 1.9]} />

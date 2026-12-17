@@ -4,8 +4,13 @@ import { useGLTF } from "@react-three/drei";
 import { useGame, useGameEq } from "../game/state";
 import { tellShowing, tellStage } from "../game/attention";
 import { useReducedMotion } from "./artDirection";
-import { SEAT_ANCHORS, WAITER_LANE_Z } from "./restaurantLayout";
-import { AnimationAction, AnimationMixer, Bone, Box3, BufferGeometry, Group, LoopRepeat, Mesh, MeshStandardMaterial, SkinnedMesh } from "three";
+import { SEAT_ANCHORS, WAITER_LANE_Z, DINING_FAR_WALL_Z, ROOM_SHIFT, tableTop } from "./restaurantLayout";
+import { LIVING_PASS } from "./livingPass";
+import { TripPlates } from "./CommisRunner";
+import { createReach } from "./reach";
+import { bandOf } from "../game/taste";
+import type { Arrival, Trip } from "../game/delivery";
+import { AnimationAction, AnimationMixer, Bone, Box3, BufferGeometry, Euler, Group, LoopRepeat, Mesh, MeshStandardMaterial, Object3D, Quaternion, SkinnedMesh, Vector3 } from "three";
 import CharacterGLB from "./CharacterGLB";
 import RodinProp from "./RodinProp";
 import PropBoundary from "./PropBoundary";
@@ -82,6 +87,7 @@ function companionParts(coat: string, grey: boolean): CompanionParts {
   scale = 1,
   venue = 0,
   visible = true,
+  glanceRef,
 }: {
   id: number;
   x: number;
@@ -92,6 +98,8 @@ function companionParts(coat: string, grey: boolean): CompanionParts {
   venue?: number;
   /** hide the capsule body when a Rodin-pipeline GLB stands in for it */
   visible?: boolean;
+  /** 0..1 — a plate-landing glance the second chair steals */
+  glanceRef?: { current: number };
 }) {
   // 101 migrates up with the room: wobbly corner → window → center stage
   const hundredOne = [14, 12, 10][Math.min(2, venue ?? 0)];
@@ -109,6 +117,15 @@ function companionParts(coat: string, grey: boolean): CompanionParts {
         a.kind === b.kind &&
         a.table === b.table &&
         a.isCritic === b.isCritic),
+  );
+  // a course on this guest's actual table retires the empty cover
+  const servedAtTable = useGame((s) =>
+    s.delivery.arrivals.some(
+      (a) =>
+        a.trip.kind === "course" &&
+        a.trip.guestId === id &&
+        a.trip.table === (s.guests.find((x) => x.id === id)?.table ?? -2),
+    ),
   );
   const body = useRef<Group>(null);
   const companion = useRef<Group>(null);
@@ -189,6 +206,9 @@ function companionParts(coat: string, grey: boolean): CompanionParts {
       cp.position.x = -0.62;
       cp.position.y = reduced ? 0 : Math.sin(t * 1.05 + id * 2.3) * 0.011;
       // the beat rides tellAt — every couple line lands as a gesture too
+      // the delayed glance at a plate that just landed rides the idle
+      // sway rather than replacing it
+      if (glanceRef?.current) cp.rotation.y += glanceRef.current * 0.5;
       const age = st.serviceTime - g.tellAt;
       const b = !reduced && age >= 0 && age < 5
         ? Math.sin(Math.min(1, age / 0.9) * Math.PI * 0.5) * Math.min(1, Math.max(0, (5 - age) / 0.9))
@@ -235,13 +255,14 @@ function companionParts(coat: string, grey: boolean): CompanionParts {
       }
     }
     // delivery lean-in: food lands, the room tips toward it — hardest at
-    // the table it actually lands on
-    const dlv = st.lastDelivery;
-    if (!reduced && dlv && body.current) {
-      const dAge = st.serviceTime - dlv.at;
+    // the table it actually lands on. The landing is the delivery FIFO's
+    // setdown arrival, not a render-clock guess.
+    const arr = st.delivery.arrivals[st.delivery.arrivals.length - 1];
+    if (!reduced && arr && body.current) {
+      const dAge = st.serviceTime - arr.at;
       if (dAge >= 0 && dAge < 2.6) {
         const lean = Math.sin(Math.min(1, dAge / 0.5) * Math.PI * 0.5) * Math.min(1, Math.max(0, 2.6 - dAge));
-        const amp = dlv.table === g.table ? 0.24 : 0.09;
+        const amp = arr.trip.table === g.table ? 0.24 : 0.09;
         body.current.rotation.x += lean * amp;
         if (companion.current) companion.current.rotation.x += lean * amp;
       }
@@ -379,22 +400,44 @@ function companionParts(coat: string, grey: boolean): CompanionParts {
         </group>
       )}
 
-      {/* table — the top sits above the sill, so the room reads as a room */}
-      <mesh position={[0, 0.8, 0.62]} castShadow>
-        <cylinderGeometry args={[0.52, 0.52, 0.05, 18]} />
-        <meshStandardMaterial color="#d9cdb6" roughness={0.85} />
-      </mesh>
+      {/* the actual round top now lives INSIDE the named table group so the
+          ray probe hits the surface the plates claim — not a sibling */}
       <mesh position={[0, 0.62, 0.62]}>
         <cylinderGeometry args={[0.5, 0.5, 0.34, 18, 1, true]} />
         {/* the flagship starches 101's cloth — white, pressed, no excuses */}
         <meshStandardMaterial color={g?.table === hundredOne && venue >= 2 ? "#f7f2e6" : "#efe6d2"} roughness={1} side={2} />
       </mesh>
-      {/* candle = visibility anchor */}
-      <mesh position={[0.2, 0.86, 0.62]}>
+      {LIVING_PASS && (
+        <group>
+          {/* tapered pedestal down to the floor — the cloth doesn't hang in
+              air. Local bottom is -y (the seat's own trim), top .6 under
+              the cloth fold; a brass foot finishes it */}
+          <mesh position={[0, (0.6 - y) / 2, 0.62]}>
+            <cylinderGeometry args={[0.055, 0.11, 0.6 + y, 12]} />
+            <meshStandardMaterial color="#241d16" roughness={0.85} />
+          </mesh>
+          <mesh position={[0, -y + 0.012, 0.62]}>
+            <cylinderGeometry args={[0.16, 0.18, 0.024, 16]} />
+            <meshStandardMaterial color="#8a6a34" metalness={0.6} roughness={0.45} />
+          </mesh>
+          {/* one dark petrol linen runner down the table, a narrow gold
+              line inset along its centre */}
+          <mesh position={[0, 0.828, 0.62]}>
+            <boxGeometry args={[0.92, 0.004, 0.17]} />
+            <meshStandardMaterial color="#1f4a4d" roughness={0.9} />
+          </mesh>
+          <mesh position={[0, 0.831, 0.62]}>
+            <boxGeometry args={[0.92, 0.0015, 0.012]} />
+            <meshStandardMaterial color="#c9a24a" metalness={0.5} roughness={0.4} />
+          </mesh>
+        </group>
+      )}
+      {/* candle = visibility anchor; under LP it steps off the food's spot */}
+      <mesh position={LIVING_PASS ? [0.36, 0.86, 0.44] : [0.2, 0.86, 0.62]}>
         <cylinderGeometry args={[0.022, 0.026, 0.12, 8]} />
         <meshStandardMaterial color="#f0e4c8" roughness={0.9} />
       </mesh>
-      <mesh ref={flame} position={[0.2, 0.955, 0.62]}>
+      <mesh ref={flame} position={LIVING_PASS ? [0.36, 0.955, 0.44] : [0.2, 0.955, 0.62]}>
         <sphereGeometry args={[0.02, 8, 8]} />
         <meshStandardMaterial color="#ffd9a0" emissive="#ffb04a" emissiveIntensity={3} />
       </mesh>
@@ -405,13 +448,27 @@ function companionParts(coat: string, grey: boolean): CompanionParts {
           <meshStandardMaterial color="#7a2a1a" roughness={0.9} />
         </mesh>
       )}
-      {/* the setting: a real generated cover — plate, cutlery, bottle —
-          laid on the cloth where the flat circle + dark stub used to be */}
-      <PropBoundary fallback={null}>
-        <Suspense fallback={null}>
-          <RodinProp url={modelUrl("tablesetting.glb")} size={0.55} position={[0, 0.825, 0.62]} rotation={id * 1.7} flat />
-        </Suspense>
-      </PropBoundary>
+      {/* the table top: cover, and whatever the runner has actually set
+          down — one named owner of the surface */}
+      <group name={`Table-${g.table}`} position={[0, 0.825, 0.62]}>
+        {/* the round surface itself — inside the named group at -.025 so
+            the ray test lands on the cloth the plates claim */}
+        <mesh position={[0, -0.025, 0]} castShadow>
+          <cylinderGeometry args={[0.52, 0.52, 0.05, 18]} />
+          <meshStandardMaterial color="#d9cdb6" roughness={0.85} />
+        </mesh>
+        {/* the setting: a real generated cover — plate, cutlery, bottle —
+            laid on the cloth where the flat circle + dark stub used to be.
+            When a course lands the cover gives way — one owner of the top */}
+        {!(LIVING_PASS && servedAtTable) && (
+          <PropBoundary fallback={null}>
+            <Suspense fallback={null}>
+              <RodinProp url={modelUrl("tablesetting.glb")} size={0.55} position={[0, 0, 0]} rotation={id * 1.7} flat />
+            </Suspense>
+          </PropBoundary>
+        )}
+        {LIVING_PASS && <LandedPlates guestId={id} />}
+      </group>
     </group>
   );
 }
@@ -586,7 +643,7 @@ function FarWall({ venue = 0 }: { venue?: number }) {
     });
   });
   return (
-    <group position={[0, 0, -9.6]}>
+    <group position={[0, 0, DINING_FAR_WALL_Z]}>
       <StaticMerge>
       <mesh position={[0, 2.4, 0]} receiveShadow>
         <boxGeometry args={[17, 5, 0.3]} />
@@ -695,6 +752,290 @@ function VenueSignatureProp({ venue }: { venue: number }) {
   );
 }
 
+/** one glance channel per seat — DinerFX writes it, the hidden Guest's
+ *  companion figure reads it in its own useFrame */
+const seatGlance = Array.from({ length: 5 }, () => ({ current: 0 }));
+
+/** the latest set-down for this guest at their own table — matched on the
+ *  resolved recipient AND the table number, or it is someone else's plate */
+function arrivalFor(s: ReturnType<typeof useGame.getState>, guestId: number, table: number): Arrival | null {
+  for (let i = s.delivery.arrivals.length - 1; i >= 0; i--) {
+    const a = s.delivery.arrivals[i];
+    if (a.trip.guestId === guestId && a.trip.table === table) return a;
+  }
+  return null;
+}
+
+/** Living Pass: the seat's own response to food landing — the visible body
+ *  leans in to examine, and a real fork in his actual hand reaches the plate
+ *  and meets his face ~1.5 s after setdown: a nod for nectar/delight, a
+ *  closer inspect for fine, a recoil for horror, and a second bite only
+ *  when the food earns it. A live tell always owns the body first. Every
+ *  transform restores when the beat is over or service ends. */
+function DinerFX({
+  seat,
+  guestId,
+  children,
+}: {
+  seat: number;
+  guestId: number;
+  children: React.ReactNode;
+}) {
+  const g = useRef<Group>(null);
+  const reduced = useReducedMotion();
+  useFrame((_, dt) => {
+    if (!LIVING_PASS) return;
+    const st = useGame.getState();
+    const root = g.current;
+    if (!root) return;
+    // a paused frame holds the pose — no damping to rest while frozen
+    if (st.paused) return;
+    const step = Math.min(dt, 0.05);
+    const damp = 1 - Math.exp(-6 * step);
+    // the diner's actual table — guests migrate between venues
+    const table = st.guests.find((x) => x.id === guestId)?.table ?? -1;
+    const a = table >= 0 ? arrivalFor(st, guestId, table) : null;
+    let lean = 0;
+    let recoil = 0;
+    let nod = 0;
+    if (
+      !st.paused &&
+      !reduced &&
+      st.phase === "service" &&
+      a &&
+      a.trip.kind === "course" &&
+      // the reaction is a bounded beat, not a held lean
+      st.serviceTime - a.at < 4.5 &&
+      // a live tell owns the body — the reaction never fights the 3.5 s beat
+      !tellShowing(st.serviceTime - (st.guests.find((x) => x.id === guestId)?.tellAt ?? -99))
+    ) {
+      const age = st.serviceTime - a.at;
+      const band = bandOf(a.trip.plates[0]?.quality ?? 0);
+      // lean in to examine over the first 1.5 s
+      lean = Math.min(1, age / 1.5) * 0.26;
+      if (age >= 1.5) {
+        if (band === "nectar" || band === "delight") {
+          nod = Math.sin(Math.min(1, (age - 1.5) / 1.1) * Math.PI * 2) * 0.07;
+        } else if (band === "fine") {
+          lean += Math.sin(Math.min(1, (age - 1.5) / 1.0) * Math.PI) * 0.09;
+        } else {
+          recoil = Math.min(1, (age - 1.5) / 0.4) * 0.32;
+        }
+      }
+    }
+    // the companion's delayed glance at a plate that just landed
+    seatGlance[seat].current =
+      !st.paused && !reduced && a && a.trip.kind === "course"
+        ? Math.sin(Math.min(1, Math.max(0, st.serviceTime - a.at - 0.8) / 0.8) * Math.PI) * 0.3
+        : 0;
+    // transforms always damp back to rest — nothing sticks after the beat
+    root.rotation.x += (lean - recoil - root.rotation.x) * damp;
+    root.position.z += (lean * 0.06 - recoil * 0.1 - root.position.z) * damp;
+    root.rotation.y += (nod * 0.6 - root.rotation.y) * damp;
+  });
+  if (!LIVING_PASS) return <>{children}</>;
+  return (
+    <group>
+      <group ref={g}>{children}</group>
+      {/* the bite rig runs after the GLB's own useFrame so the bone reads
+          are this frame's pose, not last frame's */}
+      <ForkFX root={g} guestId={guestId} />
+    </group>
+  );
+}
+
+/** The fork lives in his actual right hand: bones found by traversal once,
+ *  a shared two-bone reach aims the real wrist at the plate then the mouth,
+ *  and the fork mesh is parented at the hand itself — nothing floats. A
+ *  missing rig degrades to the honest lean, never a frozen procedural arm. */
+const MOUTH_OFF = new Vector3(0, -0.025, 0.09);
+const WRIST_TRAIL = new Vector3(-0.085, 0.01, 0.12);
+
+function ForkFX({
+  root,
+  guestId,
+}: {
+  root: { current: Group | null };
+  guestId: number;
+}) {
+  const fork = useRef<Group>(null);
+  const morsel = useRef<Mesh>(null);
+  const reduced = useReducedMotion();
+  const rig = useRef<{
+    searched: boolean;
+    hand: Object3D | null;
+    head: Object3D | null;
+    arm: Object3D | null;
+    fore: Object3D | null;
+    reach: ReturnType<typeof createReach> | null;
+  }>({ searched: false, hand: null, head: null, arm: null, fore: null, reach: null });
+  const w = useRef({
+    hand: new Vector3(),
+    mouth: new Vector3(),
+    plate: new Vector3(),
+    target: new Vector3(),
+    wrist: new Vector3(),
+  });
+
+  // rewind the arm BEFORE the GLB's mixer writes this frame — priority -1
+  // runs ahead of the model's own hooks; a paused frame keeps the last pose
+  useFrame(() => {
+    if (!useGame.getState().paused) rig.current.reach?.restore();
+  }, -1);
+
+  useFrame(() => {
+    const s = useGame.getState();
+    const host = root.current;
+    const f = fork.current;
+    if (!host || !f) return;
+    const r = rig.current;
+    // a paused frame keeps the last pose — no blink-out mid-bite
+    if (s.paused) return;
+    if (reduced || s.phase !== "service") {
+      f.visible = false;
+      return;
+    }
+    if (!r.searched) {
+      host.traverse((o: Object3D) => {
+        if (o.name === "RightHand") r.hand = o;
+        else if (o.name === "Head") r.head = o;
+        else if (o.name === "RightArm") r.arm = o;
+        else if (o.name === "RightForeArm") r.fore = o;
+      });
+      // settled only once the rig is really loaded; until then keep
+      // searching — a guest that loads late still gets its fork
+      if (r.hand && r.head && r.arm && r.fore) {
+        r.reach = createReach(r.arm, r.fore, r.hand);
+        r.searched = true;
+      }
+    }
+    if (!r.reach || !r.hand || !r.head) {
+      f.visible = false;
+      return;
+    }
+    const gstate = s.guests.find((x) => x.id === guestId);
+    const a = gstate ? arrivalFor(s, guestId, gstate.table) : null;
+    const tellLive = gstate ? tellShowing(s.serviceTime - gstate.tellAt) : false;
+    if (!a || a.trip.kind !== "course" || tellLive || !gstate) {
+      f.visible = false;
+      return;
+    }
+    const seat = gstate.table - 10;
+    if (seat < 0 || seat > 4) {
+      f.visible = false;
+      return;
+    }
+    const age = s.serviceTime - a.at;
+    const band = bandOf(a.trip.plates[0]?.quality ?? 0);
+    // bite windows: ~1.5 s after setdown; good food earns a second at ~3.4 s
+    const win = (t0: number) => {
+      const p = (age - t0) / 0.8;
+      return p >= 0 && p <= 1 ? Math.sin(p * Math.PI) : 0;
+    };
+    let bite = win(1.5);
+    let biteP = (age - 1.5) / 0.8;
+    if (band === "nectar" || band === "delight") {
+      const b2 = win(3.4);
+      if (b2 > bite) {
+        bite = b2;
+        biteP = (age - 3.4) / 0.8;
+      }
+    }
+    if (bite <= 0.02) {
+      f.visible = false;
+      return;
+    }
+    // real targets in world space: the plate on his own table top, then the
+    // mouth slightly ahead of and below the head bone
+    const top = tableTop(seat);
+    w.current.plate.set(top[0], top[1] + 0.01, top[2]);
+    r.head.getWorldPosition(w.current.mouth).add(MOUTH_OFF);
+    // the tip sweeps plate -> mouth -> plate with the bite envelope
+    w.current.target.copy(w.current.plate).lerp(w.current.mouth, bite);
+    // the wrist trails the bite line — behind and a little off-axis, kept
+    // within .1 m of the tip target so the reach stays honest
+    w.current.wrist.copy(w.current.target).add(WRIST_TRAIL);
+    const trail = w.current.wrist.distanceTo(w.current.target);
+    if (trail > 0.1)
+      w.current.wrist.sub(w.current.target).multiplyScalar(0.1 / trail).add(w.current.target);
+    r.reach.aim(w.current.wrist, bite);
+    // the fork rides ON the hand, in the fork-group's parent frame, and is
+    // re-aimed at the live target after the override moved the wrist
+    f.visible = true;
+    r.hand.getWorldPosition(w.current.hand);
+    f.parent!.worldToLocal(w.current.hand);
+    f.position.copy(w.current.hand);
+    f.lookAt(w.current.target);
+    // the morsel rides the upswing only — eaten at the peak, never on the
+    // way back down
+    if (morsel.current) morsel.current.visible = biteP >= 0 && biteP < 0.5;
+  });
+  if (reduced) return null;
+  return (
+    <group ref={fork} name={`DinerFork-${guestId}`} visible={false}>
+      {/* .15 m of silverware from the handle end */}
+      <mesh>
+        <boxGeometry args={[0.008, 0.012, 0.15]} />
+        <meshStandardMaterial color="#c9ccd2" metalness={0.7} roughness={0.3} />
+      </mesh>
+      <mesh position={[0, 0.01, 0.075]}>
+        <boxGeometry args={[0.014, 0.004, 0.035]} />
+        <meshStandardMaterial color="#c9ccd2" metalness={0.7} roughness={0.3} />
+      </mesh>
+      <mesh ref={morsel} position={[0, 0.02, 0.085]}>
+        <boxGeometry args={[0.014, 0.012, 0.018]} />
+        <meshStandardMaterial color="#a4552e" roughness={0.8} />
+      </mesh>
+    </group>
+  );
+}
+
+/** The plates that have landed at this guest's own table — inside the
+ *  Guest's unscaled table frame, on the named top. A bread basket joins at
+ *  the side without clearing the course; linked trips of one course share
+ *  the top with offsets rather than overwriting each other. */
+function LandedPlates({ guestId }: { guestId: number }) {
+  const arrivals = useGame((s) => s.delivery.arrivals);
+  const inService = useGame((s) => s.phase === "service");
+  const table = useGame((s) => s.guests.find((x) => x.id === guestId)?.table ?? -1);
+  const { course, bread } = useMemo(() => {
+    const course: Trip[] = [];
+    let bread: Trip | null = null;
+    for (let i = arrivals.length - 1; i >= 0; i--) {
+      const a = arrivals[i];
+      if (a.trip.guestId !== guestId || a.trip.table !== table) continue;
+      if (a.trip.kind === "bread") {
+        if (!bread) bread = a.trip;
+        continue;
+      }
+      // newest course batch first; stop at the previous course's id
+      if (course.length && a.trip.courseId !== course[0].courseId) break;
+      course.unshift(a.trip);
+    }
+    return { course, bread };
+  }, [arrivals, guestId, table]);
+  if (!inService || table < 0) return null;
+  const n = course.length;
+  return (
+    <group>
+      {course.map((t, i) => (
+        <group
+          key={t.id}
+          position={[i * 0.36 - (n - 1) * 0.18, 0.012, 0]}
+          scale={n > 1 ? 0.82 : 1}
+        >
+          <TripPlates trip={t} />
+        </group>
+      ))}
+      {bread && (
+        <group position={[0.3, 0.012, -0.24]}>
+          <TripPlates trip={bread} />
+        </group>
+      )}
+    </group>
+  );
+}
+
 export default function DiningRoom() {
   const venue = useGame((s) => s.career.venue);
   const d = VENUE_DRESS[Math.min(2, venue)];
@@ -702,8 +1043,8 @@ export default function DiningRoom() {
     <group position={[0, 0.26, 0]}>
       <VenueSignatureProp venue={venue} />
       {/* dining room floor: the stars repaint it — stall concrete to flagship boards */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, -8.4]} receiveShadow>
-        <planeGeometry args={[16, 9]} />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, LIVING_PASS ? -8.8 : -8.4]} receiveShadow>
+        <planeGeometry args={[16, LIVING_PASS ? 7.6 : 9]} />
         <meshStandardMaterial color={d.floor} roughness={0.95} />
       </mesh>
       <FarWall venue={venue} />
@@ -711,9 +1052,10 @@ export default function DiningRoom() {
       <DiningDressing />
       <Waiter />
       {/* ceiling wash warms as the room moves up — gold by the flagship */}
-      <pointLight position={[0, 4.2, -8.2]} color={d.wash} intensity={d.washI} distance={14} />
-      {/* window-side wash: the pass needs faces to read at 10m */}
-      <pointLight position={[0, 2.4, -6.2]} color="#ffc08a" intensity={18} distance={6} />
+      <pointLight position={[0, 4.2, -8.2 + ROOM_SHIFT]} color={d.wash} intensity={d.washI} distance={14} />
+      {/* window-side wash: the pass needs faces to read at 10m — it rides
+          the shifted room so it stays over the seated row */}
+      <pointLight position={[0, 2.4, -6.2 + ROOM_SHIFT]} color="#ffc08a" intensity={18} distance={6} />
       {/* Seated at different heights, not on one shelf. Five heads level to
           within a few centimetres is a row of staff; the eye reads a line, not
           a room. Each body gets its own seat height so the silhouette has a
@@ -739,25 +1081,35 @@ export default function DiningRoom() {
           its own tables. The old π mounts turned the whole row back-to-front,
           which is what the pass and room cameras actually saw. */}
       <group position={[SEAT_ANCHORS[0][0], 0, SEAT_ANCHORS[0][1]]} scale={1.02}>
-        <GuestGLB id={0} file="guest-a" base="human_000025" tell="human_000056" position={[0, 0.26, 0]} scale={0.9} />
+        <DinerFX seat={0} guestId={0}>
+          <GuestGLB id={0} file="guest-a" base="human_000025" tell="human_000056" position={[0, LIVING_PASS ? 0.75 : 0.26, 0]} scale={0.9} />
+        </DinerFX>
       </group>
       <group position={[SEAT_ANCHORS[1][0], 0, SEAT_ANCHORS[1][1]]} scale={0.9}>
-        <GuestGLB id={1} file="guest-b" base="human_000085" tell="human_000080" position={[0, 0.26, 0.3]} scale={0.9} />
+        <DinerFX seat={1} guestId={1}>
+          <GuestGLB id={1} file="guest-b" base="human_000085" tell="human_000080" position={[0, LIVING_PASS ? 0.774 : 0.26, 0.3]} scale={0.9} />
+        </DinerFX>
       </group>
       <group position={[SEAT_ANCHORS[2][0], 0, SEAT_ANCHORS[2][1]]} scale={1.1}>
-        <GuestGLB id={2} file="guest-c" base="human_000085" tell="human_000080" fight="human_000050" makeup="human_000025" position={[0, 0.26, -0.06]} scale={0.9} />
+        <DinerFX seat={2} guestId={2}>
+          <GuestGLB id={2} file="guest-c" base="human_000085" tell="human_000080" fight="human_000050" makeup="human_000025" position={[0, LIVING_PASS ? 0.941 : 0.26, -0.06]} scale={0.9} />
+        </DinerFX>
       </group>
       <group position={[SEAT_ANCHORS[3][0], 0, SEAT_ANCHORS[3][1]]} scale={0.86}>
-        <GuestGLB id={3} file="guest-d" base="human_000041" tell="human_000025" fight="human_000050" makeup="human_000085" position={[0, 0.26, 0.34]} scale={0.9} />
+        <DinerFX seat={3} guestId={3}>
+          <GuestGLB id={3} file="guest-d" base="human_000041" tell="human_000025" fight="human_000050" makeup="human_000085" position={[0, LIVING_PASS ? 0.657 : 0.26, 0.34]} scale={0.9} />
+        </DinerFX>
       </group>
       <group position={[SEAT_ANCHORS[4][0], 0, SEAT_ANCHORS[4][1]]} scale={1.05}>
-        <GuestGLB id={4} file="guest-e" base="human_000085" tell="human_000050" position={[0, 0.26, 0.12]} scale={0.9} />
+        <DinerFX seat={4} guestId={4}>
+          <GuestGLB id={4} file="guest-e" base="human_000085" tell="human_000050" position={[0, LIVING_PASS ? 0.989 : 0.26, 0.12]} scale={0.9} />
+        </DinerFX>
       </group>
-      <Guest id={0} x={SEAT_ANCHORS[0][0]} z={SEAT_ANCHORS[0][1]} y={0} scale={1.02} venue={venue} visible={false} />
-      <Guest id={1} x={SEAT_ANCHORS[1][0]} z={SEAT_ANCHORS[1][1]} y={-0.3} scale={0.9} venue={venue} visible={false} />
-      <Guest id={2} x={SEAT_ANCHORS[2][0]} z={SEAT_ANCHORS[2][1]} y={0.06} scale={1.1} venue={venue} visible={false} />
-      <Guest id={3} x={SEAT_ANCHORS[3][0]} z={SEAT_ANCHORS[3][1]} y={-0.34} scale={0.86} venue={venue} visible={false} />
-      <Guest id={4} x={SEAT_ANCHORS[4][0]} z={SEAT_ANCHORS[4][1]} y={-0.12} scale={1.05} venue={venue} visible={false} />
+      <Guest id={0} x={SEAT_ANCHORS[0][0]} z={SEAT_ANCHORS[0][1]} y={0} scale={1.02} venue={venue} visible={false} glanceRef={seatGlance[0]} />
+      <Guest id={1} x={SEAT_ANCHORS[1][0]} z={SEAT_ANCHORS[1][1]} y={-0.3} scale={0.9} venue={venue} visible={false} glanceRef={seatGlance[1]} />
+      <Guest id={2} x={SEAT_ANCHORS[2][0]} z={SEAT_ANCHORS[2][1]} y={0.06} scale={1.1} venue={venue} visible={false} glanceRef={seatGlance[2]} />
+      <Guest id={3} x={SEAT_ANCHORS[3][0]} z={SEAT_ANCHORS[3][1]} y={-0.34} scale={0.86} venue={venue} visible={false} glanceRef={seatGlance[3]} />
+      <Guest id={4} x={SEAT_ANCHORS[4][0]} z={SEAT_ANCHORS[4][1]} y={-0.12} scale={1.05} venue={venue} visible={false} glanceRef={seatGlance[4]} />
     </group>
   );
 }

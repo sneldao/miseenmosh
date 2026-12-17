@@ -104,6 +104,9 @@ interface Diagnostics {
   /** DIAGNOSTICS BUILDS ONLY — the first broken node on each NaN branch, with its local
    *  transform, so the writer is identifiable rather than its victims. */
   badRoots?: () => Array<Record<string, unknown>>;
+  /** DIAGNOSTICS BUILDS ONLY — world position of a named node (probes key on
+   *  named anchors: "DimitriFace", "SpoonTip", "WorkingSauce", "Table-12"). */
+  anchor?: (name: string) => [number, number, number] | null;
   /** DIAGNOSTICS BUILDS ONLY — real posed world bounds of every skinned body,
    *  read from the skinning pose rather than the bind box, so a clearance claim
    *  ("the waiter has 0.9 m") is checked against the body that is actually
@@ -415,6 +418,11 @@ export default function Telemetry() {
               });
               return rows;
             },
+            anchor: (name: string) =>
+              live.current.scene
+                .getObjectByName(name)
+                ?.getWorldPosition(new Vector3())
+                .toArray() ?? null,
             bounds: () => {
               const { scene } = live.current;
               scene.updateMatrixWorld(true);
@@ -456,9 +464,32 @@ export default function Telemetry() {
               );
               cam.updateMatrixWorld();
               ray.setFromCamera(ndc, cam);
+              // a hit only counts when the mesh is genuinely drawn: any hidden
+              // ancestor, a material marked invisible, a transparent surface
+              // under 10% opacity, or a zero-opacity hitbox proxy are all
+              // things the probe should see through, not report as occluders
+              const drawn = (o: Object3D) => {
+                for (let n: Object3D | null = o; n; n = n.parent) {
+                  if (!n.visible) return false;
+                }
+                const mats = (o as unknown as { material?: unknown }).material;
+                const list = Array.isArray(mats) ? mats : mats ? [mats] : [];
+                for (const m of list) {
+                  const mm = m as {
+                    visible?: boolean;
+                    transparent?: boolean;
+                    opacity?: number;
+                  };
+                  if (mm.visible === false) return false;
+                  if ((mm.transparent ?? false) && (mm.opacity ?? 1) < 0.1)
+                    return false;
+                  if (!mm.transparent && (mm.opacity ?? 1) < 0.1) return false;
+                }
+                return true;
+              };
               return ray
                 .intersectObjects(scene.children, true)
-                .filter((hit) => hit.object.visible)
+                .filter((hit) => drawn(hit.object))
                 .slice(0, 6)
                 .map((hit) => {
                   const parts: string[] = [];

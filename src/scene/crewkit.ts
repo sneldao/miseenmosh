@@ -316,7 +316,10 @@ function paintFace(g: CanvasRenderingContext2D, i: number) {
 function crewFaceAtlas(): CanvasTexture {
   if (faceAtlas) return faceAtlas;
   const c = document.createElement("canvas");
-  c.width = c.height = ATLAS;
+  // 4 columns by 2 rows of 128px cells — the second row's faces live in the
+  // bottom half of the texture, so height is 2*CELL, not a square ATLAS
+  c.width = ATLAS;
+  c.height = 2 * CELL;
   const g = c.getContext("2d")!;
   for (let i = 0; i < COLS * 2; i++) paintFace(g, i);
   faceAtlas = new CanvasTexture(c);

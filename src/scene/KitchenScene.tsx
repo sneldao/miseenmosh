@@ -11,7 +11,7 @@ import RoomUpgrades from "./RoomUpgrades";
 import MeshyProp from "./MeshyProp";
 import RodinProp from "./RodinProp";
 import { useTexture } from "@react-three/drei";
-import { PMREMGenerator } from "three";
+import { PMREMGenerator, Vector3 } from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { tileTexture, floorTexture } from "./tex";
 import { CanvasTexture, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PointLight, SRGBColorSpace } from "three";
@@ -29,13 +29,16 @@ import FoodModel from "./FoodModel";
 import IllustratedCook from "./IllustratedCook";
 import PetraKitchen from "./PetraKitchen";
 import BrigadeKitchen from "./BrigadeKitchen";
-import CommisRunner, { TrayBoard } from "./CommisRunner";
+import CommisRunner, { TripPlates, TrayCarry, TicketMark } from "./CommisRunner";
+import { sampleTrip } from "../game/delivery";
 import PorterRunner from "./PorterRunner";
 import PlateCorrection from "./PlateCorrection";
 import PassPrinter from "./PassPrinter";
 import KitchenEquipment from "./equipment/KitchenEquipment";
 import StaticMerge from "./StaticMerge";
 import { COPPER, INK, LINE_SHIFT, LOOK, MUSTARD, PASS_Z, PETROL, STATION_X, VERMILION, signTexture, useReducedMotion } from "./artDirection";
+import { LIVING_PASS } from "./livingPass";
+import { SAUCE_STAGE, tableTop } from "./restaurantLayout";
 import { type DishCondition, correctionNeeded, dishProfile } from "../game/culinary";
 import { advanceSimulation } from "../game/timing";
 import { ticketPlateSig, sameTickets } from "../game/ticketSig";
@@ -294,6 +297,7 @@ function Plate({
   correcting,
   turn,
   plateId,
+  suppressSauce,
 }: {
   quality: number;
   position: [number, number, number];
@@ -308,6 +312,8 @@ function Plate({
   turn?: number;
   /** ticket id for the first-person raycast — plates are actionable */
   plateId?: number;
+  /** a live/unresolved sauce has no decal yet — show nothing, not "smooth" */
+  suppressSauce?: boolean;
 }) {
   const root = useRef<Group>(null);
   const steam = useRef<Group>(null);
@@ -339,6 +345,7 @@ function Plate({
     <group
       ref={root}
       position={slideFrom ?? position}
+      name={plateId != null ? `PlateTarget-${plateId}` : undefined}
       userData={plateId != null ? { interact: { kind: "plate", id: plateId } } : undefined}
       onClick={onClick ? (e) => { e.stopPropagation(); if (document.pointerLockElement) return; onClick(); } : undefined}
     >
@@ -358,7 +365,8 @@ function Plate({
       <TellRing dish={dish} condition={condition} quality={quality} small={small} pr={pr} />
       {dish && (
         <group position={[0, 0.03 * (small ? 0.7 : 1), 0]} rotation={[0, turn ?? 0, 0]}>
-          <FoodModel dish={dish} quality={quality} sauce={sauce} condition={condition} scale={small ? 0.55 : 0.9} />
+          {LIVING_PASS && plateId != null && <TicketMark ticketId={plateId} radius={pr * 0.8} height={0.005} />}
+          <FoodModel dish={dish} quality={quality} sauce={sauce} condition={condition} suppressSauce={suppressSauce} scale={small ? 0.55 : 0.9} />
           {correcting != null && <PlateCorrection foodScale={small ? 0.55 : 0.9} />}
         </group>
       )}
@@ -432,7 +440,9 @@ function Plates({ petraReady }: { petraReady: boolean }) {
           );
         })}
       </group>
-      {/* ready plates wait at their stations — clickable by ticket id */}
+      {/* ready plates wait at their stations — clickable by ticket id.
+          Living Pass: Dimitri's plates come off the working pan, staged on
+          the counter beside it ([x-.72,.953,-2.96]), not the old centre */}
       {ready.map((t) => (
         <Plate
           key={t.id}
@@ -440,9 +450,15 @@ function Plates({ petraReady }: { petraReady: boolean }) {
           quality={t.quality}
           position={t.station === 0 && petraReady
             ? [STATION_X[0] + 1.05, 0.936, -3.0]
-            : [STATION_X[t.station] ?? 0, 1.2, -3.0]}
+            : LIVING_PASS && t.station === 1
+              ? [...SAUCE_STAGE.ready]
+              : [STATION_X[t.station] ?? 0, 1.2, -3.0]}
+          // the ready plate slides up from the staging slot it cooked on —
+          // a short walk, not a teleport across the counter
+          slideFrom={LIVING_PASS && t.station === 1 ? [...SAUCE_STAGE.plating] : undefined}
           dish={t.dish}
           sauce={t.sauce}
+          // the judged truth: the condition the serve actually recorded
           condition={t.condition}
           plateId={t.id}
           onClick={() => collectPlate(t.id)}
@@ -453,9 +469,18 @@ function Plates({ petraReady }: { petraReady: boolean }) {
           key={t.id}
           small
           quality={60}
-          position={[STATION_X[t.station] ?? 0, 1.2, -3.0]}
+          // LP station 1: the working job stages FORWARD of the pan, clear
+          // of the ready slot beside it — no overlapping props
+          position={LIVING_PASS && t.station === 1
+            ? [...SAUCE_STAGE.plating]
+            : [STATION_X[t.station] ?? 0, 1.2, -3.0]}
           dish={t.dish}
           sauce={t.sauce}
+          // while the sauce is live or still being made the staged lamb
+          // carries no finished sauce decal — the judged outcome arrives
+          // with the ticket's own sauce when it resolves
+          suppressSauce={LIVING_PASS && t.station === 1 && t.sauce == null}
+          plateId={t.id}
         />
       ))}
       <SearRing petraReady={petraReady} />
@@ -479,8 +504,22 @@ function SearRing({ petraReady }: { petraReady: boolean }) {
       m.visible = false;
       return;
     }
+    // the ring under the pan work goes dark while the sauce warns — the cue
+    // itself owns the moment
+    if (
+      LIVING_PASS &&
+      t.station === 1 &&
+      s.sauce &&
+      s.sauce.ticketId === t.id &&
+      s.serviceTime < s.sauce.until
+    ) {
+      m.visible = false;
+      return;
+    }
     m.visible = true;
-    m.position.set(STATION_X[t.station] ?? 0, 1.13, -3.0);
+    if (LIVING_PASS && t.station === 1)
+      m.position.set(SAUCE_STAGE.plating[0], 0.93, SAUCE_STAGE.plating[2]);
+    else m.position.set(STATION_X[t.station] ?? 0, 1.13, -3.0);
     const f = t.plateDur > 0
       ? Math.max(0, Math.min(1, 1 - (t.plateAt - s.serviceTime) / t.plateDur))
       : 0;
@@ -555,11 +594,60 @@ function Room() {
         <planeGeometry args={[20, 14]} />
         <meshStandardMaterial map={floor} roughness={0.95} />
       </mesh>
-      {/* back wall with pass-through window hole (two segments) */}
-      <mesh position={[0, 0.5, -5]}>
-        <boxGeometry args={[20, 1.0, 0.3]} />
-        <meshStandardMaterial map={tile} roughness={0.9} />
-      </mesh>
+      {/* back wall with pass-through window hole (two segments). Living
+          Pass: the service door pierces it at x 6.25 ± .87 — the low wall
+          splits around the opening so the runner's route is honest */}
+      {LIVING_PASS ? (
+        <>
+          <mesh position={[-2.31, 0.5, -5]}>
+            <boxGeometry args={[15.38, 1.0, 0.3]} />
+            <meshStandardMaterial map={tile} roughness={0.9} />
+          </mesh>
+          <mesh position={[8.56, 0.5, -5]}>
+            <boxGeometry args={[2.88, 1.0, 0.3]} />
+            <meshStandardMaterial map={tile} roughness={0.9} />
+          </mesh>
+          {/* the door jamb: petrol enamel posts, copper reveal, rounded
+              head — set into the window band the wall already leaves open */}
+          {[5.38, 7.12].map((jx) => (
+            <group key={jx} position={[jx, 0, -5]}>
+              <mesh position={[0, 1.7, 0]} castShadow>
+                <boxGeometry args={[0.14, 2.2, 0.36]} />
+                <meshStandardMaterial color={PETROL} roughness={0.6} />
+              </mesh>
+              <mesh position={[jx === 5.38 ? 0.09 : -0.09, 1.7, 0]}>
+                <boxGeometry args={[0.035, 2.1, 0.38]} />
+                <meshStandardMaterial color={COPPER} metalness={0.6} roughness={0.35} />
+              </mesh>
+            </group>
+          ))}
+          {/* rounded header over the leaf */}
+          <mesh position={[6.25, 2.78, -5]} rotation={[0, 0, Math.PI / 2]} castShadow>
+            <cylinderGeometry args={[0.09, 0.09, 1.86, 14]} />
+            <meshStandardMaterial color={PETROL} roughness={0.6} />
+          </mesh>
+          <mesh position={[6.25, 2.72, -5]} rotation={[0, 0, Math.PI / 2]}>
+            <cylinderGeometry args={[0.035, 0.035, 1.78, 10]} />
+            <meshStandardMaterial color={COPPER} metalness={0.6} roughness={0.35} />
+          </mesh>
+          {/* threshold: the kitchen floor ramps up to the dining room's
+              +0.26 deck across z -4.3..-5.55 */}
+          <mesh position={[6.25, 0.13, -4.925]} rotation={[0.2079, 0, 0]} receiveShadow>
+            <boxGeometry args={[1.74, 0.02, 1.32]} />
+            <meshStandardMaterial color="#8a6a3a" roughness={0.85} />
+          </mesh>
+          {/* copper nosing on the step */}
+          <mesh position={[6.25, 0.015, -4.36]}>
+            <boxGeometry args={[1.74, 0.03, 0.05]} />
+            <meshStandardMaterial color={COPPER} metalness={0.6} roughness={0.35} />
+          </mesh>
+        </>
+      ) : (
+        <mesh position={[0, 0.5, -5]}>
+          <boxGeometry args={[20, 1.0, 0.3]} />
+          <meshStandardMaterial map={tile} roughness={0.9} />
+        </mesh>
+      )}
       <mesh position={[0, 4.65, -5]}>
         <boxGeometry args={[20, 2.9, 0.3]} />
         <meshStandardMaterial map={tile} roughness={0.9} />
@@ -744,35 +832,66 @@ function HeatPulse() {
 }
 
 
-/** The runner's tray: lastDelivery's actual plates carried off frame-right
- *  on a bounded local clock (advances during the opening's waiting beat,
- *  freezes on pause). One pooled group keyed on delivery id — the state
- *  snapshot stays the sole authority on what was served. */
+/** The runner's tray: the ACTIVE trip's actual plates carried off on the
+ *  sampled route — under Living Pass this is the same sampleTrip the
+ *  commis body reads, so the fallback and the GLB agree on where the food
+ *  is. One pooled group; the delivery state stays the sole authority. */
 function DeliveryTray() {
-  const delivery = useGame((s) => s.lastDelivery);
+  // one owner of the moment: the delivery FIFO's active trip — the legacy
+  // flyover and the LP route both read it, no lastDelivery fallback
+  const trip = useGame((s) => s.delivery.active);
   const group = useRef<Group>(null);
   const elapsed = useRef(0);
-  const lastDelivery = useRef<typeof delivery>(null);
+  const lastTripId = useRef(-1);
   const reduced = useReducedMotion();
+  const tp = useRef(new Vector3());
+  const from = useRef(new Vector3());
   useFrame((_, dt) => {
     const s = useGame.getState();
-    if (delivery !== lastDelivery.current) {
-      lastDelivery.current = delivery;
-      elapsed.current = 0;
-    }
     if (!group.current) return;
-    if (!delivery || s.phase !== "service" || reduced) {
+    if (!trip || s.phase !== "service" || reduced) {
       group.current.visible = false;
       return;
+    }
+    const sm = sampleTrip(trip, s.serviceTime);
+    if (LIVING_PASS) {
+      // ride the shared trip sample: same path, same phases as the runner —
+      // the mitten tray simply follows where the route says the food is
+      const carrying =
+        sm.phase === "lift" || sm.phase === "carry" || sm.phase === "door";
+      group.current.visible = carrying || sm.phase === "place";
+      group.current.rotation.y = sm.yaw;
+      if (sm.phase === "place") {
+        // the setdown glide: carry height down onto the actual table top,
+        // ending where the landed TripPlates will stay
+        const seat = trip.table - 10;
+        if (seat >= 0 && seat <= 4) {
+          const top = tableTop(seat);
+          from.current.set(sm.pos[0], 1.45, sm.pos[2]);
+          tp.current.set(top[0], top[1] + 0.01, top[2]);
+          group.current.position.copy(from.current).lerp(tp.current, sm.progress);
+        } else {
+          group.current.position.set(sm.pos[0], 1.45, sm.pos[2]);
+        }
+      } else {
+        group.current.position.set(sm.pos[0], 1.45, sm.pos[2]);
+      }
+      return;
+    }
+    // legacy flyover: the same tray ride, now keyed off the trip's own
+    // activation so it can never ghost an older delivery
+    if (trip.id !== lastTripId.current) {
+      lastTripId.current = trip.id;
+      elapsed.current = 0;
     }
     if (!s.paused) elapsed.current += Math.min(dt, 0.05);
     const p = Math.min(1, elapsed.current / 1.3);
     const ease = 1 - (1 - p) * (1 - p);
-    group.current.visible = p < 1;
+    group.current.visible = p < 1 && sm.phase !== "return";
     group.current.position.x = 0.6 + 7.5 * ease;
   });
-  if (!delivery || reduced) return null;
-  const plates = delivery.plates.slice(0, 4);
+  if (!trip) return null;
+  if (reduced) return null;
   return (
     <group ref={group} position={[0.6, 1.45, 2.7]} visible={false}>
       {/* mittens under the tray, cuffed forearms trailing down toward the
@@ -793,7 +912,12 @@ function DeliveryTray() {
           </mesh>
         </group>
       ))}
-      <TrayBoard key={delivery.id} plates={plates} />
+      {/* the same plates the runner carries and the table keeps — one
+          TripPlates component, one copper board, no duplicate payload */}
+      <group key={trip.id} scale={LIVING_PASS ? 1 : 0.8}>
+        <TrayCarry n={trip.kind === "course" ? Math.min(4, trip.plates.length) : 1} />
+        <TripPlates trip={trip} />
+      </group>
     </group>
   );
 }
@@ -856,11 +980,13 @@ export default function KitchenScene() {
     <>
       <color attach="background" args={[LOOK.background]} />
       <fog attach="fog" args={[LOOK.background, LOOK.fogNear, LOOK.fogFar]} />
-      <hemisphereLight args={[LOOK.sky, LOOK.ground, LOOK.hemi]} />
+      {/* Living Pass: a darker kitchen under one warm pendant — the line
+          reads lit, not flattened */}
+      <hemisphereLight args={[LOOK.sky, LOOK.ground, LIVING_PASS ? 0.87 : LOOK.hemi]} />
       {/* illustrated key: one shadow light, warm paper sun */}
       <directionalLight
         position={[-4, 8, 5]}
-        intensity={LOOK.keyIntensity}
+        intensity={LIVING_PASS ? 2.1 : LOOK.keyIntensity}
         color={LOOK.key}
         castShadow
         shadow-mapSize={[LOOK.shadowSize, LOOK.shadowSize]}
@@ -874,6 +1000,9 @@ export default function KitchenScene() {
       />
       {/* cool fill so shaded sides stay petrol, not black */}
       <directionalLight position={[6, 5, -1]} intensity={LOOK.fillIntensity} color={LOOK.fill} />
+      {LIVING_PASS && (
+        <pointLight position={[-0.7, 2.6, -1.25]} color="#ffcc8e" intensity={2.2} distance={3.7} />
+      )}
       <Room />
       {/* EVERYTHING ON THE LINE rides one constant. The stations, the cooks,
           the plates and the line equipment are built at their own local z

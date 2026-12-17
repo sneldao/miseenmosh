@@ -11,6 +11,7 @@
  *  Plan source: docs/living-pass-plan.md, LP0 "Build a working floor".
  */
 import { LINE_SHIFT, PASS_Z, STATION_X } from "./artDirection";
+import { LIVING_PASS } from "./livingPass";
 
 export type Vec3 = [number, number, number];
 
@@ -22,6 +23,21 @@ export type Vec3 = [number, number, number];
 export const COOK_Z = -3.62 + LINE_SHIFT; // -2.02
 /** World z of plates waiting on the line (local z -3.0 inside `line`). */
 export const LINE_PLATE_Z = -3.0 + LINE_SHIFT; // -1.40
+
+/** Dimitri's working sauce pan — line-local z resolves to world once. */
+/** LP station-1 plate staging (line-local): the working job sits beside the
+ *  pan, the ready plate rests forward — never the same footprint. */
+export const SAUCE_STAGE: { plating: Vec3; ready: Vec3 } = {
+  plating: [STATION_X[1] - 0.7, 0.953, -3.55],
+  ready: [STATION_X[1] - 0.54, 0.953, -3.01],
+};
+
+export const SAUCE_PAN = {
+  x: -0.19,
+  z: -3.56 + LINE_SHIFT,
+  y: 1.08,
+  radius: 0.192,
+};
 
 /** World-space station anchors, one per cook (0 Petra, 1 Dimitri, 2 Anwar). */
 export const STATION_ANCHORS: Vec3[] = STATION_X.map((x) => [x, 0, COOK_Z]);
@@ -87,24 +103,39 @@ export interface StanceView {
  *  left station. The whisk takeover camera (stationCameras.ts) aims at the
  *  same point. */
 export const STANCE_VIEWS: Record<"sauce" | "sinks" | "room" | "pass", StanceView> = {
-  sauce: {
-    pos: [-1.5, 2.2, 2.3],
-    look: [STATION_X[1], 1.25, COOK_Z],
-    fov: 42,
-    body: [-0.5, -1.6],
-  },
+  sauce: LIVING_PASS
+    ? {
+        // kitchen side of the pass rail — eyes over the working pan
+        pos: [-0.76, 1.89, 0.05],
+        look: [0, 1.26, COOK_Z],
+        fov: 41,
+        body: [-0.76, -2.95],
+      }
+    : {
+        pos: [-1.5, 2.2, 2.3],
+        look: [STATION_X[1], 1.25, COOK_Z],
+        fov: 42,
+        body: [-0.5, -1.6],
+      },
   sinks: {
     pos: [-3.6, 2.2, -0.6],
     look: [-6.0, 1.0, -4.0],
     fov: 42,
-    body: [-4.6, -4.4],
+    body: [-4.6, LIVING_PASS ? -4.25 : -4.4],
   },
-  room: {
-    pos: [1.2, 1.9, -3.2],
-    look: [0.6, 1.2, -6.8],
-    fov: 42,
-    body: [1.6, -5.6],
-  },
+  room: LIVING_PASS
+    ? {
+        pos: [2.28, 1.75, -6.02],
+        look: [2.5, 1.01, -8.7],
+        fov: 38,
+        body: [2.28, -9.02],
+      }
+    : {
+        pos: [1.2, 1.9, -3.2],
+        look: [0.6, 1.2, -6.8],
+        fov: 42,
+        body: [1.6, -5.6],
+      },
   pass: {
     pos: PASS_CAM.pos,
     look: PASS_CAM.look,
@@ -117,24 +148,46 @@ export const STANCE_VIEWS: Record<"sauce" | "sinks" | "room" | "pass", StanceVie
 /* The dining room (beyond the hatch, negative z)                      */
 /* ------------------------------------------------------------------ */
 
+/** The dining room the delivery route serves: the simulation always routes
+ *  through the shifted room (one path, one timing table, both build modes) —
+ *  only the renderers differ. SERVICE_ROOM_SHIFT is the sim's room shift;
+ *  ROOM_SHIFT is what this build actually draws. */
+export const SERVICE_ROOM_SHIFT = -2.08;
+export const ROOM_SHIFT = LIVING_PASS ? SERVICE_ROOM_SHIFT : 0;
+
 /** Far wall / window line of the dining room. */
-export const DINING_FAR_WALL_Z = -9.6;
+export const DINING_FAR_WALL_Z = -9.6 + ROOM_SHIFT;
 /** Dado rail on the far wall fronts here; the waiter lane must stay clear. */
-export const DINING_DADO_Z = -9.39;
+export const DINING_DADO_Z = -9.39 + ROOM_SHIFT;
 /** Aisle behind the seated row — measured with the posed bounds() probe:
  *  stride reaches ~0.55 m behind the walker's centre, so the body's rear
  *  edge hits WAITER_LANE_Z - 0.55 and must keep air to DINING_DADO_Z. */
-export const WAITER_LANE_Z = -8.7;
+export const WAITER_LANE_Z = -8.7 + ROOM_SHIFT;
 /** Seat anchors (x, z) — the actual placed tables/guests in DiningRoom. */
 export const SEAT_ANCHORS: [number, number][] = [
-  [-4.25, -6.5],
-  [-1.7, -7.05],
-  [0.45, -6.05],
-  [2.65, -7.0],
-  [4.35, -6.6],
+  [-4.25, -6.5 + ROOM_SHIFT],
+  [-1.7, -7.05 + ROOM_SHIFT],
+  [0.45, -6.05 + ROOM_SHIFT],
+  [2.65, -7.0 + ROOM_SHIFT],
+  [4.35, -6.6 + ROOM_SHIFT],
 ];
 /** Deepest lean of a pinned diner's seat back / drifting clip toward the lane. */
-export const GUEST_REACH_Z = -8.03;
+export const GUEST_REACH_Z = -8.03 + ROOM_SHIFT;
+
+/** Per-seat height trim (the dining chairs step down in height toward the
+ *  right wall) and the resolved world top of each table. */
+export const TABLE_Y = [0, -0.3, 0.06, -0.34, -0.12];
+export function tableTop(id: number): Vec3 {
+  const [x, z] = SEAT_ANCHORS[id];
+  return [x, 0.26 + TABLE_Y[id] + 0.825, z + 0.62];
+}
+
+/** The runner's Living Pass route: pass pickup, the kitchen door, the
+ *  front aisle in front of the seated row. */
+export const SERVICE_DOOR_X = 6.25;
+export const SERVICE_DOOR_Z = -5.0;
+export const FRONT_AISLE_Z = -5.94;
+export const PICKUP_Z = -0.15;
 /** The hatch the runners cross to reach the room (the "through" lane depth). */
 export const HATCH_Z = -1.35;
 

@@ -1,4 +1,5 @@
 import { useEffect, useMemo } from "react";
+import { LIVING_PASS } from "./livingPass";
 import { BufferAttribute, BufferGeometry, Color, ConeGeometry, CylinderGeometry } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import {
@@ -63,11 +64,18 @@ const POT = "#a65a3a";
 const LEAF_A = "#3f6b4a";
 const LEAF_B = "#57854f";
 
-/** planters between the table columns; z −5.6-ish, in front of the seats */
-const DIVIDERS: { x: number; z: number }[] = [
-  { x: -2.95, z: -5.7 },
-  { x: 1.55, z: -5.62 },
-];
+/** planters between the table columns; z −5.6-ish, in front of the seats.
+ *  Living Pass: the front aisle runs at z −5.94 — the planters step back
+ *  behind it so the route stays clear. */
+const DIVIDERS: { x: number; z: number }[] = LIVING_PASS
+  ? [
+      { x: -2.95, z: -7.93 },
+      { x: 1.55, z: -7.65 },
+    ]
+  : [
+      { x: -2.95, z: -5.7 },
+      { x: 1.55, z: -5.62 },
+    ];
 
 const LEAVES = [0.35, -0.25, 0.6, -0.5, 0.12, -0.62];
 
@@ -111,15 +119,16 @@ interface StandingGuest {
 }
 
 const STANDING: StandingGuest[] = [
-  // the teal suit with the coupe — half turned toward his companion
+  // the teal suit with the coupe — half turned toward his companion.
+  // Living Pass keeps him clear of the front aisle, deeper toward his table
   {
-    x: -2.35, z: -6.2, rot: 0.5, headYaw: -0.32,
+    x: LIVING_PASS ? -5.5 : -2.35, z: LIVING_PASS ? -8.5 : -6.2, rot: 0.5, headYaw: -0.32,
     coat: "#33505f", trouser: "#26282b", hair: "crop", hairColor: "#241a18",
     drink: true, face: 6, height: 1.70, build: 1.0,
   },
   // the maroon suit, standing off and watching the room
   {
-    x: 3.62, z: -6.3, rot: -0.5, headYaw: 0.38,
+    x: LIVING_PASS ? 5.6 : 3.62, z: LIVING_PASS ? -8.5 : -6.3, rot: -0.5, headYaw: 0.38,
     coat: "#6e2f3a", trouser: "#241f1c", hair: "bun", hairColor: "#4a3424",
     drink: false, face: 3, height: 1.66, build: 1.05,
   },
@@ -139,8 +148,10 @@ function peopleGeometry(): { bodies: BufferGeometry; faces: BufferGeometry } {
       buildCrewMass(look, { arms: g.drink ? "drink" : "rest" }),
     ];
 
+    // the head is neck-local geometry: yaw it around the neck axis, THEN
+    // lift to neck height — the old translate-rotate-translate cancelled
+    // the lift and left the head on the floor
     const headGeo = buildCrewHead(look, s);
-    headGeo.translate(0, -headPivot, 0);
     headGeo.rotateY(g.headYaw);
     headGeo.translate(0, headPivot, 0);
     parts.push(headGeo);
@@ -155,7 +166,7 @@ function peopleGeometry(): { bodies: BufferGeometry; faces: BufferGeometry } {
     }
 
     const face = facePlaneGeo(g.face);
-    face.translate(0, 0.075 * s, 0.118 * s);
+    face.translate(0, headPivot + 0.075 * s, 0.118 * s);
     face.rotateY(g.headYaw);
 
     for (const p of parts) {

@@ -21,13 +21,20 @@ export interface SauceCueTicket {
   table: number;
   station: number;
   state: string;
+  /** legacy resolved outcome flag */
   sauce: "saved" | "split" | null;
+  /** the judged condition — its sauce verdict beats the legacy flag:
+   *  condition.split is a real split even without the flag; condition.smooth
+   *  resolves a legacy split (a landed correction) */
+  condition?: { sauce?: string | null } | null;
   lesson?: string;
 }
 
 export interface SauceCueInterrupt {
   ticketId: number;
   until: number;
+  /** when the window opened — the warn ramp uses (until - startedAt) */
+  startedAt?: number;
 }
 
 export type SauceCuePhase = "warn" | "split" | "saved";
@@ -48,6 +55,8 @@ export interface SauceCue extends SauceCueStamp {
   hero: boolean;
   /** warn-window deadline while the interrupt is live; null once resolved */
   until: number | null;
+  /** when the warn window opened — the ramp window is until - startedAt */
+  startedAt?: number;
 }
 
 export interface SauceCueInput {
@@ -60,6 +69,10 @@ export interface SauceCueInput {
   regularsTable: number;
   /** the last confirmed cue, retained across ticket removal */
   lastCue: SauceCueStamp | null;
+  /** optional station scope: when set, only this station's cues count —
+   *  live interrupt, resolved outcome, retained stamp all filter to it, and
+   *  a fresh plating job there owns the pot */
+  station?: number;
 }
 
 /** how long the stamp survives its ticket's removal (served / binned) */
@@ -69,27 +82,40 @@ function isHero(night: number, regularsTable: number, t: { table: number; lesson
   return night === 2 && t.lesson === "first-sauce" && t.table === regularsTable;
 }
 
-export function selectSauceCue(input: SauceCueInput): SauceCue | null {
-  const { sauce, tickets, serviceTime, night, regularsTable, lastCue } = input;
+/** The resolved sauce outcome for a ticket: the judged condition beats the
+ *  legacy flag — condition.split is a real split, condition.smooth resolves
+ *  a legacy split into a save (the correction landed). Nothing else counts. */
+export function effectiveOutcome(t: SauceCueTicket): "split" | "saved" | null {
+  const c = t.condition?.sauce;
+  if (c === "split") return "split";
+  if (c === "smooth") return t.sauce === "split" ? "saved" : t.sauce;
+  return t.sauce;
+}
 
-  // 1. the live interrupt — its ticket still plating gets the warn cue
+export function selectSauceCue(input: SauceCueInput): SauceCue | null {
+  const { sauce, tickets, serviceTime, night, regularsTable, lastCue, station } = input;
+  const eligible = (t: SauceCueTicket) => station === undefined || t.station === station;
+
+  // 1. the live interrupt — only at the watched station, and its ticket
+  //    still plating gets the warn cue
   if (sauce) {
     const t = tickets.find((x) => x.id === sauce.ticketId);
-    if (t && t.state === "plating") {
+    if (t && eligible(t) && t.state === "plating") {
       return {
         ticketId: t.id,
         station: t.station,
         dish: t.dish,
         table: t.table,
         lesson: t.lesson,
-        phase: serviceTime >= sauce.until ? "split" : "warn",
+        phase: serviceTime + 1e-6 >= sauce.until ? "split" : "warn",
         at: serviceTime,
         hero: isHero(night, regularsTable, t),
         until: sauce.until,
+        startedAt: sauce.startedAt,
       };
     }
     // interrupt outlived its ticket (plated/fired/binned under it): the split stands
-    if (t && t.sauce === "split") {
+    if (t && eligible(t) && effectiveOutcome(t) === "split") {
       return {
         ticketId: t.id, station: t.station, dish: t.dish, table: t.table, lesson: t.lesson,
         phase: "split", at: serviceTime, hero: isHero(night, regularsTable, t), until: null,
@@ -97,26 +123,33 @@ export function selectSauceCue(input: SauceCueInput): SauceCue | null {
     }
   }
 
-  // 2. a resolved outcome still on a live ticket (ready at the rail, held at the pass)
-  const split = tickets.find((x) => x.sauce === "split");
-  if (split) {
-    return {
-      ticketId: split.id, station: split.station, dish: split.dish, table: split.table,
-      lesson: split.lesson, phase: "split", at: serviceTime,
-      hero: isHero(night, regularsTable, split), until: null,
-    };
-  }
-  const saved = tickets.find((x) => x.sauce === "saved");
-  if (saved) {
-    return {
-      ticketId: saved.id, station: saved.station, dish: saved.dish, table: saved.table,
-      lesson: saved.lesson, phase: "saved", at: serviceTime,
-      hero: isHero(night, regularsTable, saved), until: null,
-    };
+  // 2. a resolved outcome still on a live ticket — the first plating job owns
+  //    the pot, then ready at the rail, then held at the pass; done/rail
+  //    carry no cue. A fresh plating job with no outcome yet beats any older
+  //    resolved cue — never prioritise an old split over a current save.
+  const job = tickets.find((t) => eligible(t) && t.state === "plating");
+  if (station !== undefined && job && effectiveOutcome(job) === null) return null;
+  for (const state of ["plating", "ready", "pass"] as const) {
+    const t = tickets.find((x) => eligible(x) && x.state === state && effectiveOutcome(x) !== null);
+    if (t) {
+      return {
+        ticketId: t.id, station: t.station, dish: t.dish, table: t.table,
+        lesson: t.lesson, phase: effectiveOutcome(t)!, at: serviceTime,
+        hero: isHero(night, regularsTable, t), until: null,
+      };
+    }
   }
 
-  // 3. the retained stamp, only while its hold lasts
-  if (lastCue && serviceTime - lastCue.at <= SAUCE_CUE_HOLD_SECONDS) {
+  // 3. the retained stamp, only while its hold lasts, only for the watched
+  //    station — and never over a fresh plating job there: the new pan owns
+  //    the pot
+  if (
+    lastCue &&
+    (station === undefined || lastCue.station === station) &&
+    serviceTime - lastCue.at >= 0 &&
+    serviceTime - lastCue.at <= SAUCE_CUE_HOLD_SECONDS &&
+    !(station !== undefined && tickets.some((t) => eligible(t) && t.state === "plating"))
+  ) {
     return {
       ...lastCue,
       hero: isHero(night, regularsTable, lastCue),
@@ -140,6 +173,8 @@ export function splitLevel(cue: SauceCue | null, serviceTime: number, warnWindow
   if (cue.phase === "split") return 1;
   if (cue.phase === "saved") return 0;
   if (cue.until == null) return 0;
+  // the ramp window is the interrupt's own duration, not a fixed constant
+  const window = Math.max(0.01, cue.until - (cue.startedAt ?? cue.until - warnWindow));
   const remaining = Math.max(0, cue.until - serviceTime);
-  return Math.max(0, Math.min(1, 1 - remaining / warnWindow)) * 0.85;
+  return Math.max(0, Math.min(1, 1 - remaining / window)) * 0.85;
 }

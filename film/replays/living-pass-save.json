@@ -2,6 +2,7 @@
   "name": "living-pass-save",
   "seed": 9001,
   "start": { "night": 2 },
+  "trackTicketId": 1,
   "steps": [
     { "t": 0.05, "kind": "action", "name": "plateToPass", "args": [1], "beat": "lamb-fired" },
     { "t": 0.2, "kind": "press", "key": "Shift", "beat": "split-called" },
@@ -10,6 +11,12 @@
     { "t": 4.117, "kind": "action", "name": "judge", "args": ["serve"], "beat": "lamb-served" },
     { "t": 4.133, "kind": "action", "name": "openTaste", "beat": "taste-lamb", "grab": true },
     { "t": 4.15, "kind": "action", "name": "closeTaste", "beat": "resume" },
+    { "t": 5.1, "kind": "press", "key": "Shift", "beat": "commis-carry" },
+    { "t": 10.5, "kind": "action", "name": "setStance", "args": ["room"] },
+    { "t": 12.1, "kind": "press", "key": "Shift", "beat": "set-down" },
+    { "t": 13.1, "kind": "press", "key": "Shift", "beat": "examine" },
+    { "t": 14.3, "kind": "press", "key": "Shift", "beat": "first-mouthful" },
+    { "t": 15.1, "kind": "action", "name": "setStance", "args": ["pass"], "beat": "look-back" },
     { "t": 20, "kind": "press", "key": "Shift", "beat": "service-continues" }
   ]
 }

@@ -20,9 +20,13 @@
 import type { DishCondition, RecipeFinish } from "./culinary";
 import {
   COMMIS_RUN,
-  HATCH_Z,
+  ROOM_SHIFT,
+  SERVICE_ROOM_SHIFT,
+  FRONT_AISLE_Z,
+  PICKUP_Z,
   SEAT_ANCHORS,
-  WAITER_LANE_Z,
+  SERVICE_DOOR_X,
+  SERVICE_DOOR_Z,
   type Vec3,
 } from "../scene/restaurantLayout";
 
@@ -113,7 +117,8 @@ export function createCourseDispatch(
     id,
     at,
     table,
-    guestId: guest.id,
+    // a guest who isn't actually AT this table is nobody — id -1, no guess
+    guestId: guest.table === table ? guest.id : -1,
     kind: "course",
     plates: plates.map((p, i) => servedPlate(p, id, i)),
   };
@@ -126,7 +131,7 @@ export function createBreadDispatch(
   table: number,
   guest: DispatchGuest,
 ): Dispatch {
-  return { id, at, table, guestId: guest.id, kind: "bread" };
+  return { id, at, table, guestId: guest.table === table ? guest.id : -1, kind: "bread" };
 }
 
 /** Compatibility projection for existing `lastDelivery` consumers. */
@@ -163,68 +168,139 @@ export interface Trip {
   id: number;
   /** linked trips share the course id; bread trips are their own course */
   courseId: number;
+  /** serviceTime the dispatch was committed — never moves */
   at: number;
+  /** serviceTime the trip actually left the pass — latched on activation
+   *  only; a queued trip keeps at so its wait is honest, not invisible */
+  startedAt?: number;
   table: number;
   guestId: number;
   kind: "course" | "bread";
   plates: readonly ServedPlate[];
 }
 
-export interface DeliveryQueue {
-  /** enqueue a dispatch, splitting loads above MAX_PLATES_PER_TRIP into
-   *  linked trips (one course id, no slice() data loss); returns the trips */
-  enqueue(dispatch: Dispatch): Trip[];
-  /** the latched active payload — held until setDown, never replaced mid-trip */
-  readonly active: Trip | null;
-  readonly pending: readonly Trip[];
-  /** set-down: release the latch and pop the next trip */
-  setDown(tripId: number): Trip | null;
-  /** service reset / exit / reload — NOT pause or a component remount */
-  clear(): void;
+/* ------------------------------------------------------------------ */
+/* DeliveryState — the service-local immutable FIFO                    */
+/* ------------------------------------------------------------------ */
+
+/** one recorded set-down: the trip that landed and the serviceTime it did */
+export interface Arrival {
+  trip: Trip;
+  at: number;
 }
 
-export function createDeliveryQueue(): DeliveryQueue {
-  let queue: Trip[] = [];
-  let active: Trip | null = null;
-  let nextTripId = 1;
-  return {
-    enqueue(dispatch: Dispatch): Trip[] {
-      const created: Trip[] = [];
-      if (dispatch.kind === "bread") {
-        created.push({
-          id: nextTripId++, courseId: dispatch.id, at: dispatch.at, table: dispatch.table,
-          guestId: dispatch.guestId, kind: "bread", plates: [],
-        });
-      } else {
-        const plates = dispatch.plates;
-        for (let i = 0; i < plates.length; i += MAX_PLATES_PER_TRIP) {
-          created.push({
-            id: nextTripId++, courseId: dispatch.id, at: dispatch.at, table: dispatch.table,
-            guestId: dispatch.guestId, kind: "course", plates: plates.slice(i, i + MAX_PLATES_PER_TRIP),
-          });
-        }
-      }
-      queue = [...queue, ...created];
-      if (!active && queue.length) active = queue[0];
-      return created;
-    },
-    get active() {
-      return active;
-    },
-    get pending() {
-      return queue;
-    },
-    setDown(tripId: number): Trip | null {
-      if (!active || active.id !== tripId) return null;
-      queue = queue.slice(1);
-      active = queue[0] ?? null;
-      return active;
-    },
-    clear() {
-      queue = [];
+/** transient, service-only — reset on service start/reset/exit/reload,
+ *  never persisted and never cleared on pause or a component remount */
+export interface DeliveryState {
+  /** the latched payload — held until its return completes */
+  active: Trip | null;
+  /** queued trips in order, NOT including active */
+  pending: readonly Trip[];
+  /** set-downs so far this service — the delivery history */
+  arrivals: readonly Arrival[];
+  nextId: number;
+}
+
+export function emptyDelivery(): DeliveryState {
+  return { active: null, pending: [], arrivals: [], nextId: 1 };
+}
+
+/** a trip that cannot land honestly — no seat anchor, or no resolved
+ *  recipient — is skipped without a false arrival, and never deadlocks */
+function tripDeliverable(trip: Trip): boolean {
+  return trip.guestId >= 0 && seatForTable(trip.table) !== null;
+}
+
+/** total trip time from activation to the return walk finishing at the pass */
+/** Seconds from activation until the plates land on the table — the moment
+ *  an arrival is recorded, well before the runner walks back. */
+export function setDownAfter(trip: Trip): number {
+  return (
+    LIFT_SECONDS +
+    tripPath(trip.table, COMMIS_RUN.pickupX).length / carrySpeed +
+    PLACE_SECONDS
+  );
+}
+
+export function tripDuration(trip: Trip): number {
+  const path = tripPath(trip.table, COMMIS_RUN.pickupX);
+  if (path.dense.length === 0) return 0;
+  return (
+    LIFT_SECONDS +
+    path.length / carrySpeed +
+    PLACE_SECONDS +
+    RELEASE_SECONDS +
+    path.length / walkSpeed
+  );
+}
+
+/** enqueue a dispatch, splitting loads above MAX_PLATES_PER_TRIP into
+ *  linked trips (one course id, no slice() data loss). Activates the first
+ *  trip immediately when nothing is running. */
+export function enqueueDelivery(state: DeliveryState, dispatch: Dispatch): DeliveryState {
+  let nextId = state.nextId;
+  const created: Trip[] = [];
+  if (dispatch.kind === "bread") {
+    created.push({
+      id: nextId++, courseId: dispatch.id, at: dispatch.at, table: dispatch.table,
+      guestId: dispatch.guestId, kind: "bread", plates: [],
+    });
+  } else {
+    const plates = dispatch.plates;
+    for (let i = 0; i < plates.length; i += MAX_PLATES_PER_TRIP) {
+      created.push({
+        id: nextId++, courseId: dispatch.id, at: dispatch.at, table: dispatch.table,
+        guestId: dispatch.guestId, kind: "course", plates: plates.slice(i, i + MAX_PLATES_PER_TRIP),
+      });
+    }
+  }
+  if (created.length === 0) return { ...state, nextId };
+  if (!state.active) {
+    const [first, ...rest] = created;
+    return {
+      ...state,
+      active: { ...first, startedAt: dispatch.at },
+      pending: [...state.pending, ...rest],
+      nextId,
+    };
+  }
+  return { ...state, pending: [...state.pending, ...created], nextId };
+}
+
+/** advance the FIFO to service time `now`: the active trip holds through its
+ *  return until progress >= 1, records exactly one arrival, then the next
+ *  pending trip activates with startedAt = now. Pure — same state back when
+ *  nothing changed, so a quiet tick keeps references stable. */
+export function advanceDelivery(state: DeliveryState, now: number): DeliveryState {
+  let { active, pending, arrivals } = state;
+  let changed = false;
+  for (;;) {
+    if (!active) {
+      const next = pending[0];
+      if (!next) break;
+      active = { ...next, startedAt: now };
+      pending = pending.slice(1);
+      changed = true;
+    }
+    if (!tripDeliverable(active)) {
+      // missing socket or recipient mismatch: drop it — no false arrival,
+      // and the queue keeps moving instead of deadlocking behind it
       active = null;
-    },
-  };
+      changed = true;
+      continue;
+    }
+    const start = active.startedAt ?? active.at;
+    // the arrival lands at setdown — the plates are on the table while the
+    // runner is still walking home. One record per trip, never reappended.
+    if (now >= start + setDownAfter(active) && arrivals.at(-1)?.trip.id !== active.id) {
+      arrivals = [...arrivals, { trip: active, at: start + setDownAfter(active) }];
+      changed = true;
+    }
+    if (now - start < tripDuration(active)) break;
+    active = null;
+    changed = true;
+  }
+  return changed ? { ...state, active, pending, arrivals } : state;
 }
 
 /* ------------------------------------------------------------------ */
@@ -240,6 +316,8 @@ export interface TripSample {
   pos: Vec3;
   /** tray height/tilt in the carry pose */
   tray: { y: number; tilt: number };
+  /** heading on the floor, from the path tangent (radians, +z forward) */
+  yaw: number;
   destination: { table: number; guestId: number; seat: [number, number] };
   /** true when the destination table has no seat anchor — a mismatched
    *  arrival must fail loudly, not teleport */
@@ -247,8 +325,15 @@ export interface TripSample {
 }
 
 /** gait speeds, matched to the runners' clips (CommisRunner) */
-export const TRIP_WALK_SPEED = 1.7;
-export const TRIP_CARRY_SPEED = 1.25;
+export const TRIP_WALK_SPEED = 2.6;
+export const TRIP_CARRY_SPEED = 2.2;
+/** Living Pass: a brisk single runner on the authored door route. */
+
+
+// one route, one timing table: the simulation always walks the authored
+// service-door path at the brisk-service speeds, whatever the renderer draws
+export const carrySpeed = TRIP_CARRY_SPEED;
+export const walkSpeed = TRIP_WALK_SPEED;
 const LIFT_SECONDS = 0.6;
 const PLACE_SECONDS = 0.8;
 const RELEASE_SECONDS = 0.4;
@@ -263,18 +348,25 @@ const CORNER_RADIUS = 0.3;
  *  landing yet and reports a missing socket rather than guessing. */
 export function seatForTable(table: number): [number, number] | null {
   if (table < 10 || table > 10 + SEAT_ANCHORS.length - 1) return null;
-  return SEAT_ANCHORS[table - 10];
+  const [x, z] = SEAT_ANCHORS[table - 10];
+  // the route reads the simulated (always shifted) room — SEAT_ANCHORS holds
+  // the rendered positions, which only differ when the art flag is off
+  return [x, z - ROOM_SHIFT + SERVICE_ROOM_SHIFT];
 }
 
 function tripWaypoints(table: number, pickupX: number): { pts: Vec3[]; seat: [number, number]; missingSocket: boolean } {
   const seat = seatForTable(table);
   if (!seat) return { pts: [], seat: [0, 0], missingSocket: true };
+  // the authored single-runner route — the only path the simulation knows:
+  // along the pass, out the service door, down the front aisle, up to the
+  // table on the aisle side. Flag-off renderers reproject this progress onto
+  // the old lane; the geometry below is the truth for both.
   const pts: Vec3[] = [
-    [pickupX, 0, COMMIS_RUN.lane.lift], // pickup at the pass
-    [pickupX, 0, HATCH_Z], // to the hatch
-    [0, 0, HATCH_Z], // through the hatch, centred
-    [seat[0], 0, WAITER_LANE_Z], // along the aisle behind the row
-    [seat[0], 0, seat[1] + 0.9], // the table edge on the aisle side
+    [pickupX, 0, PICKUP_Z],
+    [SERVICE_DOOR_X, 0, PICKUP_Z],
+    [SERVICE_DOOR_X, 0, FRONT_AISLE_Z],
+    [seat[0] + 0.65, 0, FRONT_AISLE_Z],
+    [seat[0] + 0.55, 0, seat[1] + 1.52 + 0.05],
   ];
   return { pts, seat, missingSocket: false };
 }
@@ -321,8 +413,12 @@ function arcPath(pts: Vec3[]): { dense: Vec3[]; length: number } {
   return { dense, length };
 }
 
-/** pos at distance d along the dense arc path */
-function pointAtDistance(dense: Vec3[], d: number): Vec3 {
+/** pos at distance d along the dense arc path, with heading yaw and the
+ *  actual floor height underfoot (the dining room sits at +0.26). */
+function pointAtDistanceYaw(
+  dense: Vec3[],
+  d: number,
+): { pos: Vec3; yaw: number } {
   let remaining = d;
   for (let i = 0; i < dense.length - 1; i++) {
     const a = dense[i];
@@ -330,20 +426,59 @@ function pointAtDistance(dense: Vec3[], d: number): Vec3 {
     const len = Math.hypot(b[0] - a[0], b[2] - a[2]);
     if (remaining <= len) {
       const t = len === 0 ? 0 : remaining / len;
-      return [a[0] + (b[0] - a[0]) * t, 0, a[2] + (b[2] - a[2]) * t];
+      const z = a[2] + (b[2] - a[2]) * t;
+      return {
+        pos: [a[0] + (b[0] - a[0]) * t, floorY(z), z],
+        yaw: len === 0 ? 0 : Math.atan2(b[0] - a[0], b[2] - a[2]),
+      };
     }
     remaining -= len;
   }
-  return dense[dense.length - 1];
+  const last = dense[dense.length - 1];
+  const prev = dense[dense.length - 2] ?? last;
+  return {
+    pos: [last[0], floorY(last[2]), last[2]],
+    yaw: Math.atan2(last[0] - prev[0], last[2] - prev[2]),
+  };
 }
 
-const pathCache = new Map<string, { dense: Vec3[]; length: number; pts: Vec3[] }>();
+/** Dining-room floor height along z: the threshold ramps up over
+ *  z -4.3..-5.55, the room itself sits at +0.26. */
+function floorY(z: number): number {
+  if (z >= -4.3) return 0;
+  if (z <= -5.55) return 0.26;
+  return (0.26 * (-4.3 - z)) / (-4.3 + 5.55);
+}
+
+const pathCache = new Map<
+  string,
+  { dense: Vec3[]; length: number; pts: Vec3[]; doorDist: number }
+>();
 function tripPath(table: number, pickupX: number) {
   const key = `${table}:${pickupX}`;
   let hit = pathCache.get(key);
   if (!hit) {
     const { pts, missingSocket } = tripWaypoints(table, pickupX);
-    hit = missingSocket ? { dense: [], length: 0, pts } : { ...arcPath(pts), pts };
+    if (missingSocket) {
+      hit = { dense: [], length: 0, pts, doorDist: 0 };
+    } else {
+      const path = arcPath(pts);
+      // arc distance at the first crossing of the door line (z = SERVICE_DOOR_Z)
+      let doorDist = path.length;
+      let acc = 0;
+      for (let i = 1; i < path.dense.length; i += 1) {
+        const a = path.dense[i - 1];
+        const b = path.dense[i];
+        const seg = Math.hypot(b[0] - a[0], b[2] - a[2]);
+        if (a[2] > SERVICE_DOOR_Z && b[2] <= SERVICE_DOOR_Z) {
+          doorDist =
+            acc + seg * ((SERVICE_DOOR_Z - a[2]) / (b[2] - a[2] || -1e-9));
+          break;
+        }
+        acc += seg;
+      }
+      hit = { ...path, pts, doorDist };
+    }
     pathCache.set(key, hit);
   }
   return hit;
@@ -355,48 +490,124 @@ export function sampleTrip(trip: Trip, serviceTime: number): TripSample {
   const pickupX = COMMIS_RUN.pickupX;
   const path = tripPath(trip.table, pickupX);
   const seat = seatForTable(trip.table) ?? [0, 0];
-  const base: Omit<TripSample, "phase" | "progress" | "pos" | "tray"> = {
+  const base: Omit<TripSample, "phase" | "progress" | "pos" | "tray" | "yaw"> = {
     destination: { table: trip.table, guestId: trip.guestId, seat },
     missingSocket: path.dense.length === 0,
   };
-  const pickupPos: Vec3 = [pickupX, 0, COMMIS_RUN.lane.lift];
+  const pickupZ = PICKUP_Z;
+  const pickupPos: Vec3 = [pickupX, 0, pickupZ];
+  // pickup/lift face the pass (+z); place faces the table
+  const faceTableYaw = Math.atan2(
+    seat[0] - path.dense[path.dense.length - 1]?.[0] || 0,
+    seat[1] - path.dense[path.dense.length - 1]?.[2] || -1,
+  );
   if (base.missingSocket) {
-    return { ...base, phase: "pickup", progress: 0, pos: pickupPos, tray: { y: 0, tilt: 0 } };
+    return {
+      ...base,
+      phase: "pickup",
+      progress: 0,
+      pos: pickupPos,
+      tray: { y: 0, tilt: 0 },
+      yaw: 0,
+    };
   }
-  const elapsed = Math.max(0, serviceTime - trip.at);
+  const elapsed = Math.max(0, serviceTime - (trip.startedAt ?? trip.at));
   // lift is a pure vertical beat at the pickup point
   if (elapsed < LIFT_SECONDS) {
-    return { ...base, phase: "lift", progress: elapsed / LIFT_SECONDS, pos: pickupPos, tray: { y: (elapsed / LIFT_SECONDS) * 1.18, tilt: 0 } };
+    return {
+      ...base,
+      phase: "lift",
+      progress: elapsed / LIFT_SECONDS,
+      pos: pickupPos,
+      tray: { y: (elapsed / LIFT_SECONDS) * 1.18, tilt: 0 },
+      yaw: 0,
+    };
   }
   const carried = elapsed - LIFT_SECONDS;
-  const outDist = carried * TRIP_CARRY_SPEED;
+  const outDist = carried * carrySpeed;
   const outLen = path.length;
-  // the hatch crossing is the segment up to the centred hatch waypoint
-  const toHatch = Math.hypot(0 - pickupX, HATCH_Z - COMMIS_RUN.lane.lift);
-  if (outDist < toHatch) {
-    return { ...base, phase: "carry", progress: outDist / Math.max(1e-6, outLen), pos: pointAtDistance(path.dense, outDist), tray: { y: 1.18, tilt: 0.05 } };
+  // the door/hatch crossing: measured from the dense path, not geometry guesses
+  const doorStart = path.doorDist - CORNER_RADIUS;
+  const doorEnd = path.doorDist + CORNER_RADIUS;
+  if (outDist < doorStart) {
+    const s = pointAtDistanceYaw(path.dense, outDist);
+    return {
+      ...base,
+      phase: "carry",
+      progress: outDist / Math.max(1e-6, outLen),
+      pos: s.pos,
+      tray: { y: 1.18, tilt: 0.05 },
+      yaw: s.yaw,
+    };
   }
-  if (outDist < toHatch + CORNER_RADIUS) {
-    return { ...base, phase: "door", progress: (outDist - toHatch) / CORNER_RADIUS, pos: pointAtDistance(path.dense, outDist), tray: { y: 1.18, tilt: 0.12 } };
+  if (outDist < doorEnd) {
+    const s = pointAtDistanceYaw(path.dense, outDist);
+    return {
+      ...base,
+      phase: "door",
+      // the same outbound timeline as carry, so the control-lane projection
+      // never snaps the runner backwards mid-stride
+      progress: outDist / outLen,
+      pos: s.pos,
+      tray: { y: 1.18, tilt: 0.12 },
+      yaw: s.yaw,
+    };
   }
   if (outDist < outLen) {
-    return { ...base, phase: "carry", progress: outDist / outLen, pos: pointAtDistance(path.dense, outDist), tray: { y: 1.18, tilt: 0 } };
+    const s = pointAtDistanceYaw(path.dense, outDist);
+    return {
+      ...base,
+      phase: "carry",
+      progress: outDist / outLen,
+      pos: s.pos,
+      tray: { y: 1.18, tilt: 0 },
+      yaw: s.yaw,
+    };
   }
-  const atTable = elapsed - LIFT_SECONDS - outLen / TRIP_CARRY_SPEED;
-  const endPos = path.dense[path.dense.length - 1];
+  const atTable = elapsed - LIFT_SECONDS - outLen / carrySpeed;
+  const endS = pointAtDistanceYaw(path.dense, outLen);
   if (atTable < PLACE_SECONDS) {
-    return { ...base, phase: "place", progress: atTable / PLACE_SECONDS, pos: endPos, tray: { y: 1.18 - (atTable / PLACE_SECONDS) * 0.38, tilt: -0.4 * (atTable / PLACE_SECONDS) } };
+    return {
+      ...base,
+      phase: "place",
+      progress: atTable / PLACE_SECONDS,
+      pos: endS.pos,
+      tray: { y: 1.18 - (atTable / PLACE_SECONDS) * 0.38, tilt: -0.4 * (atTable / PLACE_SECONDS) },
+      yaw: faceTableYaw,
+    };
   }
   if (atTable < PLACE_SECONDS + RELEASE_SECONDS) {
-    return { ...base, phase: "release", progress: (atTable - PLACE_SECONDS) / RELEASE_SECONDS, pos: endPos, tray: { y: 0.8, tilt: 0 } };
+    return {
+      ...base,
+      phase: "release",
+      progress: (atTable - PLACE_SECONDS) / RELEASE_SECONDS,
+      pos: endS.pos,
+      tray: { y: 0.8, tilt: 0 },
+      yaw: faceTableYaw,
+    };
   }
-  // return: walk back empty at walk speed
-  const backDist = (atTable - PLACE_SECONDS - RELEASE_SECONDS) * TRIP_WALK_SPEED;
-  const returnDense = [...path.dense].reverse();
+  // return: walk back empty at walk speed — the same dense path read
+  // backwards, so the return leg uses identical geometry (no reversed copy)
+  const backDist = (atTable - PLACE_SECONDS - RELEASE_SECONDS) * walkSpeed;
   if (backDist < outLen) {
-    return { ...base, phase: "return", progress: backDist / outLen, pos: pointAtDistance(returnDense, backDist), tray: { y: 0, tilt: 0 } };
+    const s = pointAtDistanceYaw(path.dense, outLen - backDist);
+    return {
+      ...base,
+      phase: "return",
+      progress: backDist / outLen,
+      pos: s.pos,
+      tray: { y: 0, tilt: 0 },
+      yaw: s.yaw + Math.PI,
+    };
   }
-  return { ...base, phase: "return", progress: 1, pos: returnDense[returnDense.length - 1], tray: { y: 0, tilt: 0 } };
+  return {
+    ...base,
+    phase: "return",
+    progress: 1,
+    pos: [path.dense[0][0], floorY(path.dense[0][2]), path.dense[0][2]],
+    tray: { y: 0, tilt: 0 },
+    yaw: pointAtDistanceYaw(path.dense, outLen).yaw + Math.PI,
+  };
 }
 
 /** Reserved hatch crossing slots: trips cross the hatch (z = HATCH_Z) at
@@ -405,7 +616,9 @@ export function sampleTrip(trip: Trip, serviceTime: number): TripSample {
 export const CROSSING_GAP_SECONDS = 1.2;
 
 export function crossingSlotAt(trip: Trip, index: number): number {
-  const toHatch = Math.hypot(0 - COMMIS_RUN.pickupX, HATCH_Z - COMMIS_RUN.lane.lift);
-  return trip.at + LIFT_SECONDS + toHatch / TRIP_CARRY_SPEED + index * CROSSING_GAP_SECONDS;
+  // the real door crossing: measured path distance to the door line, on the
+  // trip's own activation — not a dispatch-time guess
+  const path = tripPath(trip.table, COMMIS_RUN.pickupX);
+  return (trip.startedAt ?? trip.at) + LIFT_SECONDS + path.doorDist / carrySpeed + index * CROSSING_GAP_SECONDS;
 }
 

@@ -4,7 +4,7 @@
  * recorded fact — a card can only say what the career log can prove —
  * and the first matching rule wins, so the sharpest truth speaks first.
  */
-import type { Career, Cook } from "./state";
+import type { Career, Cook, SauceMemory } from "./state";
 import { lowestMoraleCook } from "./nightArc";
 
 export interface Confessional {
@@ -20,6 +20,9 @@ interface Facts {
   cook: Cook;
   cooks: Cook[];
   lastNight: number;
+  /** transient rescuer fact — undefined for legacy callers (a save old
+   *  enough to predate it), null when no outcome was recorded tonight */
+  memory?: SauceMemory | null;
 }
 
 type Rule = (f: Facts) => Confessional | null;
@@ -48,17 +51,21 @@ const openingMemory: Rule = (f) => {
 const sauceOutcome: Rule = (f) => {
   const outcome = f.career.lastSauceOutcome;
   if (f.cook.name !== "DIMITRI" || outcome?.night !== f.lastNight || outcome.cookName !== f.cook.name) return null;
-  // LP3: distinguish the rescuer — a generic "saved" is not enough. If the
-  // player helped (lastSauceHelp on the same night), the chef did it; without
-  // it, Dimitri caught it himself with the keepsake.
-  const helped = f.career.lastSauceHelp?.night === f.lastNight && f.career.lastSauceHelp?.cookName === f.cook.name;
-  const line = outcome.result === "saved"
-    ? helped
-      ? `You brought my ${outcome.dish} back. Thank you, chef. That stays between us.`
-      : `I caught my ${outcome.dish} before it broke. You saw. I saw.`
-    : outcome.result === "split"
-      ? `The ${outcome.dish} split on my watch. That one is mine.`
-      : `You sent my ${outcome.dish} back and gave me a second turn. I will not waste it.`;
+  // LP3: the rescuer fact decides who gets the credit — a generic "saved" is
+  // not enough, and a stale help flag from the same night must not put a
+  // rescue in the player's hands. Legacy callers (no memory recorded) get a
+  // neutral line rather than false self-credit.
+  const rescuer = f.memory?.night === f.lastNight ? f.memory.rescuer : undefined;
+  const line =
+    outcome.result === "saved"
+      ? rescuer === "chef"
+        ? `You brought my ${outcome.dish} back. Thank you, chef. That stays between us.`
+        : rescuer === "dimitri"
+          ? `I caught my ${outcome.dish} before it broke. You saw. I saw.`
+          : `The ${outcome.dish} came back whole. That is all anyone needs to know.`
+      : outcome.result === "split"
+        ? `The ${outcome.dish} split on my watch. That one is mine.`
+        : `You sent my ${outcome.dish} back and gave me a second turn. I will not waste it.`;
   return card(f, line, "lastSauceOutcome");
 };
 
@@ -67,9 +74,12 @@ const grudge: Rule = (f) =>
 
 const sauceSaved: Rule = (f) => {
   const help = f.career.lastSauceHelp;
-  return help?.night === f.lastNight && help.cookName === f.cook.name
-    ? card(f, `You brought my ${help.dish} back. That stays between us.`, "lastSauceHelp")
-    : null;
+  if (help?.night !== f.lastNight || help.cookName !== f.cook.name) return null;
+  // a recorded rescue from the same night outranks the persisted help flag —
+  // if the memory says the chef did not save it, the card does not thank them
+  if (f.memory !== undefined && f.memory?.night === f.lastNight && f.memory.rescuer !== "chef")
+    return null;
+  return card(f, `You brought my ${help.dish} back. That stays between us.`, "lastSauceHelp");
 };
 
 const honored: Rule = (f) =>
@@ -295,7 +305,11 @@ const RULES: Record<string, Rule[]> = {
 };
 
 /** one card per cook per morning — the same fact can only speak for one line */
-export function morningCards(career: Career, cooks: Cook[]): Confessional[] {
+export function morningCards(
+  career: Career,
+  cooks: Cook[],
+  memory?: SauceMemory | null,
+): Confessional[] {
   const lastNight = career.night - 1;
   const cards: Confessional[] = [];
   for (const cook of cooks) {
@@ -307,7 +321,7 @@ export function morningCards(career: Career, cooks: Cook[]): Confessional[] {
       beefcakes,
       morale("New apron, same burns.", "Still here. Still learning the pass."),
     ];
-    const f = { career, cook, cooks, lastNight };
+    const f = { career, cook, cooks, lastNight, memory };
     for (const rule of rules) {
       const c = rule(f);
       if (c) {
