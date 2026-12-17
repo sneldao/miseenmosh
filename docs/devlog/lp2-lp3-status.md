@@ -60,6 +60,13 @@ Checkpoint after LP0. Plan: `docs/living-pass-plan.md`. Commits on main:
   on re-run (sandbox). The only page error in film logs is a pre-existing
   React `fetchPriority` warning on an HUD img.
 
+## Status at `edc9941`
+
+LP0 complete; LP2's selector/surface/guard and LP3's contract/identity are in
+and verified (475/475 vitest, tsc clean, goldens match). The plan's remaining
+work is asset production and human passes, detailed below — see
+"Still open".
+
 ## Still open (honest list)
 
 - LP2.4's optional pointer-steered whisk in the hands view (the authored
