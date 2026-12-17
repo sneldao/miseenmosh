@@ -14,6 +14,7 @@ import {
   STANCE_ORDER,
   SERVICE_LEN,
 } from "../game/state";
+import { resolveSauceAction } from "../game/actionGuard";
 import { deriveMood, spikeStrengths } from "../game/mood";
 import { stageOfCook } from "../game/brigadeBT";
 import { morningCards } from "../game/beats";
@@ -2737,10 +2738,19 @@ function useHotkeys() {
       if (k === "i") return s.setInspecting(!s.inspecting);
       if (k === "e") return s.eightySix();
       if (k === "m") {
-        // held split sauce → the pass correction; otherwise the live whisk
-        const held = s.tickets.find((t) => t.state === "pass");
-        if (held?.condition?.sauce === "split") return s.correctPlate();
-        return s.whisk();
+        // held split sauce → the pass correction; otherwise the live whisk.
+        // Same guard as the raycast pan click (actionGuard): a running
+        // correction owns the hands and advertises nothing.
+        const r = resolveSauceAction({
+          held: s.tickets.find((t) => t.state === "pass") ?? null,
+          sauce: s.sauce,
+          tickets: s.tickets,
+          correction: s.correction,
+          serviceTime: s.serviceTime,
+        });
+        if (r?.verb === "correctPlate") return s.correctPlate();
+        if (r?.verb === "whisk") return s.whisk();
+        return;
       }
       if (k === "t") return s.move101();
       if (

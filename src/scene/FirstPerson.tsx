@@ -24,6 +24,7 @@ import FoodModel from "./FoodModel";
 import PlateCorrection from "./PlateCorrection";
 import { INK, PASS_Z, useReducedMotion } from "./artDirection";
 import { canStartOrder } from "../game/culinary";
+import { panClickStation } from "../game/actionGuard";
 import { takeoverCamera } from "./stationCameras";
 import {
   INSPECT_CAM,
@@ -166,9 +167,21 @@ export default function FirstPerson() {
             const g = useGame.getState();
             if (it.kind === "station") {
               // a real fire smothers first; otherwise take that station's
-              // ready plate, else aim and fire whatever it's cooking
+              // ready plate, else aim and fire whatever it's cooking — but a
+              // live split at this station whisks instead of firing, and a
+              // running correction owns the hands (no pan click advertised)
               if (g.cooks[it.index]?.burning) g.smotherFire(it.index);
               else {
+                const pan = panClickStation(it.index, {
+                  sauce: g.sauce,
+                  tickets: g.tickets,
+                  correction: g.correction,
+                  serviceTime: g.serviceTime,
+                });
+                if (pan.whisk && pan.station === it.index) {
+                  g.whisk();
+                  return;
+                }
                 const ready = g.tickets.find(
                   (t) => t.station === it.index && t.state === "ready",
                 );
