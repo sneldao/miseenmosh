@@ -97,12 +97,12 @@ describe("deterministic replay stepper", () => {
     expect(by("taste-delight")).toMatchObject({ served: 1, lastQuality: 88, tasteBand: "nectar", paused: true });
     expect(by("resume")).toMatchObject({ served: 1, tasteBand: "nectar", paused: false });
     // the second plate is fine, and its offer is let expire untouched
-    expect(by("second-served")).toMatchObject({ served: 2, lastQuality: 70, paused: false });
-    expect(by("offer-expired")).toMatchObject({ served: 2, lastQuality: 70, paused: false });
+    expect(by("second-served")).toMatchObject({ served: 2, lastQuality: 58, paused: false });
+    expect(by("offer-expired")).toMatchObject({ served: 2, lastQuality: 58, paused: false });
     expect(offered).toEqual([true, false]);
     // the waited purée cools all the way out of the pass: horror
-    expect(by("horror-called")).toMatchObject({ served: 2, lastQuality: 70 });
-    expect(by("horror-waiting")).toMatchObject({ served: 2, lastQuality: 70 });
+    expect(by("horror-called")).toMatchObject({ served: 2, lastQuality: 58 });
+    expect(by("horror-waiting")).toMatchObject({ served: 2, lastQuality: 58 });
     expect(by("horror-served")).toMatchObject({ served: 3, lastQuality: 34, tasteBand: "nectar" });
     expect(by("taste-horror")).toMatchObject({ served: 3, lastQuality: 34, tasteBand: "horror", paused: true });
     expect(by("end")).toMatchObject({ served: 3, lastQuality: 34, tasteBand: "horror", paused: false });
@@ -114,10 +114,10 @@ describe("deterministic replay stepper", () => {
     expect(s.taste).toBeNull();
     expect(s.tasteOffer).toBeNull();
     expect(s.paused).toBe(false);
-    expect(s.tastedDishes).toEqual(["Lamb sauce (missing)", "Pommes purée"]);
+    expect(s.tastedDishes).toEqual(["Lamb sauce (missing)", "Beef Wellington"]);
     expect(s.tasteTally).toMatchObject({ offered: 3, taken: 2, nectar: 1, delight: 0, fine: 0, horror: 1 });
-    expect(s.serviceTime).toBeGreaterThan(67);
-    expect(s.serviceTime).toBeLessThan(68);
+    expect(s.serviceTime).toBeGreaterThan(70);
+    expect(s.serviceTime).toBeLessThan(72);
   });
 
   it("produces identical snapshots on a second fresh run", async () => {

@@ -3,22 +3,134 @@
   "seed": 9001,
   "start": "arcade",
   "steps": [
-    { "t": 0.05, "kind": "press", "key": "Shift", "beat": "open" },
-    { "t": 0.2, "kind": "action", "name": "plateToPass", "args": [1], "beat": "lamb-called" },
-    { "t": 1, "kind": "action", "name": "whisk", "beat": "whisked" },
-    { "t": 4.233, "kind": "action", "name": "collectPlate", "args": [1] },
-    { "t": 4.25, "kind": "action", "name": "judge", "args": ["serve"], "beat": "delight-served" },
-    { "t": 4.267, "kind": "action", "name": "openTaste", "beat": "taste-delight", "grab": true },
-    { "t": 4.283, "kind": "action", "name": "closeTaste", "beat": "resume" },
-    { "t": 4.3, "kind": "action", "name": "plateToPass", "args": [2], "beat": "second-called" },
-    { "t": 7.583, "kind": "action", "name": "collectPlate", "args": [2] },
-    { "t": 7.6, "kind": "action", "name": "judge", "args": ["serve"], "beat": "second-served" },
-    { "t": 11.65, "kind": "press", "key": "Shift", "beat": "offer-expired" },
-    { "t": 29.267, "kind": "action", "name": "plateToPass", "args": [6], "beat": "horror-called" },
-    { "t": 50.85, "kind": "press", "key": "Shift", "beat": "horror-waiting" },
-    { "t": 67.8, "kind": "action", "name": "collectPlate", "args": [6], "beat": "horror-collected" },
-    { "t": 67.817, "kind": "action", "name": "judge", "args": ["serve"], "beat": "horror-served" },
-    { "t": 67.833, "kind": "action", "name": "openTaste", "beat": "taste-horror", "grab": true },
-    { "t": 67.85, "kind": "action", "name": "closeTaste", "beat": "end" }
+    {
+      "t": 0.05,
+      "kind": "press",
+      "key": "Shift",
+      "beat": "open"
+    },
+    {
+      "t": 0.2,
+      "kind": "action",
+      "name": "plateToPass",
+      "args": [
+        1
+      ],
+      "beat": "lamb-called"
+    },
+    {
+      "t": 1,
+      "kind": "action",
+      "name": "whisk",
+      "beat": "whisked"
+    },
+    {
+      "t": 4.317,
+      "kind": "action",
+      "name": "collectPlate",
+      "args": [
+        1
+      ]
+    },
+    {
+      "t": 4.333,
+      "kind": "action",
+      "name": "judge",
+      "args": [
+        "serve"
+      ],
+      "beat": "delight-served"
+    },
+    {
+      "t": 4.35,
+      "kind": "action",
+      "name": "openTaste",
+      "beat": "taste-delight",
+      "grab": true
+    },
+    {
+      "t": 4.367,
+      "kind": "action",
+      "name": "closeTaste",
+      "beat": "resume"
+    },
+    {
+      "t": 4.383,
+      "kind": "action",
+      "name": "plateToPass",
+      "args": [
+        2
+      ],
+      "beat": "second-called"
+    },
+    {
+      "t": 7.6,
+      "kind": "action",
+      "name": "collectPlate",
+      "args": [
+        2
+      ]
+    },
+    {
+      "t": 7.617,
+      "kind": "action",
+      "name": "judge",
+      "args": [
+        "serve"
+      ],
+      "beat": "second-served"
+    },
+    {
+      "t": 11.9,
+      "kind": "press",
+      "key": "Shift",
+      "beat": "offer-expired"
+    },
+    {
+      "t": 33.0,
+      "kind": "action",
+      "name": "plateToPass",
+      "args": [
+        6
+      ],
+      "beat": "horror-called"
+    },
+    {
+      "t": 55,
+      "kind": "press",
+      "key": "Shift",
+      "beat": "horror-waiting"
+    },
+    {
+      "t": 71.0,
+      "kind": "action",
+      "name": "collectPlate",
+      "args": [
+        6
+      ],
+      "beat": "horror-collected"
+    },
+    {
+      "t": 71.017,
+      "kind": "action",
+      "name": "judge",
+      "args": [
+        "serve"
+      ],
+      "beat": "horror-served"
+    },
+    {
+      "t": 71.033,
+      "kind": "action",
+      "name": "openTaste",
+      "beat": "taste-horror",
+      "grab": true
+    },
+    {
+      "t": 71.05,
+      "kind": "action",
+      "name": "closeTaste",
+      "beat": "end"
+    }
   ]
 }

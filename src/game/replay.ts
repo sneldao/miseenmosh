@@ -13,7 +13,11 @@
  */
 
 import type { useGame } from "./state";
+import { advanceSimulation, SIM_STEP } from "./timing";
 
+/** replay frame cadence: inputs are sampled at 60 Hz, but the sim still
+ *  advances in SIM_STEP ticks through the same accumulator the live loop
+ *  uses, so a replay and a live run agree on tick boundaries. */
 export const REPLAY_STEP = 1 / 60;
 
 export interface ReplayBeat {
@@ -61,6 +65,21 @@ export interface ReplaySnapshot {
   tasteBand: string | null;
   paused: boolean;
   takeover: string | null;
+  /** live state of the most recent ticket — the plan's "same ticket" check */
+  ticket?: {
+    id: number;
+    dish: string;
+    state: string;
+    quality: number;
+    sauce: string | null;
+    sauceState: string | null;
+  } | null;
+  /** the last table run: identity, not just score */
+  delivery?: {
+    id: number;
+    table: number;
+    plates: { dish: string; quality: number; sauce: string | null }[];
+  } | null;
 }
 
 export type ReplayStore = Pick<typeof useGame, "getState" | "setState">;
@@ -80,6 +99,7 @@ function snapshotOf(name: string, t: number, s: GameState): ReplaySnapshot {
       }
     }
   }
+  const live = s.tickets[s.tickets.length - 1];
   return {
     name,
     t: Math.round(t * 1000) / 1000,
@@ -89,6 +109,27 @@ function snapshotOf(name: string, t: number, s: GameState): ReplaySnapshot {
     tasteBand,
     paused: !!s.paused,
     takeover: s.takeover?.kind ?? null,
+    ticket: live
+      ? {
+          id: live.id,
+          dish: live.dish,
+          state: live.state,
+          quality: Math.round(live.quality),
+          sauce: live.sauce ?? null,
+          sauceState: live.condition?.sauce ?? null,
+        }
+      : null,
+    delivery: s.lastDelivery
+      ? {
+          id: s.lastDelivery.id,
+          table: s.lastDelivery.table,
+          plates: s.lastDelivery.plates.map((p) => ({
+            dish: p.dish,
+            quality: Math.round(p.quality),
+            sauce: p.condition?.sauce ?? null,
+          })),
+        }
+      : null,
   };
 }
 
@@ -162,12 +203,17 @@ export function createReplayPlayer(store: ReplayStore, scene: ReplayScene): Repl
   const recorded: ReplaySnapshot[] = [];
   let cursor = 0;
   let frame = 0;
+  let accum = 0;
   let started = false;
 
   function advanceTo(t: number) {
     const target = Math.max(frame, Math.round(t * 60));
     while (frame < target) {
-      store.getState().tick(REPLAY_STEP);
+      // feed real frame deltas through the same accumulator as the live loop:
+      // the sim always steps in SIM_STEP ticks, never a bare 1/60 step
+      accum = advanceSimulation(accum, REPLAY_STEP, (dt) =>
+        store.getState().tick(dt),
+      );
       frame++;
     }
   }
@@ -196,6 +242,7 @@ export function createReplayPlayer(store: ReplayStore, scene: ReplayScene): Repl
     recorded.length = 0;
     cursor = 0;
     frame = 0;
+    accum = 0;
     started = true;
     startScene(store, scene);
   }

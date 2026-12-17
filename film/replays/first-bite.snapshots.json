@@ -11,7 +11,16 @@
       "lastQuality": null,
       "tasteBand": null,
       "paused": false,
-      "takeover": null
+      "takeover": null,
+      "ticket": {
+        "id": 1,
+        "dish": "Lamb sauce (missing)",
+        "state": "rail",
+        "quality": -1,
+        "sauce": null,
+        "sauceState": null
+      },
+      "delivery": null
     },
     {
       "name": "lamb-called",
@@ -21,7 +30,16 @@
       "lastQuality": null,
       "tasteBand": null,
       "paused": false,
-      "takeover": null
+      "takeover": null,
+      "ticket": {
+        "id": 1,
+        "dish": "Lamb sauce (missing)",
+        "state": "plating",
+        "quality": -1,
+        "sauce": null,
+        "sauceState": null
+      },
+      "delivery": null
     },
     {
       "name": "whisked",
@@ -31,141 +49,378 @@
       "lastQuality": null,
       "tasteBand": null,
       "paused": false,
-      "takeover": null
+      "takeover": null,
+      "ticket": {
+        "id": 1,
+        "dish": "Lamb sauce (missing)",
+        "state": "plating",
+        "quality": -1,
+        "sauce": "saved",
+        "sauceState": null
+      },
+      "delivery": null
     },
     {
       "name": "delight-served",
-      "t": 4.25,
+      "t": 4.333,
       "phase": "service",
       "served": 1,
       "lastQuality": 88,
       "tasteBand": null,
       "paused": false,
-      "takeover": null
+      "takeover": null,
+      "ticket": {
+        "id": 2,
+        "dish": "Beef Wellington",
+        "state": "rail",
+        "quality": -1,
+        "sauce": null,
+        "sauceState": null
+      },
+      "delivery": {
+        "id": 1,
+        "table": 13,
+        "plates": [
+          {
+            "dish": "Lamb sauce (missing)",
+            "quality": 88,
+            "sauce": "smooth"
+          }
+        ]
+      }
     },
     {
       "name": "taste-delight",
-      "t": 4.267,
+      "t": 4.35,
       "phase": "service",
       "served": 1,
       "lastQuality": 88,
       "tasteBand": "nectar",
       "paused": true,
-      "takeover": null
+      "takeover": null,
+      "ticket": {
+        "id": 2,
+        "dish": "Beef Wellington",
+        "state": "rail",
+        "quality": -1,
+        "sauce": null,
+        "sauceState": null
+      },
+      "delivery": {
+        "id": 1,
+        "table": 13,
+        "plates": [
+          {
+            "dish": "Lamb sauce (missing)",
+            "quality": 88,
+            "sauce": "smooth"
+          }
+        ]
+      }
     },
     {
       "name": "resume",
-      "t": 4.283,
+      "t": 4.367,
       "phase": "service",
       "served": 1,
       "lastQuality": 88,
       "tasteBand": "nectar",
       "paused": false,
-      "takeover": null
+      "takeover": null,
+      "ticket": {
+        "id": 2,
+        "dish": "Beef Wellington",
+        "state": "rail",
+        "quality": -1,
+        "sauce": null,
+        "sauceState": null
+      },
+      "delivery": {
+        "id": 1,
+        "table": 13,
+        "plates": [
+          {
+            "dish": "Lamb sauce (missing)",
+            "quality": 88,
+            "sauce": "smooth"
+          }
+        ]
+      }
     },
     {
       "name": "second-called",
-      "t": 4.3,
+      "t": 4.383,
       "phase": "service",
       "served": 1,
       "lastQuality": 88,
       "tasteBand": "nectar",
       "paused": false,
-      "takeover": null
+      "takeover": null,
+      "ticket": {
+        "id": 2,
+        "dish": "Beef Wellington",
+        "state": "plating",
+        "quality": -1,
+        "sauce": null,
+        "sauceState": null
+      },
+      "delivery": {
+        "id": 1,
+        "table": 13,
+        "plates": [
+          {
+            "dish": "Lamb sauce (missing)",
+            "quality": 88,
+            "sauce": "smooth"
+          }
+        ]
+      }
     },
     {
       "name": "second-served",
-      "t": 7.6,
+      "t": 7.617,
       "phase": "service",
       "served": 2,
-      "lastQuality": 70,
+      "lastQuality": 58,
       "tasteBand": "nectar",
       "paused": false,
-      "takeover": null
+      "takeover": null,
+      "ticket": {
+        "id": 2,
+        "dish": "Beef Wellington",
+        "state": "done",
+        "quality": 58,
+        "sauce": null,
+        "sauceState": "smooth"
+      },
+      "delivery": {
+        "id": 2,
+        "table": 10,
+        "plates": [
+          {
+            "dish": "Beef Wellington",
+            "quality": 58,
+            "sauce": "smooth"
+          }
+        ]
+      }
     },
     {
       "name": "offer-expired",
-      "t": 11.65,
+      "t": 11.9,
       "phase": "service",
       "served": 2,
-      "lastQuality": 70,
+      "lastQuality": 58,
       "tasteBand": "nectar",
       "paused": false,
-      "takeover": null
+      "takeover": null,
+      "ticket": {
+        "id": 3,
+        "dish": "Lamb sauce (missing)",
+        "state": "rail",
+        "quality": -1,
+        "sauce": null,
+        "sauceState": null
+      },
+      "delivery": {
+        "id": 2,
+        "table": 10,
+        "plates": [
+          {
+            "dish": "Beef Wellington",
+            "quality": 58,
+            "sauce": "smooth"
+          }
+        ]
+      }
     },
     {
       "name": "horror-called",
-      "t": 29.267,
+      "t": 33,
       "phase": "service",
       "served": 2,
-      "lastQuality": 70,
+      "lastQuality": 58,
       "tasteBand": "nectar",
       "paused": false,
-      "takeover": null
+      "takeover": null,
+      "ticket": {
+        "id": 6,
+        "dish": "Beef Wellington",
+        "state": "plating",
+        "quality": -1,
+        "sauce": null,
+        "sauceState": null
+      },
+      "delivery": {
+        "id": 2,
+        "table": 10,
+        "plates": [
+          {
+            "dish": "Beef Wellington",
+            "quality": 58,
+            "sauce": "smooth"
+          }
+        ]
+      }
     },
     {
       "name": "horror-waiting",
-      "t": 50.85,
+      "t": 55,
       "phase": "service",
       "served": 2,
-      "lastQuality": 70,
+      "lastQuality": 58,
       "tasteBand": "nectar",
       "paused": false,
-      "takeover": null
+      "takeover": null,
+      "ticket": {
+        "id": 7,
+        "dish": "Beef Wellington",
+        "state": "rail",
+        "quality": -1,
+        "sauce": null,
+        "sauceState": null
+      },
+      "delivery": {
+        "id": 2,
+        "table": 10,
+        "plates": [
+          {
+            "dish": "Beef Wellington",
+            "quality": 58,
+            "sauce": "smooth"
+          }
+        ]
+      }
     },
     {
       "name": "horror-collected",
-      "t": 67.8,
+      "t": 71,
       "phase": "service",
       "served": 2,
-      "lastQuality": 70,
+      "lastQuality": 58,
       "tasteBand": "nectar",
       "paused": false,
-      "takeover": null
+      "takeover": null,
+      "ticket": {
+        "id": 8,
+        "dish": "Beef Wellington",
+        "state": "rail",
+        "quality": -1,
+        "sauce": null,
+        "sauceState": null
+      },
+      "delivery": {
+        "id": 2,
+        "table": 10,
+        "plates": [
+          {
+            "dish": "Beef Wellington",
+            "quality": 58,
+            "sauce": "smooth"
+          }
+        ]
+      }
     },
     {
       "name": "horror-served",
-      "t": 67.817,
+      "t": 71.017,
       "phase": "service",
       "served": 3,
       "lastQuality": 34,
       "tasteBand": "nectar",
       "paused": false,
-      "takeover": null
+      "takeover": null,
+      "ticket": {
+        "id": 8,
+        "dish": "Beef Wellington",
+        "state": "rail",
+        "quality": -1,
+        "sauce": null,
+        "sauceState": null
+      },
+      "delivery": {
+        "id": 3,
+        "table": 14,
+        "plates": [
+          {
+            "dish": "Beef Wellington",
+            "quality": 34,
+            "sauce": "smooth"
+          }
+        ]
+      }
     },
     {
       "name": "taste-horror",
-      "t": 67.833,
+      "t": 71.033,
       "phase": "service",
       "served": 3,
       "lastQuality": 34,
       "tasteBand": "horror",
       "paused": true,
-      "takeover": null
+      "takeover": null,
+      "ticket": {
+        "id": 8,
+        "dish": "Beef Wellington",
+        "state": "rail",
+        "quality": -1,
+        "sauce": null,
+        "sauceState": null
+      },
+      "delivery": {
+        "id": 3,
+        "table": 14,
+        "plates": [
+          {
+            "dish": "Beef Wellington",
+            "quality": 34,
+            "sauce": "smooth"
+          }
+        ]
+      }
     },
     {
       "name": "end",
-      "t": 67.85,
+      "t": 71.05,
       "phase": "service",
       "served": 3,
       "lastQuality": 34,
       "tasteBand": "horror",
       "paused": false,
-      "takeover": null
+      "takeover": null,
+      "ticket": {
+        "id": 8,
+        "dish": "Beef Wellington",
+        "state": "rail",
+        "quality": -1,
+        "sauce": null,
+        "sauceState": null
+      },
+      "delivery": {
+        "id": 3,
+        "table": 14,
+        "plates": [
+          {
+            "dish": "Beef Wellington",
+            "quality": 34,
+            "sauce": "smooth"
+          }
+        ]
+      }
     }
   ],
   "grabs": {
     "taste-delight": {
       "calls": 433,
       "triangles": 1976807,
-      "submitCpuMs": 7.9,
-      "intervalMs": 1319.2
+      "submitCpuMs": 5.5,
+      "intervalMs": 1336.5
     },
     "taste-horror": {
-      "calls": 464,
-      "triangles": 1978111,
+      "calls": 465,
+      "triangles": 2021545,
       "submitCpuMs": 5.6,
-      "intervalMs": 1330
+      "intervalMs": 1381
     }
   }
 }
