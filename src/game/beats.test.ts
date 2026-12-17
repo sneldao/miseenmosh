@@ -146,6 +146,9 @@ describe("morningCards — fact-gated confessionals", () => {
     const lines = results.map((result) => {
       const cards = morningCards(career({
         night: 3,
+        // the player helped on the saved night — without lastSauceHelp a
+        // saved outcome reads as Dimitri's self-rescue (see the LP3 tests)
+        lastSauceHelp: { night: 2, cookName: "DIMITRI", dish: "Lamb sauce (missing)" },
         lastSauceOutcome: { night: 2, cookName: "DIMITRI", dish: "Lamb sauce (missing)", result },
       }), brigade([{}, { grudge: "the rail", honored: true }, {}]));
       expect(cards).toHaveLength(3);
@@ -446,5 +449,27 @@ describe("morningCards — fact-gated confessionals", () => {
       lastMeal: { night: 1, choice: 1, lowName: "PETRA" },
     }), brigade());
     expect(cards[0].fact).toBe("openingMemory");
+  });
+});
+
+describe("sauce outcome distinguishes the rescuer (LP3)", () => {
+  const base = () => career({ night: 3 });
+  it("saved with player help thanks the chef", () => {
+    const cards = morningCards(career({
+      night: 3,
+      lastSauceHelp: { night: 2, cookName: "DIMITRI", dish: "Lamb sauce (missing)" },
+      lastSauceOutcome: { night: 2, cookName: "DIMITRI", dish: "Lamb sauce (missing)", result: "saved" },
+    }), brigade());
+    const c = cards.find((x) => x.fact === "lastSauceOutcome")!;
+    expect(c.line).toContain("Thank you, chef");
+  });
+  it("saved without help is a self-rescue, not credited to the player", () => {
+    const cards = morningCards(career({
+      night: 3,
+      lastSauceOutcome: { night: 2, cookName: "DIMITRI", dish: "Lamb sauce (missing)", result: "saved" },
+    }), brigade());
+    const c = cards.find((x) => x.fact === "lastSauceOutcome")!;
+    expect(c.line).toContain("I caught my");
+    expect(c.line).not.toContain("Thank you, chef");
   });
 });

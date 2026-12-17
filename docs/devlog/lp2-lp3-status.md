@@ -60,7 +60,7 @@ Checkpoint after LP0. Plan: `docs/living-pass-plan.md`. Commits on main:
   on re-run (sandbox). The only page error in film logs is a pre-existing
   React `fetchPriority` warning on an HUD img.
 
-## Status at `edc9941`
+## Status at `08b8baa`+ (LP2.4 + rescuer distinction)
 
 LP0 complete; LP2's selector/surface/guard and LP3's contract/identity are in
 and verified (475/475 vitest, tsc clean, goldens match). The plan's remaining
@@ -69,11 +69,13 @@ work is asset production and human passes, detailed below — see
 
 ## Still open (honest list)
 
-- LP2.4's optional pointer-steered whisk in the hands view (the authored
-  keyboard stroke is in and shared; pointer steering within the pool is not
-  built yet).
-- LP3 scene work: at-the-table set-down/reaction from the dispatch,
-  Dimitri's next-morning memory beat, the clock-free `L` preview.
+- LP2.4 is in: pointer steering of the whisk within the pool during a committed
+  correction (`whiskSteer.ts`, shared food-space anchors, rim-clamped,
+  release/lost-capture returns to the authored stroke).
+- LP3 scene work: at-the-table set-down/reaction from the dispatch, the
+  clock-free `L` preview. The next-morning memory beat is in at line level
+  (`beats.ts` now distinguishes player-saved from self-rescued via
+  `lastSauceHelp`); the physical spoon-offer performance is animation work.
 - LP1 art passes (sculpted head, authored clips audition) and LP4-5
   (brigade performances, consequences) — asset production + human sign-off.
 - Real-time clips with sound and human sign-off need a recording/human pass;

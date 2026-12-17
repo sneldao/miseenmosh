@@ -48,8 +48,14 @@ const openingMemory: Rule = (f) => {
 const sauceOutcome: Rule = (f) => {
   const outcome = f.career.lastSauceOutcome;
   if (f.cook.name !== "DIMITRI" || outcome?.night !== f.lastNight || outcome.cookName !== f.cook.name) return null;
+  // LP3: distinguish the rescuer — a generic "saved" is not enough. If the
+  // player helped (lastSauceHelp on the same night), the chef did it; without
+  // it, Dimitri caught it himself with the keepsake.
+  const helped = f.career.lastSauceHelp?.night === f.lastNight && f.career.lastSauceHelp?.cookName === f.cook.name;
   const line = outcome.result === "saved"
-    ? `You brought my ${outcome.dish} back. Thank you, chef. That stays between us.`
+    ? helped
+      ? `You brought my ${outcome.dish} back. Thank you, chef. That stays between us.`
+      : `I caught my ${outcome.dish} before it broke. You saw. I saw.`
     : outcome.result === "split"
       ? `The ${outcome.dish} split on my watch. That one is mine.`
       : `You sent my ${outcome.dish} back and gave me a second turn. I will not waste it.`;

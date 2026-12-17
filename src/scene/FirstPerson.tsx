@@ -25,6 +25,7 @@ import PlateCorrection from "./PlateCorrection";
 import { INK, PASS_Z, useReducedMotion } from "./artDirection";
 import { canStartOrder } from "../game/culinary";
 import { panClickStation } from "../game/actionGuard";
+import { nudgeWhiskSteer, setWhiskSteer } from "../game/whiskSteer";
 import { takeoverCamera } from "./stationCameras";
 import {
   INSPECT_CAM,
@@ -137,6 +138,7 @@ export default function FirstPerson() {
     const onLock = () => {
       locked.current = document.pointerLockElement === canvas;
       document.body.classList.toggle("pointer-locked", locked.current);
+      if (!locked.current) setWhiskSteer(null); // lost capture: authored stroke resumes
     };
 
     const onMouse = (e: MouseEvent) => {
@@ -145,6 +147,11 @@ export default function FirstPerson() {
       if (g.inspecting) {
         g.turnPlate(e.movementX * 0.015);
         return;
+      }
+      // LP2.4: during a committed correction the pointer steers the whisk
+      // within the pool (food-space, clamped to the rim by the holder)
+      if (g.correction) {
+        nudgeWhiskSteer(-e.movementX * 0.00045, -e.movementY * 0.00045);
       }
       // in the room the head turns all the way — check on the pass you left
       const yawMax = g.stance === "room" ? ROOM_YAW_MAX : YAW_MAX;
@@ -274,6 +281,11 @@ export default function FirstPerson() {
       document.body.classList.remove("pointer-locked");
     };
   }, [camera, gl, scene]);
+
+  // LP2.4: when the correction ends, hand control back to the authored stroke
+  useFrame(() => {
+    if (!useGame.getState().correction) setWhiskSteer(null);
+  });
 
   useFrame(({ clock }, dt) => {
     const s = useGame.getState();

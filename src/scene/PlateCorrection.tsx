@@ -2,6 +2,7 @@ import { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Group } from "three";
 import { useGame } from "../game/state";
+import { whiskSteer } from "../game/whiskSteer";
 import { COPPER, useReducedMotion } from "./artDirection";
 import { SAUCE_CENTRE } from "./FoodModel";
 
@@ -29,7 +30,16 @@ export default function PlateCorrection({
     if (!g.current) return;
     const s = useGame.getState();
     const e = Math.max(0, s.serviceTime - (s.correction?.startedAt ?? s.serviceTime));
-    if (reduced) {
+    // LP2.4: while the pointer steers (hands view), the whisk tip follows it,
+    // clamped to the rim by the steer holder; otherwise the authored stroke
+    const steer = reduced ? null : whiskSteer();
+    if (steer) {
+      g.current.position.set(
+        (SAUCE_CENTRE[0] + steer[0]) * foodScale,
+        0.012 * foodScale,
+        (SAUCE_CENTRE[1] + steer[1]) * foodScale
+      );
+    } else if (reduced) {
       g.current.position.set(SAUCE_CENTRE[0] * foodScale, 0.012 * foodScale, SAUCE_CENTRE[1] * foodScale);
     } else {
       g.current.position.set(
