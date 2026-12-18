@@ -894,3 +894,43 @@ is 40 s; 53 entries have zero gallery images.
   as designed.
 - Local archive: `film/signature-media-uncut/` (53 MB, untracked):
   the three final mp4s.
+
+## v32.9.1 — Service polish (18 Dec 2026)
+
+- Source: `main` at `52ef924`, merged from PR #9. Build receipt
+  `52ef924-ac16ffb16f52` — **197 local files / 33.59 MB** including the
+  local manifest and receipt, entry `assets/index-D1YYQotq.js`. Feature
+  chain: `VITE_LIVING_PASS=1`, `VITE_HATCH_RELAY=1`,
+  `VITE_GROUPED_LOADS=1`, `VITE_SIGNATURE_SERVICE=1`.
+- Ships: the compact warm illustrated review/PrepBook/live-HUD polish,
+  baked Petra review-note playback, and the two low-risk trailer visual
+  corrections (no disembodied saucepan hand; the first-bite lean pivots at
+  the seated hip instead of travelling into the table). No navigation,
+  delivery, sauce-timing, camera, or IK rewrite.
+- Pre-deploy verification: **541/541** tests, `check:sources` 196/196,
+  `check:dist` 197/197, save/miss signature probes, bite-visual probe, and
+  the four-flag production build all passed. `opengame check` passed
+  **196** upload files / 35,219,204 bytes with only the established
+  inconclusive relay-name and generated/dynamic-model-path heuristics.
+- Deployed from the repo root with `--no-build` immediately after that
+  exact build, `dist/RECEIPT.json` removed first and fresh idempotency key
+  `1B2AC32A-5BB2-4D6B-8EF3-34E4CDFF7014`. Update title **Service polish**.
+  Release `422e9e98-486e-4c86-92fd-f9b75fb19938`, operation/deploy
+  `be028b82-9ff8-41df-b4fc-c1b6a722ef92`, **SUB-21762**, certified
+  `publish` at 23:44:08 UTC and auto-published as **Version 32.9.1**.
+  Review findings: none; the deploy retains only the inconclusive Three.js
+  r187 engine heuristic. Jam entry retained: Simulation & management,
+  ElevenLabs, fal and Meshy.
+- Public page verified after publication in logged-out headless Chromium:
+  Version **32.9.1**, jam status Entered, update title and notes visible
+  at `https://opengame.io/g/9i7mjkmdx4`. The embedded game requested
+  `./assets/index-D1YYQotq.js`; fetching it inside the live frame returned
+  200, 678,258 bytes, sha256
+  `e1712b07d2a705be39afe75e603451bc44a43077cdd3da762e6057625829f060`,
+  exactly matching the local build. The frame booted to the title screen
+  with one canvas and `window.__booted`; the only console message was the
+  expected headless-frame focus permissions-policy notice.
+- Rollback: Version 32.9/SUB-21089, release
+  `6a223634-a5ca-49d4-9648-bed5bedeb0c9`.
+- Not verified: native pointer lock in a headed browser, real-GPU frame
+  pacing, continuous motion by eye at full speed, and audio by ear.
