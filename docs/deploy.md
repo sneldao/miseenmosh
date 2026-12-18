@@ -736,3 +736,61 @@ first 90 seconds and the cold open changes what it sees.
   its source is preserved locally as tag `jam/v45-32.7`.
 - Not verified: real-GPU frame pacing, native pointer lock in a manual headed
   browser, and audio by ear. SwiftShader timing remains nonrepresentative.
+
+## v32.9 — The Signature Service (18 Dec 2026)
+
+- Source: `main` at `e4df77a`; the runtime is byte-identical to commit
+  `a0def6f` (the intervening commit changed documentation only). Build receipt
+  `a0def6f-1007532382c3` — **197 local files / 33.58 MB** including the local
+  manifest, entry `assets/index-BHgiMm_9.js`. Feature chain:
+  `VITE_LIVING_PASS=1`, `VITE_HATCH_RELAY=1`, `VITE_GROUPED_LOADS=1`,
+  `VITE_SIGNATURE_SERVICE=1`. The unflagged control build contained none of the
+  signature-service strings.
+- Pre-deploy verification: **541/541** four-flag tests, `tsc` clean,
+  `check:sources` 196/196, `check:dist` 197/197, save/miss signature probes,
+  compact/reduced-motion visual probes and real-input arcade/reduced/career
+  production playthroughs all passed with zero browser errors. The arcade
+  production run served 26 dishes and restarted cleanly; the career run
+  reached Night 2 and restored its save. `opengame check` passed **196** upload
+  files / 35,210,518 bytes with only the established inconclusive relay-name
+  and generated/dynamic-model-path heuristics.
+- Deployed from the repo root with `--no-build` immediately after that exact
+  build, with `dist/RECEIPT.json` removed first and a fresh idempotency key.
+  Update title **The Signature Service**; notes: “Rescue a breaking sauce with
+  a circular whisk stroke, then preview the first bite at the table it was
+  cooked for. The served plate, guest reaction and kitchen return are part of
+  one continuous service.” Release `6a223634-a5ca-49d4-9648-bed5bedeb0c9`,
+  operation/deploy `baf25539-a979-4719-b0a6-99fb82b6d0f9`, archive
+  35,238,554 bytes / 196 files, **SUB-21089**, certified `publish` at
+  16:41:24 UTC and auto-published as **Version 32.9**. Review findings: none;
+  the deploy retains only the inconclusive Three.js r187 engine heuristic.
+  Jam entry retained: Simulation & management, ElevenLabs, fal and Meshy.
+- Public page verified after publication: Version 32.9, jam status Entered,
+  update text visible at `https://opengame.io/g/9i7mjkmdx4`.
+- Live smoke on the published iframe (`live-pj-smoke.mjs`, logged-out Chromium
+  with SwiftShader flags, real keys; evidence under
+  `film/working-service/rc-a0def6f/live/`): served entry exactly
+  `./assets/index-BHgiMm_9.js`; page Version 32.9; title → arcade briefing →
+  service passed; real `l` with no offer was a no-op; first invite read
+  “TABLE 11 · LAMB SAUCE (MISSING) · L preview the first bite”; real `l`
+  opened `taste is-nectar stage-lift signature-bite`, band NECTAR, at 9.7 s;
+  real Escape closed it at 16.2 s; real `v` showed the ticker; the bundle
+  contained the signature copy/scene markers and not the legacy “taste it
+  with them” copy; the three takeover voices served as audio/mpeg; zero
+  console errors or page exceptions.
+- Live parity (`check-live-parity.mjs`, receipt copy
+  `film/working-service/rc-a0def6f/RECEIPT.json`): **195/195** non-HTML,
+  non-manifest files fetched from the live host matched sha256 and bytes;
+  `index.html` was host-rewritten but loaded the receipted entry;
+  `opengame.json` correctly 404ed. HUD parity passed at title, briefing and
+  service inside the real embed (title mean 0.173/255, brief 0.231/255,
+  service 0.000268/255 with the live clock cell masked); full WebGL canvases
+  differ as expected because the scene is animated/software-rendered. Network:
+  48 game-origin requests, no duplicates; zero browser errors.
+  `LIVE_PARITY_PASS true`.
+- Rollback: Version 32.8/SUB-19746, release
+  `4e864c8f-f79a-40cb-bef6-ce718f6ccfd1`.
+- Not verified: real-GPU frame pacing, native pointer lock in a manual headed
+  browser, continuous motion by eye at full speed and audio by ear. The live
+  smoke is structural and still-frame evidence; SwiftShader timing is not a
+  frame-rate measurement.
