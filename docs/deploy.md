@@ -843,3 +843,54 @@ represented the game and the gallery was empty (0/10 images, 1/4 videos).
   DOM.
 - Not verified: hover-preview playback in a headed browser, lightbox layout
   on mobile viewports, trailer audio by ear through the site player.
+
+## 2026-12-18 — Media refresh part 2: three more gallery videos (32.9, no game change)
+
+Same frozen build (Version 32.9 / SUB-21089). Filled the three remaining
+video slots after removing the outdated original trailer
+(`684e6eb8-4bcb-4b10-8bd9-e9dc768b141d`, pre-Living Pass footage) at the
+user's direction. A survey of all 111 jam entries informed the design:
+most entries ship one video; the strongest multi-video pattern is
+trailer + uncut gameplay showcase + short moment loops. Median jam video
+is 40 s; 53 entries have zero gallery images.
+
+- Capture: one continuous 28.4 s deterministic service in the `mm-build`
+  Daytona sandbox against the vite dev server (`window.__game` is
+  dev-only by design — production builds never expose it, so static-serve
+  captures cannot drive the harness). 30 fps fake-clock stepping,
+  1920×1080. Run 1 was lost to a pause bug (Escape closes the taste
+  vignette but also pauses the game without pointer lock); run 2 let the
+  vignette auto-close at `TASTE_SECONDS`, the waiter landing registered
+  (`delivery.arrivals`) and the capture ended cleanly. Events identical
+  across runs (deterministic replay).
+- The three videos, all cut from that single capture, 1920×1080 30 fps
+  h264/AAC, two-pass loudnorm to ≈−14.5 LUFS / TP −1.5:
+  - **One service, uncut** (28.4 s, position 1): the full plate — fire,
+    split, circular whisk rescue, inspect, serve, waiter crossing,
+    first-bite vignette, landing — HUD visible, no captions. Position 1
+    straight after the trailer, hover 5.0–8.0 (the whisk), poster 5.0.
+  - **The rescue, close** (7.0 s, position 12): the whisk rescue as a
+    tight loop. Hover 1.0–4.0, poster 2.6.
+  - **The first bite** (6.8 s, position 13): guest leans in, tastes,
+    Dimitri watches. Hover 0.8–3.8, poster 1.8.
+- **Server harshness review lesson**: uploads are checked for audio
+  harshness *after the server levels loudness* (`review.audio_harsh`,
+  refusal carries an evidence window in ms). Two iterations were refused
+  before passing. Causes found by spectrogram: (1) near-digital-silence
+  windows — the 16-bit noise floor reads as broadband noise once levelled,
+  fixed by running a continuous musical bed from frame zero with no gaps;
+  (2) noise-based sfx dominating the spectrum — `hiss` (looped sizzle)
+  dropped entirely, `whisk` lowpassed at 3.4 kHz and lowered, music bed
+  raised so tonal content always dominates. Music+voice-only mixes pass
+  as-is. Refused items still occupy gallery slots and must be removed
+  with `media rm`; killing an `add` mid-upload leaves a zombie "uploading"
+  item that also holds a slot. Local `media check` does not include the
+  harshness review.
+- Final strip order: trailer, uncut, ten images, rescue, first-bite.
+  All four video slots now filled; quota cost 5 of the 20 daily video
+  checks (two refused iterations plus one zombie).
+- Verified on the public page (logged-out headless Chromium): all four
+  video titles and image titles in DOM, hero hover plays, strip ordered
+  as designed.
+- Local archive: `film/signature-media-uncut/` (53 MB, untracked):
+  the three final mp4s.
