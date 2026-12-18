@@ -16,10 +16,12 @@ opengame deploy --wait                      # builds, packages dist/, uploads
 "build": { "command": "npm run build", "output": "dist" }
 ```
 
-`npm run build` is `tsc -b && vite build && cp opengame.json dist/`, so the
-release folder also carries its own manifest. OpenGame hosts **static files**
-— there is no build server on their side — and this field is what tells the
-uploader which folder that is.
+`npm run build` is `tsc -b && vite build && cp opengame.json dist/ && node
+scripts/build-receipt.mjs`. The copied manifest and `RECEIPT.json` are local
+release metadata: the CLI consumes the manifest and does not ship either file
+in the uploaded archive. OpenGame hosts **static files** — there is no build
+server on their side — and this field is what tells the uploader which folder
+that is.
 
 Without it, the checker reads the root `index.html`, sees
 `<script src="/src/main.tsx">` (TypeScript, which no browser runs), fails the
@@ -699,3 +701,38 @@ first 90 seconds and the cold open changes what it sees.
   the takeover UI strings in the served bundle and the voices served);
   `?takeover=0` on the live iframe (verified on the preview only); the
   SwiftShader 60 fps / p95 window; real GPU.
+
+## v32.8 — The Living Pass (18 Dec 2026)
+
+- Source: `main` at `1763b8b`; the byte-verified build was produced before the
+  final test-fixture-only commit and therefore carries receipt
+  `fc9426b-491186966b81` (**197 files / 33.56 MB**, entry
+  `assets/index-AnWFFvrK.js`). Feature chain: `VITE_LIVING_PASS=1`,
+  `VITE_HATCH_RELAY=1`, `VITE_GROUPED_LOADS=1` (no signature-service flag).
+  Seven unused duplicate character models were excluded from the competition
+  package; all models used by the game remained present.
+- Verified in Daytona before upload: **531/531** tests with the same feature
+  chain, `tsc` clean, source/asset checks green, the downloaded candidate
+  matched its receipt byte-for-byte, and OpenGame's local check passed with
+  only inconclusive generated-model/networking heuristics. Real-input
+  production playthroughs passed with zero browser errors: arcade served 27
+  dishes and restarted cleanly; reduced motion completed its service path;
+  residency clicked the lesson cards, finished Night 1, advanced to Night 2
+  and restored that save after reload.
+- Deployed from the repo root with `--no-build` after removing the local-only
+  `dist/RECEIPT.json`; update title **The Living Pass**. Release
+  `4e864c8f-f79a-40cb-bef6-ce718f6ccfd1`, operation/deploy
+  `ef86bd0f-b65e-49ef-88ac-68a510590960`, **SUB-19746**, certified `publish`
+  at 01:56:10 UTC and auto-published as **Version 32.8**. The jam entry kept
+  Simulation & management, ElevenLabs, fal and Meshy. Server review returned
+  no findings; the retained deploy finding is only the inconclusive Three.js
+  r187 heuristic.
+- Live smoke on the published iframe passed: title → briefing → service,
+  Dimitri's sauce intervention, first plate served, waiter/dining room visible,
+  pause/resume and cinematic fallback all worked with zero browser errors.
+  Live asset integrity matched **195/195** served game assets; `opengame.json`
+  and the receipt were not shipped.
+- Rollback: Version 32.7/SUB-17434 remains the previous published release;
+  its source is preserved locally as tag `jam/v45-32.7`.
+- Not verified: real-GPU frame pacing, native pointer lock in a manual headed
+  browser, and audio by ear. SwiftShader timing remains nonrepresentative.
