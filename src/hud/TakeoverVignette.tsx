@@ -75,10 +75,10 @@ export function TakeoverVignette() {
   };
   const sub =
     takeover.kind === "catch"
-      ? `${name} caught the split before the pass did. The plate is whole because of these hands.`
+      ? "PLATE CAUGHT"
       : takeover.kind === "whisk"
-        ? `${name} saw the sauce break and pulled it back. This is what that save looks like.`
-        : `${name} is staying. The station held because someone chose it.`;
+        ? "SAUCE SAVED"
+        : "HELD THE LINE";
   const quote =
     takeover.kind === "catch"
       ? "Caught it."

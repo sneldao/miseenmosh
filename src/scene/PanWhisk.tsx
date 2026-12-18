@@ -1,5 +1,5 @@
-/** Packet J — the player's own hand in the hero saucepan. Mounted inside
- *  the working pot's local space at [0, SAUCE_PAN.y, 0]; only renders under
+/** Packet J — the player's whisk in the hero saucepan. Mounted inside the
+ *  working pot's local space at [0, SAUCE_PAN.y, 0]; only renders under
  *  SIGNATURE_SERVICE.
  *
  *  Gesture: when a station-1 split is live and the player stands at the
@@ -10,11 +10,11 @@
  *  stirArmed); a drag-release is suppressed from re-firing the station
  *  click via panStroke.justDragged, while a short click still whisks.
  *
- *  Visual: one merged Kit hand gripping a wire balloon whisk; the whisk
- *  tip (SignatureWhiskTip) follows the stirred x/z in the pool plane,
- *  shared with SauceSurface through panContact — no world readback. On a
- *  real player whisk (intervention event matching lastSauceCue) it plays a
- *  1.15 s three-stroke-and-recover, then rests on the rim. */
+ *  Visual: one merged wire balloon whisk; the whisk tip
+ *  (SignatureWhiskTip) follows the stirred x/z in the pool plane, shared
+ *  with SauceSurface through panContact — no world readback. On a real
+ *  player whisk (intervention event matching lastSauceCue) it plays a
+ *  1.15 s three-stroke-and-recover, then lifts away. */
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
@@ -35,16 +35,9 @@ type GameState = ReturnType<typeof useGame.getState>;
 import { Kit, supperSkin } from "./SupperKit";
 import { useReducedMotion } from "./artDirection";
 
-const SKIN = "#d8a077";
-const SKIN_SHADE = "#b5764f";
-const NAIL = "#ecc39e";
-const CREAM = "#f2ead6";
-const PETROL = "#286e70";
-const BRASS = "#a8803c";
 const STEEL = "#b8bcc0";
 const WOOD = "#3a2418";
 const COPPER = "#c9732a";
-const SLEEVE = "#2a2320";
 
 /** one balloon loop: from the ferrule out and back, in whisk-local xz */
 function balloonLoop(a: number): [number, number, number][] {
@@ -58,10 +51,10 @@ function balloonLoop(a: number): [number, number, number][] {
   return pts;
 }
 
-/** Hand + whisk, merged to a single vertex-tinted draw. The geometry is
- *  anchored so the whisk's basket-bottom contact point sits at the group
- *  origin — the useFrame can park that point straight onto the sauce. */
-function buildWhiskHand(): THREE.BufferGeometry {
+/** Whisk, merged to a single vertex-tinted draw. The geometry is anchored
+ *  so the whisk's basket-bottom contact point sits at the group origin —
+ *  the useFrame can park that point straight onto the sauce. */
+function buildWhisk(): THREE.BufferGeometry {
   const k = new Kit();
   // ---- the whisk: turned wood handle, copper collars, wire basket ----
   // basket wires rise from the contact point (origin) to the ferrule
@@ -70,44 +63,6 @@ function buildWhiskHand(): THREE.BufferGeometry {
   k.cyl(COPPER, [0, 0.152, 0], 0.0095, 0.0095, 0.008); // top collar
   k.cyl(WOOD, [0, 0.126, 0], 0.0105, 0.009, 0.056); // turned handle
   k.oval(WOOD, [0, 0.162, 0], [0.011, 0.014, 0.011], [0, 0, 0], 10); // knob
-  // ---- four fingers curled around the handle, individually tapered ----
-  // finger roots at the front of the handle, tips curling under
-  const fingerZ = [-0.008, -0.003, 0.002, 0.007];
-  fingerZ.forEach((z, i) => {
-    const y = 0.148 - i * 0.011; // stacked down the grip
-    const r = 0.0075 - i * 0.0004; // tapering toward the pinky
-    k.line(SKIN, r, [
-      [0.012, y, z],
-      [0.02, y - 0.004, z],
-      [0.02, y - 0.012, z],
-      [0.008, y - 0.017, z],
-      [-0.004, y - 0.015, z],
-    ], 10);
-    // pale nail cap peeking over the top of each curl
-    k.oval(NAIL, [0.019, y - 0.001, z], [0.006, 0.003, 0.005], [0.5, 0, 0], 8);
-  });
-  // knuckle ridge across the finger bases
-  k.oval(SKIN_SHADE, [0.013, 0.146, 0], [0.007, 0.005, 0.015], [0, 0, 0], 10);
-  // thumb across the far side of the grip
-  k.line(SKIN, 0.0085, [
-    [-0.012, 0.104, -0.01],
-    [-0.016, 0.116, 0],
-    [-0.01, 0.126, 0.012],
-    [0.004, 0.13, 0.014],
-  ], 10);
-  k.oval(NAIL, [0.002, 0.129, 0.014], [0.006, 0.0035, 0.005], [0.2, 0, -0.6], 8);
-  // heel of the hand behind the grip
-  k.oval(SKIN, [-0.004, 0.128, -0.004], [0.018, 0.03, 0.017], [0, 0, 0.35], 12);
-  // ---- cuff and sleeve, receding to bottom-right toward the camera ----
-  k.cyl(CREAM, [0.028, 0.182, 0.02], 0.026, 0.03, 0.026, [0, 0, 0], 12); // double cuff fold
-  k.cyl(CREAM, [0.033, 0.196, 0.024], 0.031, 0.033, 0.012, [0, 0, 0], 12);
-  k.cyl(PETROL, [0.031, 0.189, 0.022], 0.0285, 0.0305, 0.004, [0, 0, 0], 12); // piping
-  k.oval(BRASS, [0.052, 0.184, 0.033], [0.004, 0.004, 0.002], [0, 0, 0], 8); // button
-  k.line(SLEEVE, 0.03, [
-    [0.038, 0.2, 0.026],
-    [0.075, 0.225, 0.07],
-    [0.12, 0.245, 0.14],
-  ], 8);
   return k.finish();
 }
 
@@ -146,7 +101,7 @@ export default function PanWhisk() {
   const { gl } = useThree();
   const reduced = useReducedMotion();
   const held = useRef<THREE.Group>(null);
-  const geo = useMemo(() => buildWhiskHand(), []);
+  const geo = useMemo(() => buildWhisk(), []);
   useEffect(() => () => geo.dispose(), [geo]);
   const last = useRef({ x: 0, y: 0 });
   const playedKey = useRef(-1);
@@ -254,14 +209,18 @@ export default function PanWhisk() {
       pz = REST.z,
       dip = 0,
       tilt = REST_TILT;
-    const recAge = s.serviceTime - signatureWhisk.at;
+    const signatureActive =
+      !!s.lastSauceCue &&
+      signatureWhisk.ticketId === s.lastSauceCue.ticketId &&
+      signatureWhisk.at === s.lastSauceCue.at;
+    const recAge = signatureActive ? s.serviceTime - signatureWhisk.at : Infinity;
     if (panStroke.hold) {
       px = tx;
       pz = tz;
       dip = 0.004;
       tilt = -0.9;
     } else if (recAge >= 0 && recAge <= 1.15) {
-      // three quick strokes closing to centre, then the hand lifts away
+      // three quick strokes closing to centre, then the whisk lifts away
       const p = recAge / 1.15;
       const a = p * Math.PI * 6;
       const r = 0.075 * (1 - p * 0.55);
@@ -275,6 +234,7 @@ export default function PanWhisk() {
       panContact.hot = p < 0.9 ? 1 : 0;
     }
     if (!panStroke.hold && recAge > 1.15) panContact.hot = 0;
+    g.visible = panStroke.hold || (recAge >= 0 && recAge <= 1.15);
 
     const ease = reduced ? 1 : 1 - Math.exp(-14 * step);
     g.position.x += (px - g.position.x) * ease;
@@ -282,12 +242,12 @@ export default function PanWhisk() {
     g.position.z += (pz - g.position.z) * ease;
     g.rotation.x += (tilt - g.rotation.x) * ease;
     // the whisk stays on a vertical spindle: position follows the stroke,
-    // rotation keeps the basket spinning with the hand around its own axis
+    // rotation keeps the basket spinning around its own axis
     g.rotation.y += (Math.atan2(-g.position.x, -g.position.z + 0.001) * 0.25 - g.rotation.y) * ease;
   });
 
   return (
-    <group ref={held} position={REST.toArray()} rotation={[REST_TILT, 0, 0]}>
+    <group ref={held} position={REST.toArray()} rotation={[REST_TILT, 0, 0]} visible={false}>
       <mesh name="SignatureWhiskTip" geometry={geo} material={supperSkin()} castShadow />
     </group>
   );
