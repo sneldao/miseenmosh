@@ -3,6 +3,8 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useGLTF, useAnimations } from "@react-three/drei";
 import { Bone, Group, Mesh, SkinnedMesh } from "three";
 import { useGame } from "../game/state";
+import { LIVING_PASS } from "./livingPass";
+import { useDiningBounds } from "./useDiningBounds";
 
 /** Drop-in for generated rigged models (Rodin / Meshy GLBs).
  *  Plays the first clip found; override `clip` to pick one.
@@ -21,16 +23,20 @@ export default function CharacterGLB({
   clip,
   fade = 0.3,
   pinRoot = false,
+  detail,
   ...props
-}: { url: string; clip?: string; fade?: number; pinRoot?: boolean } & React.ComponentProps<"group">) {
+}: { url: string; clip?: string; fade?: number; pinRoot?: boolean; detail?: string } & React.ComponentProps<"group">) {
   const group = useRef<Group>(null);
   const { scene, animations } = useGLTF(url);
+  useDiningBounds(scene, detail);
   const { actions, mixer } = useAnimations(animations, group);
   const invalidate = useThree((s) => s.invalidate);
   // skinned bodies at dining distance pop when the bind-pose bounds leave
-  // the frustum mid-clip — culling stays off, same as the brigade bodies
+  // the frustum mid-clip — culling stays off, same as the brigade bodies;
+  // living pass restores culling via pose-driven bounds instead
   useEffect(() => {
     scene.traverse((o) => {
+      if (LIVING_PASS && (o as SkinnedMesh).isSkinnedMesh) return;
       if ((o as SkinnedMesh).isSkinnedMesh || (o as Mesh).isMesh) o.frustumCulled = false;
     });
   }, [scene]);

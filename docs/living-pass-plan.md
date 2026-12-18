@@ -63,6 +63,19 @@ For the matched shots, start the three-flag server from Packet G and run `node s
 
 These are individual Chromium software-rendered frames in Daytona, not sustained frame rates. TypeScript, the three-flag production build, 58 delivery/replay/layout tests, the grouped handoff and camera sightline checks passed. The principal diner's raised forearm can still obscure the face in the close-up. The standing bar guests retain their printed faces.
 
+### Packet I: rendering and first bite
+
+Motion owns the bite. The right hand follows the actual landed ticket, including the offset on a shared course. An outward elbow bend leaves the face clear. The handle sits between the wrist and index knuckle, and the tines approach a moving, head-local target rather than a fixed offset from the skull. The Table 13 replay measured the tip within 1 mm of the selected pickup point (22 mm above the food anchor) and at the calibrated lip target on the sampled bite frame. These are marker checks, not continuous contact tests across every guest and clip.
+
+The carry view was submitting all five seated diners and the waiter behind the camera: 1,000,994 triangles. Living Pass now bounds them from the current pose before draw collection. Bone contribution boxes follow the mixer and reach overrides, including rounding in the quantised weights. The four densest diners have alternate triangle indices for distant and peripheral views. They share the original vertices, maps, skeletons and clips; the central diner retains his original 202,358 triangles at first bite. The additional 797,206 bytes of index files are excluded from the ordinary build. Regenerate after any source model or vertex-order change with `node scripts/dining-indices.mjs` and `node scripts/build-sources.mjs`.
+
+| Matched replay frame | H calls | I calls | H triangles | I triangles | I view / shadow calls |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Carry, 5.6 s | 359 | 353 | 1,450,960 | 449,966 | 267 / 86 |
+| First bite, 11.3 s | 192 | 189 | 1,226,312 | 687,734 | 109 / 80 |
+
+On the three-flag Vite server run `node scripts/probe-relay.mjs --profile`. See `film/working-service/render-reach/` for the generated frame records and captures. This is a separate matched run against Packet H, so ambient changes can shift a draw from the earlier table. Chromium in Daytona, 960 x 540, DPR 1, shadows on. Renderer geometries went from 492 to 496 at carry and 494 to 498 at bite; textures stayed at 114. The probe checks complete draw totals, bounds, detail selection, plate and lip targets, browser errors and the compact view. It instruments submissions and is not a timing run. The three-flag suite (65 reach, bounds, layout, replay and delivery tests), grouped handoff, sightlines, TypeScript and both build paths passed.
+
 ### Reproducing the evidence
 
 Use Playwright in an isolated context. If it isn't installed in the project, set `PLAYWRIGHT_MODULE` to the absolute path to its `index.mjs`; `CHROME_PATH` optionally selects an installed browser. The probe-layout and replay-film scripts each start their own dev server.
@@ -89,9 +102,9 @@ The vertical slice, environment pass, Dimitri refinement (Packet E) and hatch re
 
 **Verified.** 518/518 Vitest (control suite, excluding the separately measured capacity runs), `tsc` clean, probe green including a 180-frame sustained-warning hold, save/miss/first-bite goldens intact on the door route, relay replay expectations green, rendered plate continuity verified against the replay owner on both the normal and reduced-motion paths, isolated production build clean with zero page errors. Headless Chrome rejects native pointer lock even on a bare page; the fallback and simulated-lock routing are verified, but native mouse capture still needs one manual browser run.
 
-**Known gaps.** Capacity: Packet G reduced outstanding plates at close from 15–16 to 4–6 in the two seeded services. Performance: the pan view previously drew ~351 calls / 1.40 M triangles. Packet H's carry and bite shots also exceed the geometry budget. Craft: Dimitri's grip and facial sculpt are a refined in-engine hybrid, still short of the Blender-authored rig of LP1. Petra and Anwar keep portrait heads. LP4 ensemble and LP5 history are not started.
+**Known gaps.** Capacity: Packet G reduced outstanding plates at close from 15–16 to 4–6 in the two seeded services. Performance: the pan view previously drew ~351 calls / 1.40 M triangles. Packet I cuts submitted triangles by 69% at carry and 44% at first bite, but draw calls remain high and the pan needs a fresh sample. Craft: Dimitri's grip and facial sculpt are a refined in-engine hybrid, still short of the Blender-authored rig of LP1. Petra and Anwar keep portrait heads. LP4 ensemble and LP5 history are not started.
 
-**Next investment:** audit rendering cost before LP4, then refine the primary diner's fork and wrist pose against the actual mouth from the room camera.
+**Next investment:** measure submission time and frame pacing on real hardware, then reduce the cost of the carry view's 267 main and 86 shadow draws. Check the remaining diners' hand and sleeve clearance before expanding the ensemble to Petra.
 
 ## What to build first
 

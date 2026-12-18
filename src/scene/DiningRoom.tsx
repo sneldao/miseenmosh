@@ -6,12 +6,14 @@ import { tellShowing, tellStage } from "../game/attention";
 import { useReducedMotion } from "./artDirection";
 import { SEAT_ANCHORS, WAITER_LANE_Z, DINING_FAR_WALL_Z, RELAY_SHELF, RELAY_WAITER, ROOM_SHIFT, tableTop } from "./restaurantLayout";
 import { HATCH_RELAY, LIVING_PASS } from "./livingPass";
+import { useDiningBounds } from "./useDiningBounds";
 import { LoadedTray, TripPlates, TrayCarry, TRAY_ROW } from "./CommisRunner";
 import { Companion, Seat, SupperTable, coupleFighting } from "./SupperRoom";
+import { Kit, supperMetal } from "./SupperKit";
 import { sampleTrip, SHELF_DWELL, type Arrival, type Trip } from "../game/delivery";
 import { createReach } from "./reach";
 import { bandOf } from "../game/taste";
-import { AnimationAction, AnimationMixer, Bone, Box3, BufferGeometry, Euler, Group, LoopRepeat, MathUtils, Mesh, MeshStandardMaterial, Object3D, Quaternion, SkinnedMesh, Vector3 } from "three";
+import { AnimationAction, AnimationMixer, Bone, Box3, BoxGeometry, BufferGeometry, Euler, Group, LoopRepeat, MathUtils, Mesh, MeshStandardMaterial, Object3D, Quaternion, SkinnedMesh, Vector3 } from "three";
 import CharacterGLB from "./CharacterGLB";
 import RodinProp from "./RodinProp";
 import PropBoundary from "./PropBoundary";
@@ -518,6 +520,7 @@ function WaiterBody({
   handling?: { current: { paired: boolean; placing: boolean } };
 }) {
   const { scene, animations } = useGLTF(modelUrl("characters/waiter.glb"));
+  useDiningBounds(scene);
   const rig = useMemo(() => {
     const mixer = new AnimationMixer(scene);
     const actions = new Map<string, AnimationAction>();
@@ -964,6 +967,7 @@ export function GuestGLB({
       clip={clip}
       fade={0.45}
       pinRoot
+      detail={file === "guest-a" ? undefined : file}
       {...props}
     />
   );
@@ -1083,12 +1087,19 @@ function DinerFX({
   );
 }
 
-/** The fork lives in his actual right hand: bones found by traversal once,
- *  a shared two-bone reach aims the real wrist at the plate then the mouth,
- *  and the fork mesh is parented at the hand itself — nothing floats. A
- *  missing rig degrades to the honest lean, never a frozen procedural arm. */
-const MOUTH_OFF = new Vector3(0, -0.025, 0.09);
-const WRIST_TRAIL = new Vector3(-0.085, 0.01, 0.12);
+/** Drive the fork from the moving palm. Restore the sampled pose before each mixer update. */
+// measured head-local lip seams per rig guestId, a fixed world fork grip and
+// an elbow pole that keeps the forearm off the face
+const LIPS = [
+  new Vector3(0, 0.03, 0.18),
+  new Vector3(0, 0.044, 0.146),
+  new Vector3(0, 0.064, 0.165),
+  new Vector3(0, 0.012, 0.28),
+  new Vector3(0, 0.115, 0.12),
+];
+const FORK_LENGTH = 0.158;
+const ELBOW_POLE = new Vector3(-1, -0.6, -0.15);
+const TASTING_HEAD = new Quaternion().setFromEuler(new Euler(0.22, -0.075, 0, "YXZ"));
 
 function ForkFX({
   root,
@@ -1106,23 +1117,41 @@ function ForkFX({
     head: Object3D | null;
     arm: Object3D | null;
     fore: Object3D | null;
+    finger: Object3D | null;
     reach: ReturnType<typeof createReach> | null;
-  }>({ searched: false, hand: null, head: null, arm: null, fore: null, reach: null });
+  }>({ searched: false, hand: null, head: null, arm: null, fore: null, finger: null, reach: null });
   const w = useRef({
     hand: new Vector3(),
     mouth: new Vector3(),
     plate: new Vector3(),
     target: new Vector3(),
     wrist: new Vector3(),
+    dir: new Vector3(),
+    palm: new Vector3(),
+    finger: new Vector3(),
+    scale: new Vector3(),
+    headQ: new Quaternion(),
+    handQ: new Quaternion(),
+    parentQ: new Quaternion(),
+    delta: new Quaternion(),
+    applied: false,
   });
 
   // rewind the arm BEFORE the GLB's mixer writes this frame — priority -1
   // runs ahead of the model's own hooks; a paused frame keeps the last pose
   useFrame(() => {
-    if (!useGame.getState().paused) rig.current.reach?.restore();
+    if (useGame.getState().paused) return;
+    rig.current.reach?.restore();
+    const u = w.current,
+      r = rig.current;
+    if (u.applied && r.head && r.hand) {
+      r.head.quaternion.copy(u.headQ);
+      r.hand.quaternion.copy(u.handQ);
+      u.applied = false;
+    }
   }, -1);
 
-  useFrame(() => {
+  useFrame(({ scene }) => {
     const s = useGame.getState();
     const host = root.current;
     const f = fork.current;
@@ -1140,6 +1169,7 @@ function ForkFX({
         else if (o.name === "Head") r.head = o;
         else if (o.name === "RightArm") r.arm = o;
         else if (o.name === "RightForeArm") r.fore = o;
+        else if (o.name === "RightHandIndex1") r.finger = o;
       });
       // settled only once the rig is really loaded; until then keep
       // searching — a guest that loads late still gets its fork
@@ -1148,7 +1178,7 @@ function ForkFX({
         r.searched = true;
       }
     }
-    if (!r.reach || !r.hand || !r.head) {
+    if (!r.reach || !r.hand || !r.head || !r.finger) {
       f.visible = false;
       return;
     }
@@ -1159,76 +1189,81 @@ function ForkFX({
       f.visible = false;
       return;
     }
-    const seat = gstate.table - 10;
-    if (seat < 0 || seat > 4) {
-      f.visible = false;
-      return;
-    }
     const age = s.serviceTime - a.at;
     const band = bandOf(a.trip.plates[0]?.quality ?? 0);
-    // bite windows: ~1.5 s after setdown; good food earns a second at ~3.4 s
-    const win = (t0: number) => {
-      const p = (age - t0) / 0.8;
-      return p >= 0 && p <= 1 ? Math.sin(p * Math.PI) : 0;
-    };
-    let bite = win(1.5);
-    let biteP = (age - 1.5) / 0.8;
-    if (band === "nectar" || band === "delight") {
-      const b2 = win(3.4);
-      if (b2 > bite) {
-        bite = b2;
-        biteP = (age - 3.4) / 0.8;
-      }
-    }
-    if (bite <= 0.02) {
+    // bite ~1.5 s after setdown; good food earns a second at ~3.4 s
+    const again = (band === "nectar" || band === "delight") && age >= 2.86;
+    const t = age - (again ? 3.4 : 1.5);
+    if (t < -0.48 || t > 0.8 || !r.head.parent || !r.hand.parent) {
       f.visible = false;
       return;
     }
-    // real targets in world space: the plate on his own table top, then the
-    // mouth slightly ahead of and below the head bone
-    const top = tableTop(seat);
-    w.current.plate.set(top[0], top[1] + 0.01, top[2]);
-    // a grouped course lays its plates across the top like the tray rows:
-    // aim the fork at the first one — the same plate that owns first bite
-    if (a.trip.orders) {
-      w.current.plate.x -= TRAY_ROW;
-      if (a.trip.plates.length > 2) w.current.plate.z -= TRAY_ROW;
+    const u = w.current;
+    const engage = MathUtils.smoothstep(t, -0.48, -0.1) * (1 - MathUtils.smoothstep(t, 0.7, 0.8));
+    const bite = MathUtils.smoothstep(t, 0, 0.37) * (1 - MathUtils.smoothstep(t, 0.47, 0.7));
+    // the rendered first plate owns the bite — the named group carries the
+    // linked-chunk offset and scale already
+    const first = a.trip.plates[0];
+    const dish = first && scene.getObjectByName(`ServedPlate-${first.ticketId}`);
+    if (!dish) {
+      f.visible = false;
+      return;
     }
-    r.head.getWorldPosition(w.current.mouth).add(MOUTH_OFF);
-    // the tip sweeps plate -> mouth -> plate with the bite envelope
-    w.current.target.copy(w.current.plate).lerp(w.current.mouth, bite);
-    // the wrist trails the bite line — behind and a little off-axis, kept
-    // within .1 m of the tip target so the reach stays honest
-    w.current.wrist.copy(w.current.target).add(WRIST_TRAIL);
-    const trail = w.current.wrist.distanceTo(w.current.target);
-    if (trail > 0.1)
-      w.current.wrist.sub(w.current.target).multiplyScalar(0.1 / trail).add(w.current.target);
-    r.reach.aim(w.current.wrist, bite);
-    // the fork rides ON the hand, in the fork-group's parent frame, and is
-    // re-aimed at the live target after the override moved the wrist
-    f.visible = true;
-    r.hand.getWorldPosition(w.current.hand);
-    f.parent!.worldToLocal(w.current.hand);
-    f.position.copy(w.current.hand);
-    f.lookAt(w.current.target);
-    // the morsel rides the upswing only — eaten at the peak, never on the
-    // way back down
-    if (morsel.current) morsel.current.visible = biteP >= 0 && biteP < 0.5;
+    dish.getWorldPosition(u.plate);
+    u.plate.y += 0.022;
+    u.headQ.copy(r.head.quaternion);
+    u.handQ.copy(r.hand.quaternion);
+    u.applied = true;
+    // only the recurring hero at seat 3 has this extreme idle slump — bring
+    // his eyes over the plate at the peak; other rigs keep the authored clip
+    if (guestId === 3) {
+      r.head.parent.getWorldQuaternion(u.parentQ).invert().multiply(TASTING_HEAD);
+      r.head.quaternion.slerp(u.parentQ, engage * (0.52 + 0.4 * bite));
+    }
+    r.head.localToWorld(u.mouth.copy(LIPS[guestId]));
+    u.target.copy(u.plate).lerp(u.mouth, bite);
+    u.target.y += 0.16 * bite * (1 - bite);
+    // direction from the grip towards the tines — tilt down to the dish, then
+    // approach the lips from the side; forearm and palm stay below the eyes
+    u.dir.set(0.79, -0.5 + 0.83 * bite, -0.55).normalize();
+    u.palm.set(0.88, 0.08 + 0.3 * bite, 0.32).normalize();
+    r.hand.getWorldPosition(u.hand);
+    r.finger.getWorldPosition(u.finger);
+    const span = u.hand.distanceTo(u.finger) * 0.82;
+    u.wrist.copy(u.target).addScaledVector(u.dir, -FORK_LENGTH).addScaledVector(u.palm, -span);
+    r.reach.aim(u.wrist, engage, ELBOW_POLE);
+    r.hand.getWorldPosition(u.hand);
+    r.finger.getWorldPosition(u.finger);
+    u.delta.setFromUnitVectors(u.finger.sub(u.hand).normalize(), u.palm);
+    r.hand.parent.getWorldQuaternion(u.parentQ);
+    u.delta.multiply(u.parentQ).premultiply(u.parentQ.invert());
+    r.hand.quaternion.slerp(u.parentQ.copy(r.hand.quaternion).premultiply(u.delta), engage);
+    r.finger.getWorldPosition(u.finger);
+    f.visible = t >= -0.1 && t <= 0.7;
+    f.position.copy(u.hand).lerp(u.finger, 0.82);
+    f.parent!.worldToLocal(f.position);
+    f.lookAt(u.target);
+    f.parent!.getWorldScale(u.scale);
+    f.scale.setScalar(1 / u.scale.x);
+    // the morsel rides the upswing only — eaten at the peak
+    if (morsel.current) morsel.current.visible = t >= 0 && t < 0.4;
   });
+  const silverware = useMemo(() => {
+    const k = new Kit();
+    k.oval("#625449", [0, 0, -0.004], [0.009, 0.006, 0.043]);
+    k.add(new BoxGeometry(0.008, 0.005, 0.1), "#e1d6bf", [0, 0, 0.067]);
+    k.add(new BoxGeometry(0.026, 0.005, 0.021), "#e1d6bf", [0, 0, 0.115]);
+    for (let i = 0; i < 4; i++)
+      k.add(new BoxGeometry(0.0035, 0.004, 0.034), "#efe6d2", [(i - 1.5) * 0.007, 0, FORK_LENGTH - 0.017]);
+    return k.finish();
+  }, []);
   if (reduced) return null;
   return (
     <group ref={fork} name={`DinerFork-${guestId}`} visible={false}>
-      {/* .15 m of silverware from the handle end */}
-      <mesh>
-        <boxGeometry args={[0.008, 0.012, 0.15]} />
-        <meshStandardMaterial color="#c9ccd2" metalness={0.7} roughness={0.3} />
-      </mesh>
-      <mesh position={[0, 0.01, 0.075]}>
-        <boxGeometry args={[0.014, 0.004, 0.035]} />
-        <meshStandardMaterial color="#c9ccd2" metalness={0.7} roughness={0.3} />
-      </mesh>
-      <mesh ref={morsel} position={[0, 0.02, 0.085]}>
-        <boxGeometry args={[0.014, 0.012, 0.018]} />
+      <mesh geometry={silverware} material={supperMetal()} />
+      <group name="ForkTip" position={[0, 0, FORK_LENGTH]} />
+      <mesh ref={morsel} position={[0, 0.012, 0.145]}>
+        <sphereGeometry args={[0.016, 8, 6]} />
         <meshStandardMaterial color="#a4552e" roughness={0.8} />
       </mesh>
     </group>

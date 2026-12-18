@@ -37,7 +37,7 @@ export function createReach(upper: Object3D, fore: Object3D, end: Object3D) {
     applied = false;
   }
 
-  function aim(targetWorld: Vector3, weight: number) {
+  function aim(targetWorld: Vector3, weight: number, pole?: Vector3) {
     restore();
     if (weight <= 0) return;
     upper.getWorldPosition(shoulder);
@@ -52,6 +52,7 @@ export function createReach(upper: Object3D, fore: Object3D, end: Object3D) {
     const d = Math.max(Math.abs(a - b) + 1e-6, Math.min(a + b - 1e-6, distance));
     goal.copy(shoulder).addScaledVector(axis, d);
     bend.subVectors(elbow, shoulder);
+    if (pole) bend.normalize().lerp(pole, Math.min(1, weight));
     bend.addScaledVector(axis, -bend.dot(axis));
     if (bend.lengthSq() < 1e-10) {
       // A straight clip has no preferred bend. Choose a nonparallel pole.

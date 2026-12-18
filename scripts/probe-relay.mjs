@@ -1,16 +1,19 @@
 /** Check the rendered plate against its replay owner, not just the FIFO.
  * Start Vite with both Living Pass and hatch relay enabled before running.
  * With VITE_GROUPED_LOADS=1, pass --grouped for the two-stop run instead.
- * --art captures the commis and the regulars, including the compact room. */
+ * --art captures the commis and the regulars, including the compact room.
+ * --profile also attributes complete frames on the Vite development server. */
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { profileFrame } from "./profile-frame.mjs";
 
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || "playwright");
 const root = fileURLToPath(new URL("../film/", import.meta.url));
-const art = process.argv.includes("--art");
-const shots = join(root, "working-service", art ? "dining-art" : "relay");
+const profile = process.argv.includes("--profile");
+const art = profile || process.argv.includes("--art");
+const shots = join(root, "working-service", profile ? "render-reach" : art ? "dining-art" : "relay");
 mkdirSync(shots, { recursive: true });
 const browser = await chromium.launch({
   executablePath: process.env.CHROME_PATH,
@@ -20,8 +23,20 @@ try {
   const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
   const errors = [];
   page.on("pageerror", (err) => errors.push(String(err)));
-  page.on("console", (msg) => { if (msg.type() === "error") errors.push(msg.text()); });
+  page.on("console", (msg) => {
+    if (msg.type() === "error" || msg.text().includes("Keeping original diner geometry")) errors.push(msg.text());
+  });
   page.on("response", (r) => { if (r.status() >= 400) errors.push(`${r.status()} ${r.url()}`); });
+  if (profile) {
+    // Only the isolated probe page sees the renderer. Never expose it in the app.
+    await page.route("**/src/scene/Telemetry.tsx*", async (route) => {
+      const response = await route.fetch();
+      const source = await response.text();
+      const body = source.replace("const originalRender = gl.render;",
+        "window.__probeFrame = {gl,live}; const originalRender = gl.render;");
+      await route.fulfill({ response, body });
+    });
+  }
   await page.goto(`http://127.0.0.1:${Number(process.env.REPLAY_PORT || 5192)}/?capture=1`);
   await page.waitForFunction(() => window.__booted && window.__replay && window.__miseReadOnly?.anchor,
     null, { timeout: 90000 });
@@ -37,6 +52,7 @@ try {
     [7.9, "waiter", "room", aisle],
     [9.3, "place", "room", { pos: [1.09, 1.97, -6.1], look: [2.8, 1.12, -8.18], fov: 47 }],
     [9.5, "landed", "table", aisle],
+    ...(profile ? [[10.9, "pickup", "table", null], [11.1, "upswing", "table", null]] : []),
     [11.3, "bite", "table", null],
   ];
   const grouped = process.argv.includes("--grouped");
@@ -78,6 +94,10 @@ try {
         };
       });
       console.log(outcome, name, tracked, { plate, shelf, board, top });
+      assert.equal(await page.locator("vite-error-overlay").count(), 0, `Vite overlay during ${name}`);
+      if (profile && ["commis", "pickup", "bite"].includes(name)) {
+        await profileFrame(page, name, shots);
+      }
       await page.screenshot({ path: join(shots, `${outcome}-${name}.png`) });
       if (art && ["commis", "bite"].includes(name)) {
         const stats = await page.evaluate(() => {
@@ -110,7 +130,7 @@ try {
         const height = leg === "table" ? 0.026 : 0.014;
         assert.ok(Math.hypot(plate[0] - base[0], plate[1] - base[1] - height, plate[2] - base[2]) < 0.005);
       }
-      if (name === "bite") assert.equal(tracked.reaction, reduced ? "fine" : "nectar");
+      if (["pickup", "upswing", "bite"].includes(name)) assert.equal(tracked.reaction, reduced ? "fine" : "nectar");
       else assert.equal(tracked.reaction, null);
     }
     if (art) {
@@ -136,6 +156,7 @@ try {
       await probeGrouped(page, settle, hatch, reduced);
     }
   }
+  assert.equal(await page.locator("vite-error-overlay").count(), 0);
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();

@@ -42,3 +42,12 @@ it("limits an unreachable target without stretching a straight elbow or producin
   expect(distance).toBeCloseTo(0.54, 4);
   expect(distance).toBeLessThan(0.54);
 });
+
+it("bends an arm away from the face at an attainable fork grip", () => {
+  const { shoulder, elbow, hand, reach } = arm();
+  const base = shoulder.getWorldPosition(new Vector3());
+  const goal = base.clone().add(new Vector3(0, 0, 0.3));
+  reach.aim(goal, 1, new Vector3(-1, -0.2, 0));
+  expect(elbow.getWorldPosition(new Vector3()).x).toBeLessThan(base.x - 0.1);
+  expect(hand.getWorldPosition(new Vector3()).distanceTo(goal)).toBeLessThan(1e-6);
+});

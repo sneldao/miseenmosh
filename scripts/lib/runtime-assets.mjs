@@ -45,6 +45,12 @@ export function discoverRuntimeAssets(root) {
  *  Authored by hand from the production ledger; hashes are never hand-edited. */
 export const ATTRIBUTION_RULES = [
   {
+    match: (p) => p.startsWith("assets/dining/"),
+    license: "Rodin (Hyper3D) generated model — jam sponsor track entitlement",
+    source:
+      "Alternate triangle indices from public/models/characters via scripts/dining-indices.mjs; original rigs and materials unchanged",
+  },
+  {
     match: (p) => p.startsWith("public/voice/takeover-"),
     license: "ElevenLabs generated audio — jam sponsor track entitlement",
     source:
