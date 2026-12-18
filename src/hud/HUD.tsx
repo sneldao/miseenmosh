@@ -44,7 +44,7 @@ import { ticketVisualSig, sameTickets } from "../game/ticketSig";
 import { speakReview, voiceEnabled, setVoiceEnabled } from "../game/voice";
 import { sfx } from "../game/sound";
 import { preloadKitchenModels } from "../scene/preloadModels";
-import { LIVING_PASS } from "../scene/livingPass";
+import { LIVING_PASS, SIGNATURE_SERVICE } from "../scene/livingPass";
 import { INTRO } from "../game/introCopy";
 import stampServe from "../../assets/recraft/vector/stamp-serve.svg";
 import stampBack from "../../assets/recraft/vector/stamp-send-back.svg";
@@ -2905,6 +2905,7 @@ export default function HUD() {
   useHotkeys();
   const phase = useGame((s) => s.phase);
   const stance = useGame((s) => s.stance);
+  const inspecting = useGame((s) => s.inspecting);
   const glossary = useGame((s) => s.glossary);
   const initPlatform = useGame((s) => s.initPlatform);
   const [ogHandle, setOgHandle] = useState<string | null>(() => ogHandleNow());
@@ -3054,7 +3055,7 @@ export default function HUD() {
     ) : null;
 
   return (
-    <div className={`hud${LIVING_PASS && stance !== "pass" ? " at-station" : ""}${LIVING_PASS && stance === "room" ? " at-room" : ""}${LIVING_PASS && stance === "sauce" ? " at-pan" : ""}`}>
+    <div className={`hud${LIVING_PASS && stance !== "pass" ? " at-station" : ""}${LIVING_PASS && stance === "room" ? " at-room" : ""}${LIVING_PASS && stance === "sauce" ? " at-pan" : ""}${SIGNATURE_SERVICE && inspecting ? " signature" : ""}${SIGNATURE_SERVICE && taste ? " taste-open" : ""}`}>
       {glossary && <Glossary />}
       {phase === "title" && (
         <div className="title-card title-simple">
@@ -3309,7 +3310,11 @@ export default function HUD() {
                 {atPass
                   ? "Hold right mouse to look at the plate."
                   : sauce
-                    ? "The sauce is splitting — M whisks it."
+                    ? SIGNATURE_SERVICE
+                      ? stance === "sauce"
+                        ? "Stir in a circle · M to whisk."
+                        : "Sauce splitting — Q to stir or M to whisk."
+                      : "The sauce is splitting — M whisks it."
                     : runner && !runner.fled
                       ? "Runner on the floor — H shoos them."
                       : request
@@ -3345,7 +3350,11 @@ export default function HUD() {
                     urgent: true,
                   },
                   sauce && {
-                    text: "The sauce is splitting — M whisks it.",
+                    text: SIGNATURE_SERVICE
+                      ? stance === "sauce"
+                        ? "Stir in a circle · M to whisk."
+                        : "Sauce splitting — Q to stir or M to whisk."
+                      : "The sauce is splitting — M whisks it.",
                     urgent: true,
                   },
                   themePlay?.state === "open" &&

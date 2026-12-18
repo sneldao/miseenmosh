@@ -13,6 +13,7 @@ import {
   type FlavourProfile,
   type TasteBand,
 } from "../game/taste";
+import { SIGNATURE_SERVICE } from "../scene/livingPass";
 import castPetra from "../../assets/recraft/cast-gilliam/petra-512.webp";
 import castDimitri from "../../assets/recraft/cast-gilliam/dimitri-512.webp";
 import castAnwar from "../../assets/recraft/cast-gilliam/anwar-512.webp";
@@ -62,7 +63,7 @@ export function TasteInvite() {
           TABLE {offer.table} · {offer.dish.toUpperCase()}
         </span>
         <span className="taste-act">
-          <span className="kbd">L</span> taste it with them
+          <span className="kbd">L</span> {SIGNATURE_SERVICE ? "preview the first bite" : "taste it with them"}
         </span>
       </button>
       <div className="taste-drain">
@@ -137,22 +138,29 @@ export function TasteVignette() {
   const creditName =
     recipeCredit && recipeCredit.credit === "shared" ? recipeCredit.contributor : null;
   const aftertaste = taste.signatureNoticed
-    ? `They notice the thyme and parsley — ${creditName ? `${creditName}'s finish` : "the house finish"}. The room says so.`
-    : "The room eats. The pass watches.";
+    ? `They notice the thyme and parsley — ${creditName ? `${creditName}'s finish` : "the house finish"}.`
+    : "The pass waits for this answer.";
   const left = Math.max(0, 1 - tSec / duration);
+  const live = SIGNATURE_SERVICE && taste.guestId >= 0;
   const tryClose = () => {
     if (performance.now() - taste.startedAt < TASTE_CLOSE_GUARD_MS) return;
     closeTaste();
   };
   return (
     <div
-      className={`taste is-${taste.band} stage-${stage}`}
+      className={`taste is-${taste.band} stage-${stage}${live ? " signature-bite" : ""}`}
       role="dialog"
       aria-label={`Taste ${taste.dish} with table ${taste.table}`}
       onClick={tryClose}
     >
       <div className="taste-bar top" />
       <div className="taste-bar bottom" />
+      {live && (
+        <div className="taste-scene-label">
+          <span>TABLE {taste.table}</span>
+          <em>the first bite</em>
+        </div>
+      )}
       <div className="taste-card" onClick={(e) => e.stopPropagation()}>
         <div className="taste-eyebrow">
           {portrait ? (
@@ -167,19 +175,42 @@ export function TasteVignette() {
         </div>
         <div className="taste-dish">{taste.dish}</div>
         <div className="taste-band">{TASTE_BAND_LABEL[taste.band]}</div>
-        <TasteAxes axes={axes} />
-        <div className="taste-note">{notes[0] ?? IDEAL_NOTE}</div>
-        <div className="taste-verdict">“{line}”</div>
-        {(stage === "verdict" || stage === "after") && (
+        {live ? (
           <>
-            <div className="taste-after">{aftertaste}</div>
-            <div className="taste-chips">
-              {taste.chips.map((c) => (
-                <span className="taste-chip" key={c}>
-                  {c}
-                </span>
-              ))}
-            </div>
+            <div className="taste-verdict">“{line}”</div>
+            {(stage === "verdict" || stage === "after") && (
+              <div className="taste-after">{aftertaste}</div>
+            )}
+            <details className="taste-details">
+              <summary>the plate, in words</summary>
+              <TasteAxes axes={axes} />
+              <div className="taste-note">{notes[0] ?? IDEAL_NOTE}</div>
+              <div className="taste-chips">
+                {taste.chips.map((c) => (
+                  <span className="taste-chip" key={c}>
+                    {c}
+                  </span>
+                ))}
+              </div>
+            </details>
+          </>
+        ) : (
+          <>
+            <TasteAxes axes={axes} />
+            <div className="taste-note">{notes[0] ?? IDEAL_NOTE}</div>
+            <div className="taste-verdict">“{line}”</div>
+            {(stage === "verdict" || stage === "after") && (
+              <>
+                <div className="taste-after">{aftertaste}</div>
+                <div className="taste-chips">
+                  {taste.chips.map((c) => (
+                    <span className="taste-chip" key={c}>
+                      {c}
+                    </span>
+                  ))}
+                </div>
+              </>
+            )}
           </>
         )}
         <div className="taste-hint">

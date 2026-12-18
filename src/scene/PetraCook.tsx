@@ -33,6 +33,8 @@ import { LoopOnce, LoopRepeat } from "three";
 import { useGame } from "../game/state";
 import { useReducedMotion } from "./artDirection";
 import { PortraitHead } from "./IllustratedCook";
+import { SIGNATURE_SERVICE } from "./livingPass";
+import { LineHead } from "./ServiceFace";
 import SearingFillet, { FILLET_IN_TOOL } from "./SearingFillet";
 import { sfx } from "../game/sound";
 import {
@@ -579,7 +581,10 @@ export default function PetraCook({ x, gltf, tool }: { x: number; gltf: GLTF; to
   return (
     <group ref={root} position={[x, 0, -4.03]}>
       <primitive object={rig.scene} dispose={null} />
-      {createPortal(<PortraitHead cookId={0} />, rig.socket)}
+      {createPortal(
+        SIGNATURE_SERVICE ? <LineHead cookId={0} /> : <PortraitHead cookId={0} />,
+        rig.socket
+      )}
       {createPortal(<primitive object={rig.toolScene} dispose={null} />, rig.toolSocket)}
       {createPortal(
         <group ref={food} position={[x + 0.04669360387553681, 0.951, -4.03 + 0.2933063961244632]}>

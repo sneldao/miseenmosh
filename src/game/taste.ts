@@ -18,6 +18,8 @@ export interface TasteOffer {
   ticketId: number;
   dish: string;
   table: number;
+  /** the recipient resolved when this exact plate was dispatched */
+  guestId: number;
   at: number;
   critic: boolean;
   cookName: string;

@@ -195,6 +195,7 @@ describe("takeover store lifecycle", () => {
       ticketId: 1,
       dish: "Beef Wellington",
       table: 12,
+      guestId: 2,
       at: 30,
       critic: false,
       cookName: "PETRA",

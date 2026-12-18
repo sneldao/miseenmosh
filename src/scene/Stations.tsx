@@ -5,7 +5,8 @@ import { useGame } from "../game/state";
 import { stationAction } from "../game/actionGuard";
 import { COPPER, INK, MUSTARD, PETROL, STATION_X, VERMILION, signTexture, useReducedMotion } from "./artDirection";
 import { MoodGlyph } from "./MoodGlyph";
-import { HATCH_RELAY, LIVING_PASS } from "./livingPass";
+import { HATCH_RELAY, LIVING_PASS, SIGNATURE_SERVICE } from "./livingPass";
+import { panStroke } from "../game/panStroke";
 import { RELAY_BENCH_SCALE } from "./restaurantLayout";
 import SauceStation from "./equipment/SauceStation";
 import PastryStation from "./equipment/PastryStation";
@@ -328,6 +329,11 @@ export function Station({ x, index, squash }: { x: number; index: number; squash
           // the shared resolution — first-person clicks already went through
           // the reticle raycast, so this serves the unlocked mouse only
           if (g.firstPerson || document.pointerLockElement) return;
+          // Packet J: a stir drag that ended on the pan is not a click
+          if (SIGNATURE_SERVICE && panStroke.justDragged) {
+            panStroke.justDragged = false;
+            return;
+          }
           const act = stationAction(index, {
             held: g.tickets.find((t) => t.state === "pass") ?? null,
             sauce: g.sauce,

@@ -7,12 +7,14 @@
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
-import { LatheGeometry, MathUtils, Mesh, Quaternion, Vector2, Vector3, type Group } from "three";
+import { LatheGeometry, MathUtils, Mesh, MeshStandardMaterial, Quaternion, Vector2, Vector3, type Group } from "three";
 import type { GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 import BrigadeCook, { BRIGADE } from "./BrigadeCook";
 import SauceSurface from "./SauceSurface";
 import { COPPER, INK, LINE_SHIFT, PETROL, useReducedMotion } from "./artDirection";
-import { LIVING_PASS } from "./livingPass";
+import { LIVING_PASS, SIGNATURE_SERVICE } from "./livingPass";
+import PanWhisk from "./PanWhisk";
+import { signatureWhisk } from "../game/panStroke";
 import { SAUCE_PAN } from "./restaurantLayout";
 import { useGame } from "../game/state";
 import StaticMerge from "./StaticMerge";
@@ -194,6 +196,14 @@ function WorkingPan({ tip }: { tip: React.MutableRefObject<Group | null> }) {
           tip={tip}
         />
       </group>
+      {/* Packet J: the player's own whisk hand, parked on the rim until a
+          live split arms it — pot-local, shares panContact with the surface */}
+      {SIGNATURE_SERVICE && (
+        <group position={[0, SAUCE_PAN.y, 0]}>
+          <PanWhisk />
+        </group>
+      )}
+      {SIGNATURE_SERVICE && <StoveGlow />}
       {/* pan-specific range identity: scalloped brass knobs, the enamel edge
           of the stove, an inset cast-iron grate, a folded striped towel */}
       {[0.19, 0.3].map((kx) => (
@@ -241,6 +251,16 @@ function SauceRibbon({ tip }: { tip: React.MutableRefObject<Group | null> }) {
     if (!m || !m2) return;
     const stamp = s.lastSauceCue;
     const t = stamp ? s.tickets.find((x) => x.id === stamp.ticketId) : null;
+    // Packet J: the player's signature whisk keeps Dimitri's spoon parked for
+    // the 1.15 s of authored strokes — the pour simply starts that late
+    const sigDelay =
+      SIGNATURE_SERVICE &&
+      stamp &&
+      signatureWhisk.ticketId === stamp.ticketId &&
+      signatureWhisk.at === stamp.at
+        ? 1.15
+        : 0;
+    const stampAge = stamp ? s.serviceTime - stamp.at - sigDelay : -1;
     // the pour only exists while the ticket is actually plating or ready —
     // a stamp outliving its plate is a phantom target, so the ribbon hides
     const live =
@@ -251,8 +271,8 @@ function SauceRibbon({ tip }: { tip: React.MutableRefObject<Group | null> }) {
       stamp.station === 1 &&
       stamp.phase !== "warn" &&
       (t?.state === "plating" || t?.state === "ready") &&
-      s.serviceTime - stamp.at >= 0 &&
-      s.serviceTime - stamp.at <= 0.6 &&
+      stampAge >= 0 &&
+      stampAge <= 0.6 &&
       tip.current;
     const plateNode = live && stamp
       ? rs.scene.getObjectByName(`PlateTarget-${stamp.ticketId}`) ?? null
@@ -271,7 +291,7 @@ function SauceRibbon({ tip }: { tip: React.MutableRefObject<Group | null> }) {
     m.parent?.worldToLocal(b);
     // the thread actually reaches the rim: .22 s after the stamp it starts,
     // .24 s of travel lands it — matches the wrist arc's hold window
-    const age = s.serviceTime - stamp.at;
+    const age = stampAge;
     const p = MathUtils.clamp((age - 0.22) / 0.24, 0, 1);
     const split = stamp.phase === "split";
     d.subVectors(b, a);
@@ -344,5 +364,34 @@ export default function BrigadeKitchen({
         <PastryScatter x={x} />
       )}
     </group>
+  );
+}
+
+/** Packet J — the burner reads station 1's work: a quiet ember ring under
+ *  the hero pot while a ticket plates or the fire's on, no extra light. */
+function StoveGlow() {
+  const m = useRef<Mesh>(null);
+  useFrame(() => {
+    const s = useGame.getState();
+    const g = m.current;
+    if (!g) return;
+    const burning = !!s.cooks[1]?.burning;
+    const plating = s.tickets.some((t) => t.station === 1 && t.state === "plating");
+    g.visible = s.phase === "service" && !s.paused && (burning || plating);
+    const mt = g.material as MeshStandardMaterial;
+    mt.opacity = burning ? 0.85 : 0.4;
+  });
+  return (
+    <mesh ref={m} position={[0, 0.953, 0]} rotation={[-Math.PI / 2, 0, 0]} visible={false}>
+      <circleGeometry args={[0.16, 18]} />
+      <meshStandardMaterial
+        color="#c9732a"
+        emissive="#ff9a3c"
+        emissiveIntensity={1.4}
+        transparent
+        opacity={0.4}
+        toneMapped={false}
+      />
+    </mesh>
   );
 }

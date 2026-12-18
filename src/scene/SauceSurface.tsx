@@ -18,6 +18,8 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { useGame, useGameEq } from "../game/state";
 import { cueAtStation, selectSauceCue, splitLevel, type SauceCue } from "../game/sauceCue";
+import { panContact } from "../game/panStroke";
+import { SIGNATURE_SERVICE } from "./livingPass";
 import { useReducedMotion } from "./artDirection";
 
 const cueSig = (c: SauceCue | null) =>
@@ -77,6 +79,7 @@ export default function SauceSurface({
     next: 0,
   });
   const lastTip = useRef(new THREE.Vector3());
+  const lastPc = useRef(new THREE.Vector3(9, 0, 9));
   const hasTip = useRef(false);
   const scratch = useRef(new THREE.Vector3());
   const simT = useRef(0);
@@ -88,6 +91,7 @@ export default function SauceSurface({
       s.uniforms.uTime = { value: 0 };
       s.uniforms.uSimmer = { value: 0.35 };
       s.uniforms.uSplit = { value: 0 };
+      s.uniforms.uSwirl = { value: 0 };
       s.uniforms.uWake = {
         value: Array.from({ length: WAKE_SAMPLES }, () => new THREE.Vector3(9, 9, 0)),
       };
@@ -97,7 +101,7 @@ export default function SauceSurface({
       s.fragmentShader = s.fragmentShader
         .replace(
           "#include <common>",
-          "#include <common>\nvarying vec2 vSimmerUv;\nuniform float uTime;\nuniform float uSimmer;\nuniform float uSplit;\nuniform vec3 uWake[6];",
+          "#include <common>\nvarying vec2 vSimmerUv;\nuniform float uTime;\nuniform float uSimmer;\nuniform float uSplit;\nuniform float uSwirl;\nuniform vec3 uWake[6];",
         )
         .replace(
           "#include <color_fragment>",
@@ -125,7 +129,9 @@ export default function SauceSurface({
             float oil = sin(vSimmerUv.x * 37.0 + uTime * 0.7) * sin(vSimmerUv.y * 29.0 - uTime * 0.9)
                       + 0.35 * sin((vSimmerUv.x - vSimmerUv.y) * 53.0 + uTime * 1.3)
                       + wakeSum * 0.9; // the trail seeds the separation
-            float islands = smoothstep(0.45, 0.75, oil) * uSplit * step(r, 0.98);
+            // Packet J: the stir closes the separation behind each stroke —
+            // uSwirl is the arc fraction the player's circle has covered
+            float islands = smoothstep(0.45, 0.75, oil) * uSplit * (1.0 - uSwirl * 0.85) * step(r, 0.98);
             diffuseColor.rgb += bub * vec3(0.28, 0.2, 0.1) + ring * vec3(0.14, 0.09, 0.04) + drift * vec3(0.2, 0.14, 0.08);
             // trail highlight: the wake reads as a glossy sheen, ambered
             // where the split is already beading
@@ -197,6 +203,21 @@ export default function SauceSurface({
     } else if (step > 0) {
       hasTip.current = false;
     }
+    // Packet J: the player's own whisk shares its pool-plane contact
+    // directly (x, -z matches the disc's uv handedness) — no world readback
+    if (SIGNATURE_SERVICE && panContact.hot > 0 && step > 0) {
+      const px = panContact.x / radius;
+      const py = -panContact.z / radius;
+      if (Math.hypot(px, py) < 1.05 && Math.hypot(px - lastPc.current.x, py - lastPc.current.z) > 0.02) {
+        const i = wk.next;
+        wk.pts[i].set(px, py, 0);
+        wk.ages[i] = 0;
+        wk.next = (i + 1) % WAKE_SAMPLES;
+      }
+      lastPc.current.set(px, 0, py);
+    } else {
+      lastPc.current.set(9, 0, 9);
+    }
     // paused (step 0): the wake holds where it was — nothing decays frozen
     for (let i = 0; i < WAKE_SAMPLES; i++) wk.ages[i] += step;
     const arr = sh.uniforms.uWake.value as THREE.Vector3[];
@@ -213,6 +234,7 @@ export default function SauceSurface({
     (sh.uniforms.uTime as THREE.IUniform).value = reduced ? 0 : simT.current;
     (sh.uniforms.uSimmer as THREE.IUniform).value = level;
     (sh.uniforms.uSplit as THREE.IUniform).value = Math.min(1, splitSm.current);
+    (sh.uniforms.uSwirl as THREE.IUniform).value = SIGNATURE_SERVICE ? panContact.swirl : 0;
   });
   return (
     <mesh

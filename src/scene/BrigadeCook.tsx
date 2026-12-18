@@ -40,7 +40,9 @@ import { useReducedMotion, INK } from "./artDirection";
 
 import { PortraitHead } from "./IllustratedCook";
 import DimitriHead from "./DimitriHead";
-import { LIVING_PASS } from "./livingPass";
+import { LIVING_PASS, SIGNATURE_SERVICE } from "./livingPass";
+import { signatureWhisk } from "../game/panStroke";
+import { LineHead } from "./ServiceFace";
 import { createReach } from "./reach";
 import { seatForTable } from "../game/delivery";
 import { SAUCE_PAN } from "./restaurantLayout";
@@ -495,7 +497,46 @@ export default function BrigadeCook({ x, cookId, gltf, config, tip }: { x: numbe
       return;
     }
     wasService.current = true;
-    if (s.paused) return;
+    // the first bite freezes service, not the answer to it: when Dimitri's
+    // plate is being tasted he leaves the stir on wall-clock time for the
+    // verdict reaction, so the final cutaway is a person watching rather
+    // than a frozen work frame
+    const watchingBite =
+      SIGNATURE_SERVICE &&
+      cookId === 1 &&
+      !!s.taste &&
+      s.taste.cookName === cook?.name;
+    if (s.paused) {
+      if (!watchingBite) return;
+      rig.reachR?.restore();
+      rig.reachL?.restore();
+      if (wristPose.current.applied && rig.rightHand) {
+        rig.rightHand.quaternion.copy(wristPose.current.saved);
+        wristPose.current.applied = false;
+      }
+      const delta = Math.max(0, Math.min(0.1, frameDelta));
+      const biteAge = Math.max(0, (performance.now() - (s.taste?.startedAt ?? 0)) / 1000);
+      if (biteAge >= 2.35) {
+        const band = s.taste?.band;
+        const reaction = band === "nectar" || band === "delight"
+          ? "Relief"
+          : band === "horror"
+            ? "Flinch"
+            : "Ready";
+        const action = rig.actions.get(reaction) ?? rig.actions.get("Ready")!;
+        crossfade(action);
+        if (reduced) {
+          action.time = Math.min(action.getClip().duration * 0.68, Math.max(0, action.getClip().duration - 0.01));
+          action.setEffectiveTimeScale(0);
+        }
+      }
+      rig.restorePose();
+      rig.head.quaternion.copy(headRaw.current);
+      rig.mixer.update(reduced && biteAge < 2.35 ? 0 : delta);
+      rig.capturePose();
+      headRaw.current.copy(rig.head.quaternion);
+      return;
+    }
 
     // rewind last frame's arm/wrist overrides before the mixer rewrites the
     // clip pose — a no-op when none were applied
@@ -863,7 +904,16 @@ export default function BrigadeCook({ x, cookId, gltf, config, tip }: { x: numbe
           (tk.state === "ready" || tk.state === "plating"),
       )
     ) {
-      const stampAge = s.serviceTime - s.lastSauceCue.at;
+      // Packet J: the player's signature whisk holds the spoon aside for its
+      // 1.15 s of strokes — the wrist arc starts after it, timing untouched
+      const stampAge =
+        s.serviceTime -
+        s.lastSauceCue.at -
+        (SIGNATURE_SERVICE &&
+        signatureWhisk.ticketId === s.lastSauceCue.ticketId &&
+        signatureWhisk.at === s.lastSauceCue.at
+          ? 1.15
+          : 0);
       const pourW =
         stampAge >= 0 && stampAge <= 0.7
           ? MathUtils.smoothstep(stampAge, 0, 0.22) *
@@ -923,6 +973,8 @@ export default function BrigadeCook({ x, cookId, gltf, config, tip }: { x: numbe
       {createPortal(
         LIVING_PASS && cookId === 1 ? (
           <DimitriHead />
+        ) : SIGNATURE_SERVICE && (cookId === 0 || cookId === 2) ? (
+          <LineHead cookId={cookId} />
         ) : (
           <group scale={config.portraitScale}>
             <PortraitHead cookId={cookId} />

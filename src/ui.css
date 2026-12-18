@@ -1459,6 +1459,14 @@ button.ticket {
   .pass-panel.inspecting .plate-verbs .big {
     grid-column: span 2;
   }
+  /* Packet J signature: the inspection card parks lower and hard right so
+     the held plate and the cradling hands stay clear of it */
+  .hud.signature .pass-panel.inspecting {
+    top: auto;
+    bottom: 6.5rem;
+    right: 0.75rem;
+    width: 19rem;
+  }
 }
 .pass-actions .btn.serve {
   border-color: #6aa84f;
@@ -4387,5 +4395,107 @@ button.ticket:disabled:hover {
   }
   .hud:has(.pass-panel.inspecting) .house-actions {
     display: none;
+  }
+}
+
+/* Packet J: motion owns the optional first bite. The room remains visible;
+   the written tasting notes demote to an on-demand fold after the verdict. */
+.taste.signature-bite {
+  align-items: flex-end;
+  justify-content: flex-start;
+  padding: 0 0 8.6vh 1.15rem;
+  background: rgba(10, 8, 7, 0.2);
+}
+.taste.signature-bite .taste-bar {
+  height: 8vh;
+}
+.taste-scene-label {
+  position: absolute;
+  top: calc(8vh + 0.72rem);
+  left: 1.2rem;
+  display: flex;
+  align-items: baseline;
+  gap: 0.55rem;
+  font-family: "ticket", "Courier New", monospace;
+  font-size: 0.64rem;
+  letter-spacing: 0.18em;
+  color: #f4ead2;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.85);
+  pointer-events: none;
+}
+.taste-scene-label em {
+  font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  font-size: 0.86rem;
+  letter-spacing: 0.02em;
+  color: #ffd9a0;
+}
+.taste.signature-bite .taste-card {
+  width: min(20.5rem, 38vw);
+  max-height: 44vh;
+  padding: 0.85rem 1rem 0.8rem;
+  text-align: left;
+  background: linear-gradient(180deg, rgba(24, 18, 13, 0.88), rgba(12, 9, 7, 0.84));
+  box-shadow: 0 10px 34px rgba(0, 0, 0, 0.42);
+  transition: opacity 0.34s ease, transform 0.34s ease;
+}
+.taste.signature-bite.stage-lift .taste-card,
+.taste.signature-bite.stage-bite .taste-card {
+  opacity: 0;
+  transform: translateY(10px);
+  pointer-events: none;
+}
+.taste.signature-bite .taste-eyebrow {
+  justify-content: flex-start;
+}
+.taste.signature-bite .taste-dish {
+  margin-top: 0.35rem;
+  font-size: 1.18rem;
+}
+.taste.signature-bite .taste-verdict {
+  font-size: 0.98rem;
+}
+.taste-details {
+  margin-top: 0.55rem;
+  font-size: 0.76rem;
+}
+.taste-details summary {
+  cursor: pointer;
+  font-family: "ticket", "Courier New", monospace;
+  font-size: 0.56rem;
+  letter-spacing: 0.14em;
+  color: #c9b48a;
+}
+.taste-details .taste-axes {
+  margin-top: 0.55rem;
+}
+.taste-details .taste-chips {
+  justify-content: flex-start;
+}
+
+/* while the first bite plays, the restaurant is the interface */
+.hud.taste-open > *:not(.taste) {
+  display: none !important;
+}
+
+/* compact first bite: the faces own the verdict; the card keeps identity,
+   band and the on-demand plate notes without covering the table */
+@media (max-width: 760px) {
+  .taste.signature-bite {
+    padding-bottom: 5vh;
+  }
+  .taste.signature-bite .taste-card {
+    width: min(17rem, 36vw);
+    max-height: 38vh;
+    padding: 0.65rem 0.75rem 0.6rem;
+  }
+  .taste.signature-bite .taste-verdict,
+  .taste.signature-bite .taste-after {
+    display: none;
+  }
+  .taste.signature-bite .taste-dish {
+    font-size: 1rem;
+  }
+  .taste.signature-bite .taste-details {
+    margin-top: 0.35rem;
   }
 }

@@ -114,6 +114,32 @@ describe("the first bite — store wiring", () => {
     expect(s.taste).toBeNull();
   });
 
+  it("pins the offer to the dispatch recipient and an immutable plate copy", () => {
+    const condition = ideal();
+    toService({
+      guests: [
+        {
+          id: 2,
+          table: 4,
+          isCritic: false,
+          kind: "regulars",
+          tellClock: 0,
+          tells: 0,
+          mercy: 1,
+          tellAt: -99,
+          tellKind: null,
+        },
+      ],
+      tickets: [passTicket({ condition })],
+    });
+    useGame.getState().judge("serve");
+    const s = useGame.getState();
+    expect(s.tasteOffer!.guestId).toBe(2);
+    expect(s.lastDispatch?.guestId).toBe(2);
+    condition.sauce = "split";
+    expect(s.tasteOffer!.condition.sauce).toBe("smooth");
+  });
+
   it("openTaste freezes service and records the tally and event", () => {
     toService({ tickets: [passTicket({ recipeFinish: "herb" })] });
     useGame.getState().judge("serve");

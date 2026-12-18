@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useGame, useGameEq } from "../game/state";
 import Stations, { Station } from "./Stations";
@@ -41,7 +41,7 @@ import PassPrinter from "./PassPrinter";
 import KitchenEquipment from "./equipment/KitchenEquipment";
 import StaticMerge from "./StaticMerge";
 import { COPPER, INK, LINE_SHIFT, LOOK, MUSTARD, PASS_Z, PETROL, STATION_X, VERMILION, signTexture, useReducedMotion } from "./artDirection";
-import { HATCH_RELAY, LIVING_PASS } from "./livingPass";
+import { HATCH_RELAY, LIVING_PASS, SIGNATURE_SERVICE } from "./livingPass";
 import { RELAY_SHELF, RELAY_X, SAUCE_STAGE, tableTop } from "./restaurantLayout";
 import { type DishCondition, correctionNeeded, dishProfile } from "../game/culinary";
 import { advanceSimulation } from "../game/timing";
@@ -50,6 +50,17 @@ import { ticketPlateSig, sameTickets } from "../game/ticketSig";
 const STEEL_DARK = "#4a4d52";
 const IVORY = "#f2ead6";
 const STONE = "#e8dcbe";
+
+/** Packet J: the physical dockets mount only at the pass — the DOM strip
+ *  carries the 1–9 mapping off-pass, and a hanging docket would block the
+ *  framed saucepan and its clicks. Outside J they stay always mounted. */
+function JMount({ children }: { children: ReactNode }) {
+  const show = useGameEq(
+    (s) => !SIGNATURE_SERVICE || (s.stance === "pass" && !s.inspecting),
+    (a, b) => a === b,
+  );
+  return show ? <>{children}</> : null;
+}
 
 /** The 1MB gig poster loads on its own so the room shell paints first
  *  and the title card never waits on wall art. */
@@ -1105,7 +1116,7 @@ export default function KitchenScene() {
           noren. Mounted outside the line group: decor is the room's, not
           the staging's. */}
       <RoomUpgrades />
-      <RailDockets />
+      <JMount><RailDockets /></JMount>
       <PassPrinter />
       <SpeechBubble />
       <Ambience />

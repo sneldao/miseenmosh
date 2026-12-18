@@ -21,6 +21,7 @@ import { clothTexture, useReducedMotion } from "./artDirection";
 import { useSauceCue } from "./SauceSurface";
 import { bandOf } from "../game/taste";
 import { seatForTable } from "../game/delivery";
+import { SIGNATURE_SERVICE } from "./livingPass";
 
 /* canon palette — warm ochre paper, dark ink, petrol bands, brass */
 const SKIN = "#cf955c"; // richer ochre, closer to the card's warm paper
@@ -226,7 +227,9 @@ export default function DimitriHead() {
 
   useFrame(({ camera }, dt) => {
     const s = useGame.getState();
-    if (s.paused) return;
+    const tasteReact =
+      SIGNATURE_SERVICE && s.taste?.cookName === "DIMITRI" ? s.taste : null;
+    if (s.paused && !tasteReact) return;
     const step = reduced ? 0 : Math.min(dt, 0.05);
     const t = (elapsed.current += step);
     const m = mood.current;
@@ -276,9 +279,27 @@ export default function DimitriHead() {
       else if (prev.result === "split" || prev.result === "remade") prevDroop = 1;
     }
 
+    // Packet J: while the optional first bite plays, Dimitri watches the
+    // table it belongs to. The verdict lands on his face even though the
+    // service clock — and therefore the real delivery — is still frozen.
+    let tasteRelief = 0;
+    let tasteDroop = 0;
+    if (tasteReact) {
+      const age = Math.max(0, (performance.now() - tasteReact.startedAt) / 1000);
+      const seat = seatForTable(tasteReact.table);
+      landX = seat ? seat[0] : 0;
+      const verdictW = reduced
+        ? age >= 2.1
+          ? 1
+          : 0
+        : THREE.MathUtils.smoothstep(age, 2.1, 2.65);
+      if (tasteReact.band === "nectar" || tasteReact.band === "delight") tasteRelief = verdictW;
+      else if (tasteReact.band === "horror") tasteDroop = verdictW;
+    }
+
     const wantAlarm = warn ? 1 : 0;
-    const wantRelief = warn ? 0 : Math.max(saved ? 1 : 0, landRelief, prevRelief);
-    const wantDroop = warn ? 0 : Math.max(split ? 1 : 0, landHesit * 0.7, prevDroop);
+    const wantRelief = warn ? 0 : Math.max(saved ? 1 : 0, landRelief, prevRelief, tasteRelief);
+    const wantDroop = warn ? 0 : Math.max(split ? 1 : 0, landHesit * 0.7, prevDroop, tasteDroop);
     // reduced motion freezes the animation but keeps the expression — damp
     // snaps instead of easing so the pose is never eaten by a zero step
     const damp = reduced ? 1 : 1 - Math.exp(-step / 0.14);

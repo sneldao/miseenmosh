@@ -1,6 +1,9 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import {
+  BufferGeometry,
+  CapsuleGeometry,
+  CylinderGeometry,
   Euler,
   Group,
   Object3D,
@@ -37,7 +40,13 @@ import {
   SEAT_ANCHORS,
   tableTop,
 } from "./restaurantLayout";
-import { LIVING_PASS } from "./livingPass";
+import { LIVING_PASS, SIGNATURE_SERVICE } from "./livingPass";
+import { SAUCE_PAN } from "./restaurantLayout";
+import { panStroke } from "../game/panStroke";
+import { signatureBiteShot } from "./biteCamera";
+import { stirArmed } from "./PanWhisk";
+import { Kit, supperSkin } from "./SupperKit";
+import { MathUtils } from "three";
 import { nextDelivery } from "../game/delivery";
 
 /**
@@ -84,6 +93,14 @@ const SKIN = "#c99772";
 const SLEEVE = "#2a2320";
 const CUFF = "#f2ead6";
 
+/** Packet J — the framed saucepan: down over the hero pot's rim, the cook
+ *  above it kept in shot. */
+const POT_CAM = {
+  pos: [-0.4, 1.82, SAUCE_PAN.z + 0.87] as [number, number, number],
+  look: [-0.15, 1.27, SAUCE_PAN.z - 0.12] as [number, number, number],
+  fov: 44,
+};
+
 export default function FirstPerson() {
   const { camera, scene, gl } = useThree();
   const hands = useRef<Group>(null);
@@ -105,6 +122,11 @@ export default function FirstPerson() {
   // turns its attention where the player's is
   const inspectFocus = useRef(0);
   const lift = useRef(0);
+  // Packet J: damped weight of the over-the-pot frame at the sauce stance
+  const potW = useRef(0);
+  // Packet J: the serve gesture ends in a small forward release of the hands
+  const releaseAt = useRef(0);
+  const hadPlate = useRef(false);
   const directorShot = useRef<Shot | null>(null);
   const directorHeldFor = useRef(0);
   const directorW = useRef(0);
@@ -155,6 +177,9 @@ export default function FirstPerson() {
     const onMouse = (e: MouseEvent) => {
       if (document.pointerLockElement !== canvas) return;
       const g = useGame.getState();
+      // Packet J: a held stir owns the motion — PanWhisk's own listener
+      // consumes it; the yaw stays parked while the circle is drawn
+      if (SIGNATURE_SERVICE && panStroke.hold) return;
       // LP2.4: during a committed correction the pointer steers the whisk
       // within the pool (food-space, clamped to the rim by the holder) —
       // ahead of inspection, and the camera stays put while hands work
@@ -240,6 +265,9 @@ export default function FirstPerson() {
       if (e.button !== 0) return;
       const g = useGame.getState();
       if (g.phase !== "service" || g.paused || !g.firstPerson) return;
+      // Packet J: at the sauce stance with a live split, the click starts
+      // the stir gesture — no pointer lock, no centre-fire; PanWhisk owns it
+      if (SIGNATURE_SERVICE && stirArmed(g)) return;
       if (document.pointerLockElement !== canvas) {
         try {
           const lock = canvas.requestPointerLock?.() as unknown as
@@ -581,6 +609,32 @@ export default function FirstPerson() {
       pc.updateProjectionMatrix();
     }
 
+    // Packet J: at the sauce stance with the hero split live, lean over the
+    // pan — the player looks down into the work, the face above it stays in
+    // frame. Damps in on entering Q, out when the cue resolves; applied
+    // before filmCam and the takeover so both keep priority.
+    const potOn =
+      SIGNATURE_SERVICE &&
+      s.phase === "service" &&
+      s.stance === "sauce" &&
+      !s.paused &&
+      !s.inspecting &&
+      !!s.sauce &&
+      (s.tickets.find((x) => x.id === s.sauce!.ticketId)?.station ?? -1) === 1;
+    potW.current = MathUtils.damp(potW.current, potOn ? 1 : 0, 4, d);
+    if (potW.current > 0.003) {
+      sc.dummy.position.set(POT_CAM.pos[0], POT_CAM.pos[1], POT_CAM.pos[2]);
+      sc.dummy.up.set(0, 1, 0);
+      sc.dummy.lookAt(POT_CAM.look[0], POT_CAM.look[1], POT_CAM.look[2]);
+      camera.position.lerp(sc.dummy.position, potW.current);
+      camera.quaternion.slerp(sc.dummy.quaternion, potW.current);
+      const pf = MathUtils.lerp(pc.fov, POT_CAM.fov, potW.current);
+      if (Math.abs(pc.fov - pf) > 0.01) {
+        pc.fov = pf;
+        pc.updateProjectionMatrix();
+      }
+    }
+
     // film harness (dev only, dead-code eliminated in production builds):
     // a fixed pose set by the capture script, applied after the rig commits
     if (import.meta.env.DEV) {
@@ -622,6 +676,33 @@ export default function FirstPerson() {
       }
     }
 
+    // Packet J first bite: plate → bite → table → Dimitri. These are hard
+    // cuts inside a paused, optional vignette. No service state is rewound;
+    // when taste closes this override simply stops and the already-computed
+    // pass/stance camera below returns unchanged.
+    const bite =
+      SIGNATURE_SERVICE && s.taste && s.taste.guestId >= 0 ? s.taste : null;
+    if (bite) {
+      const elapsed = Math.max(0, (performance.now() - bite.startedAt) / 1000);
+      const shot = signatureBiteShot(bite.table, bite.cookName, elapsed, bite.duration);
+      if (shot) {
+        sc.dummy.position.set(shot.pos[0], shot.pos[1], shot.pos[2]);
+        sc.dummy.up.set(0, 1, 0);
+        sc.dummy.lookAt(shot.look[0], shot.look[1], shot.look[2]);
+        camera.position.copy(sc.dummy.position);
+        camera.quaternion.copy(sc.dummy.quaternion);
+        if (!reduced) {
+          // a whisper of handheld life inside the cut — millimetres, not a move
+          camera.position.x += Math.sin(elapsed * 1.7) * 0.006;
+          camera.position.y += Math.sin(elapsed * 1.13 + 0.7) * 0.004;
+        }
+        if (Math.abs(pc.fov - shot.fov) > 0.01) {
+          pc.fov = shot.fov;
+          pc.updateProjectionMatrix();
+        }
+      }
+    }
+
     // --- hands ride the camera, always slightly below the eyeline
     lift.current +=
       ((s.inspecting ? 1 : 0) - lift.current) * (1 - Math.exp(-d * 9));
@@ -629,7 +710,7 @@ export default function FirstPerson() {
     const h = hands.current;
     if (h) {
       h.visible =
-        blend.current > 0.15 && !s.takeover && !(LIVING_PASS && sw > 0.5);
+        blend.current > 0.15 && !s.takeover && !(SIGNATURE_SERVICE && s.taste) && !(LIVING_PASS && sw > 0.5);
       h.position.copy(camera.position);
       h.quaternion.copy(camera.quaternion);
       h.translateY(-0.26 + lv * 0.05 - (1 - blend.current) * 0.5);
@@ -744,6 +825,15 @@ export default function FirstPerson() {
       const has =
         s.phase === "service" && s.tickets.some((x) => x.state === "pass");
       pg.visible = has;
+      // Packet J: the serve ends in a small forward release — the hands
+      // push on for a beat after the plate leaves
+      const nowMs2 = performance.now();
+      if (SIGNATURE_SERVICE && !has && hadPlate.current && s.phase === "service" && !s.paused)
+        releaseAt.current = nowMs2;
+      hadPlate.current = has;
+      const relP = SIGNATURE_SERVICE
+        ? Math.max(0, 1 - (nowMs2 - releaseAt.current) / 450)
+        : 0;
       // frame-time ease: the lift moves at the same speed at any fps, and a
       // paused frame (d=0) stops the plate dead instead of creeping
       const poseEase = 1 - Math.exp(-18 * d);
@@ -761,7 +851,7 @@ export default function FirstPerson() {
       supportHands.current?.position.set(
         0,
         Math.max(0, pg.position.y - 0.04) * (0.065 / 0.11),
-        Math.max(0, pg.position.z + 0.3) * 0.5,
+        Math.max(0, pg.position.z + 0.3) * 0.5 - relP * 0.07 * Math.sin(Math.min(1, 1 - relP + 0.3) * Math.PI),
       );
     }
 
@@ -837,9 +927,9 @@ export default function FirstPerson() {
     <group ref={hands} visible={false}>
       <group ref={supportHands}>
         <group ref={leftHand}>
-          <Hand side={-1} />
+          {SIGNATURE_SERVICE && pass ? <CradleHand side={-1} /> : <Hand side={-1} />}
         </group>
-        <group ref={rightHand}>{!correcting && <Hand side={1} />}</group>
+        <group ref={rightHand}>{!correcting && (SIGNATURE_SERVICE && pass ? <CradleHand side={1} /> : <Hand side={1} />)}</group>
       </group>
 
       {/* the pass plate, held level until you raise it */}
@@ -941,6 +1031,59 @@ function Hand({ side }: { side: -1 | 1 }) {
         <capsuleGeometry args={[0.016, 0.05, 4, 8]} />
         <meshStandardMaterial color={SKIN} roughness={0.8} />
       </mesh>
+    </group>
+  );
+}
+
+/** Packet J — the cradle: fingers and thumbs read while carrying or
+ *  inspecting the plate. One merged Kit draw per hand: a palm under the
+ *  rim, four distinctly curved fingers over it with split-tone nail caps,
+ *  a side-anchored thumb, fitted cuff and sleeve out of frame. */
+function cradleGeo(side: -1 | 1): BufferGeometry {
+  const k = new Kit();
+  const nail = "#e8c9a8";
+  // sleeve drops out of the frame below
+  k.add(new CapsuleGeometry(0.05, 0.24, 4, 10), SLEEVE, [0, -0.22, 0]);
+  // fitted cuff: cream fold over an ink band
+  k.add(new CylinderGeometry(0.058, 0.062, 0.05, 12), CUFF, [0, -0.055, 0]);
+  k.add(new CylinderGeometry(0.05, 0.055, 0.012, 12), INK, [0, -0.028, 0]);
+  // forearm up to the heel of the hand
+  k.add(new CapsuleGeometry(0.041, 0.08, 4, 10), SKIN, [0, 0.04, 0]);
+  // palm pad tucked under the rim's edge
+  k.oval(SKIN, [side * -0.005, 0.115, -0.035], [0.05, 0.026, 0.055], [0.2, 0, side * -0.08], 12);
+  // four fingers, each its own curl over the rim toward the plate centre —
+  // side-anchored from the outer edge, tips turning inward
+  const fz = [-0.055, -0.02, 0.015, 0.05];
+  fz.forEach((z, i) => {
+    const r = 0.0095 - i * 0.0008;
+    k.line(SKIN, r, [
+      [0, 0.125, z],
+      [side * -0.028, 0.142, z * 0.92],
+      [side * -0.052, 0.138, z * 0.85],
+      [side * -0.06, 0.118, z * 0.8],
+      [side * -0.055, 0.1, z * 0.78],
+    ], 10);
+    k.oval(nail, [side * -0.056, 0.122, z * 0.81], [0.008, 0.0045, 0.007], [0.5, 0, side * 0.7], 8);
+    // knuckle shading where the curl starts
+    k.oval("#a87550", [side * -0.018, 0.134, z * 0.95], [0.008, 0.005, 0.008], [0, 0, 0], 8);
+  });
+  // thumb anchored along the rim's side, pad wrapping the edge
+  k.line(SKIN, 0.011, [
+    [side * 0.01, 0.11, 0.062],
+    [side * -0.02, 0.126, 0.07],
+    [side * -0.045, 0.125, 0.062],
+    [side * -0.055, 0.112, 0.05],
+  ], 10);
+  k.oval(nail, [side * -0.052, 0.117, 0.054], [0.009, 0.005, 0.007], [0.4, 0, side * 0.6], 8);
+  return k.finish();
+}
+
+function CradleHand({ side }: { side: -1 | 1 }) {
+  const geo = useMemo(() => cradleGeo(side), [side]);
+  useEffect(() => () => geo.dispose(), [geo]);
+  return (
+    <group position={[side * 0.155, -0.045, -0.26]} rotation={[-0.35, 0, side * 0.1]}>
+      <mesh geometry={geo} material={supperSkin()} castShadow />
     </group>
   );
 }

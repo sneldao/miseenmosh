@@ -7,3 +7,7 @@ export const HATCH_RELAY = LIVING_PASS && import.meta.env.VITE_HATCH_RELAY === "
  *  lift (up to four to one table, or two rows of two for two stops).
  *  Opt-in only, on top of the relay. */
 export const GROUPED_LOADS = HATCH_RELAY && import.meta.env.VITE_GROUPED_LOADS === "1";
+/** Packet J: signature service — the pan stir, hero whisk, sculpted brigade
+ *  heads, framed saucepan and presentation-only first bite. Opt-in only,
+ *  on top of Living Pass. */
+export const SIGNATURE_SERVICE = LIVING_PASS && import.meta.env.VITE_SIGNATURE_SERVICE === "1";

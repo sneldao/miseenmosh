@@ -22,7 +22,7 @@ import {
 } from "three";
 import { useGLTF } from "@react-three/drei";
 import { INK, VERMILION } from "./artDirection";
-import { LIVING_PASS } from "./livingPass";
+import { LIVING_PASS, SIGNATURE_SERVICE } from "./livingPass";
 import { type DishCondition, conditionFromCooking } from "../game/culinary";
 import StaticMerge from "./StaticMerge";
 import PropBoundary from "./PropBoundary";
@@ -103,6 +103,60 @@ function Sauce({
   color?: string;
 }) {
   if (mode === "saved") {
+    if (SIGNATURE_SERVICE) {
+      // Packet J: a hand-poured jus — a tapered arc with a caramel edge and
+      // one directional highlight running with the pour
+      return (
+        <group>
+          {[0, 1, 2, 3, 4].map((i) => {
+            const t = i / 4;
+            const a = 0.4 + t * 1.9;
+            return (
+              <mesh
+                key={i}
+                position={[
+                  SAUCE_CENTRE[0] - 0.05 + Math.cos(a) * 0.13,
+                  0.004,
+                  SAUCE_CENTRE[1] + Math.sin(a) * 0.075,
+                ]}
+                scale={[1 + t * 0.5, 0.1, 0.5 + t * 0.35]}
+              >
+                <sphereGeometry args={[0.055, 14, 8]} />
+                <meshStandardMaterial color={color} roughness={0.38} />
+              </mesh>
+            );
+          })}
+          {/* caramel rim where the arc thins to a stroke */}
+          {[0, 1, 2].map((i) => {
+            const a = 0.4 + (i / 2) * 1.9;
+            return (
+              <mesh
+                key={i}
+                position={[
+                  SAUCE_CENTRE[0] - 0.05 + Math.cos(a) * 0.165,
+                  0.0035,
+                  SAUCE_CENTRE[1] + Math.sin(a) * 0.1,
+                ]}
+                scale={[1, 0.35, 0.45]}
+                rotation={[0, -a, 0]}
+              >
+                <sphereGeometry args={[0.016, 8, 6]} />
+                <meshStandardMaterial color="#9a5c1e" roughness={0.5} />
+              </mesh>
+            );
+          })}
+          {/* the sheen a smooth jus throws — one directional streak */}
+          <mesh
+            position={[SAUCE_CENTRE[0] + 0.02, 0.011, SAUCE_CENTRE[1] + 0.04]}
+            rotation={[0, -0.7, 0]}
+            scale={[1, 0.15, 0.18]}
+          >
+            <sphereGeometry args={[0.045, 10, 6]} />
+            <meshStandardMaterial color="#e8c98a" roughness={0.15} metalness={0.1} />
+          </mesh>
+        </group>
+      );
+    }
     return (
       <mesh
         position={[SAUCE_CENTRE[0], 0.004, SAUCE_CENTRE[1]]}
@@ -111,6 +165,56 @@ function Sauce({
         <sphereGeometry args={[0.16, 18, 10]} />
         <meshStandardMaterial color={color} roughness={0.45} />
       </mesh>
+    );
+  }
+  if (SIGNATURE_SERVICE) {
+    // Packet J: broken sauce — dull separated patches ringed by amber beads
+    return (
+      <group>
+        {[0, 1].map((i) => (
+          <mesh
+            key={i}
+            position={[
+              SAUCE_CENTRE[0] + (i === 0 ? -0.08 : 0.08),
+              0.004,
+              SAUCE_CENTRE[1] + (i === 0 ? -0.02 : 0.02),
+            ]}
+            scale={[1.15, 0.09, 0.65]}
+          >
+            <sphereGeometry args={[0.07, 14, 8]} />
+            <meshStandardMaterial color={color} roughness={0.62} />
+          </mesh>
+        ))}
+        {/* dull broken film between the pools */}
+        {[0, 1, 2].map((i) => (
+          <mesh
+            key={`p${i}`}
+            position={[
+              SAUCE_CENTRE[0] - 0.05 + i * 0.05,
+              0.0025,
+              SAUCE_CENTRE[1] + (i % 2 ? -0.055 : 0.05),
+            ]}
+            scale={[1.4, 0.25, 0.9]}
+          >
+            <sphereGeometry args={[0.03, 10, 6]} />
+            <meshStandardMaterial color={color} roughness={0.85} />
+          </mesh>
+        ))}
+        {/* separated fat beads beading amber at the edges */}
+        {[0.3, 1.2, 1.9, 2.8, 3.6, 4.4, 5.2, 5.9].map((a, i) => (
+          <mesh
+            key={i}
+            position={[
+              SAUCE_CENTRE[0] + Math.cos(a) * (0.13 + (i % 2) * 0.02),
+              0.012,
+              SAUCE_CENTRE[1] + Math.sin(a) * 0.07,
+            ]}
+          >
+            <sphereGeometry args={[0.011 + (i % 3) * 0.003, 8, 6]} />
+            <meshStandardMaterial color="#e8a832" roughness={0.18} metalness={0.15} />
+          </mesh>
+        ))}
+      </group>
     );
   }
   return (
@@ -656,6 +760,21 @@ function LambChop({ technique }: { technique: DishCondition["technique"] }) {
           <meshStandardMaterial color="#3a2214" roughness={0.8} />
         </mesh>
       ))}
+      {/* Packet J: the return pass — a cross-hatch of scorch riding the
+          same sear, short of the condition marks at the rim */}
+      {SIGNATURE_SERVICE &&
+        [-0.04, 0.01, 0.05].map((o) => (
+          <mesh key={`j${o}`} position={[o * 0.5 - 0.02, 0.088, -o * 0.8]} rotation={[0, -0.65, 0]}>
+            <boxGeometry args={[0.1 - Math.abs(o) * 0.5, 0.003, 0.009]} />
+            <meshStandardMaterial color="#241208" roughness={0.9} />
+          </mesh>
+        ))}
+      {SIGNATURE_SERVICE && (
+        <mesh position={[0.02, 0.0875, -0.06]} rotation={[0, 0.9, 0]}>
+          <boxGeometry args={[0.06, 0.002, 0.05]} />
+          <meshStandardMaterial color="#2e1608" roughness={0.95} />
+        </mesh>
+      )}
       {/* a thyme sprig — stem plus small leaves */}
       <group position={[-0.04, 0.062, -0.14]} rotation={[0, 0.4, 0]}>
         <mesh rotation={[0, 0, Math.PI / 2]}>
@@ -669,6 +788,22 @@ function LambChop({ technique }: { technique: DishCondition["technique"] }) {
           </mesh>
         ))}
       </group>
+      {/* Packet J: a fresh herb sprig against the sear — brighter than the
+          plate's thyme, tucked at the meat end away from condition marks */}
+      {SIGNATURE_SERVICE && (
+        <group position={[0.03, 0.09, 0.1]} rotation={[0, -0.5, 0]}>
+          <mesh rotation={[0, 0, Math.PI / 2]}>
+            <cylinderGeometry args={[0.0025, 0.0025, 0.07, 5]} />
+            <meshStandardMaterial color="#4a7a3f" roughness={0.8} />
+          </mesh>
+          {[0, 1, 2].map((i) => (
+            <mesh key={i} position={[(i - 1) * 0.018, 0.003, (i % 2 - 0.5) * 0.01]}>
+              <sphereGeometry args={[0.005, 5, 4]} />
+              <meshStandardMaterial color="#6f9a55" roughness={0.8} />
+            </mesh>
+          ))}
+        </group>
+      )}
       {/* sides opposite the sauce: carrot batons + golden potato halves */}
       <group position={[-0.18, 0.012, -0.1]}>
         {[0, 1].map((i) => (

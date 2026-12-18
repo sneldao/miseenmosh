@@ -5,7 +5,7 @@ import { useGame, useGameEq } from "../game/state";
 import { tellShowing, tellStage } from "../game/attention";
 import { useReducedMotion } from "./artDirection";
 import { SEAT_ANCHORS, WAITER_LANE_Z, DINING_FAR_WALL_Z, RELAY_SHELF, RELAY_WAITER, ROOM_SHIFT, tableTop } from "./restaurantLayout";
-import { HATCH_RELAY, LIVING_PASS } from "./livingPass";
+import { HATCH_RELAY, LIVING_PASS, SIGNATURE_SERVICE } from "./livingPass";
 import { useDiningBounds } from "./useDiningBounds";
 import { LoadedTray, TripPlates, TrayCarry, TRAY_ROW } from "./CommisRunner";
 import { Companion, Seat, SupperTable, coupleFighting } from "./SupperRoom";
@@ -19,6 +19,7 @@ import RodinProp from "./RodinProp";
 import PropBoundary from "./PropBoundary";
 import { modelUrl } from "./modelUrl";
 import StaticMerge from "./StaticMerge";
+import SignatureBitePlate from "./SignatureBite";
 import BackdropBar from "./BackdropBar";
 import DiningDressing from "./DiningDressing";
 import DiningShell, { LP_DRESS } from "./DiningShell";
@@ -143,6 +144,16 @@ function companionParts(coat: string, grey: boolean): CompanionParts {
       sampleTrip(w, s.serviceTime).phase === "place"
     );
   });
+  // the optional bite is a preview of the plate after landing: while that
+  // montage is open, the empty cover yields just as it will for the real tray
+  const previewAtTable = useGame((s) =>
+    !!(
+      SIGNATURE_SERVICE &&
+      s.taste &&
+      s.taste.guestId === id &&
+      s.taste.table === g?.table
+    ),
+  );
   const body = useRef<Group>(null);
   const companion = useRef<Group>(null);
   const saltArm = useRef<Group>(null);
@@ -470,7 +481,7 @@ function companionParts(coat: string, grey: boolean): CompanionParts {
         {/* the setting: a real generated cover — plate, cutlery, bottle —
             laid on the cloth where the flat circle + dark stub used to be.
             When a course lands the cover gives way — one owner of the top */}
-        {!(LIVING_PASS && (servedAtTable || settingDown)) && (
+        {!(LIVING_PASS && (servedAtTable || settingDown || previewAtTable)) && (
           <PropBoundary fallback={null}>
             <Suspense fallback={null}>
               <RodinProp url={modelUrl("tablesetting.glb")} size={0.55} position={[0, 0, 0]} rotation={id * 1.7} flat />
@@ -1031,8 +1042,11 @@ function DinerFX({
     const st = useGame.getState();
     const root = g.current;
     if (!root) return;
-    // a paused frame holds the pose — no damping to rest while frozen
-    if (st.paused) return;
+    const preview =
+      SIGNATURE_SERVICE && st.taste?.guestId === guestId ? st.taste : null;
+    // a paused frame holds the pose — except the optional first-bite preview,
+    // which is a wall-clock vignette while service itself remains frozen
+    if (st.paused && !preview) return;
     const step = Math.min(dt, 0.05);
     const damp = 1 - Math.exp(-6 * step);
     // the diner's actual table — guests migrate between venues
@@ -1041,8 +1055,35 @@ function DinerFX({
     let lean = 0;
     let recoil = 0;
     let nod = 0;
-    if (
-      !st.paused &&
+    if (preview) {
+      const age = Math.max(0, (performance.now() - preview.startedAt) / 1000);
+      const band = preview.band;
+      if (reduced) {
+        // reduced motion keeps the same legible attitudes as held poses
+        lean = band === "horror" ? 0 : age < 2.15 ? 0.16 : 0.2;
+        recoil = band === "horror" && age >= 2.15 ? 0.24 : 0;
+      } else {
+        const examine = MathUtils.smoothstep(age, 0.12, 0.8) * 0.24;
+        const verdictW = MathUtils.smoothstep(age, 2.1, 2.75);
+        if (band === "nectar" || band === "delight") {
+          // sit back with the answer — delight is a release, not a continued hunch
+          lean = examine * (1 - 0.58 * verdictW);
+        } else if (band === "horror") {
+          lean = examine * (1 - 0.75 * verdictW);
+        } else {
+          lean = examine;
+        }
+        if (age >= 2.15) {
+          if (band === "nectar" || band === "delight") {
+            nod = Math.sin(Math.min(1, (age - 2.15) / 1.1) * Math.PI * 2) * 0.08;
+          } else if (band === "fine") {
+            lean += Math.sin(Math.min(1, (age - 2.15) / 1.0) * Math.PI) * 0.09;
+          } else {
+            recoil = Math.min(1, (age - 2.15) / 0.4) * 0.32;
+          }
+        }
+      }
+    } else if (
       !reduced &&
       st.phase === "service" &&
       a &&
@@ -1066,9 +1107,13 @@ function DinerFX({
         }
       }
     }
-    // the companion's delayed glance at a plate that just landed
-    seatGlance[seat].current =
-      !st.paused && !reduced && a && a.trip.kind === "course"
+    // the companion's delayed glance at a plate that just landed — or at the
+    // exact preview plate while the room is paused for the tasting
+    seatGlance[seat].current = preview
+      ? reduced
+        ? 0.24
+        : Math.sin(Math.min(1, Math.max(0, (performance.now() - preview.startedAt) / 1000 - 0.45) / 0.8) * Math.PI) * 0.34
+      : !st.paused && !reduced && a && a.trip.kind === "course"
         ? Math.sin(Math.min(1, Math.max(0, st.serviceTime - a.at - 0.8) / 0.8) * Math.PI) * 0.3
         : 0;
     // transforms always damp back to rest — nothing sticks after the beat
@@ -1140,7 +1185,8 @@ function ForkFX({
   // rewind the arm BEFORE the GLB's mixer writes this frame — priority -1
   // runs ahead of the model's own hooks; a paused frame keeps the last pose
   useFrame(() => {
-    if (useGame.getState().paused) return;
+    const st = useGame.getState();
+    if (st.paused && !(SIGNATURE_SERVICE && st.taste?.guestId === guestId)) return;
     rig.current.reach?.restore();
     const u = w.current,
       r = rig.current;
@@ -1157,9 +1203,12 @@ function ForkFX({
     const f = fork.current;
     if (!host || !f) return;
     const r = rig.current;
-    // a paused frame keeps the last pose — no blink-out mid-bite
-    if (s.paused) return;
-    if (reduced || s.phase !== "service") {
+    const preview =
+      SIGNATURE_SERVICE && s.taste?.guestId === guestId ? s.taste : null;
+    // a paused frame keeps the last pose — except this guest's preview bite,
+    // which is explicitly presentation-only while service is frozen
+    if (s.paused && !preview) return;
+    if ((reduced && !preview) || s.phase !== "service") {
       f.visible = false;
       return;
     }
@@ -1183,33 +1232,61 @@ function ForkFX({
       return;
     }
     const gstate = s.guests.find((x) => x.id === guestId);
-    const a = gstate ? arrivalFor(s, guestId, gstate.table) : null;
-    const tellLive = gstate ? tellShowing(s.serviceTime - gstate.tellAt) : false;
-    if (!a || a.trip.kind !== "course" || tellLive || !gstate) {
-      f.visible = false;
-      return;
+    let t: number;
+    let dish: Object3D | null | undefined;
+    if (preview) {
+      // the preview plate is the immutable dispatch plate, rendered by name;
+      // service-time arrivals and lastDelivery play no part in this bite
+      dish = scene.getObjectByName(`PreviewPlate-${preview.ticketId}`);
+      if (!dish) {
+        f.visible = false;
+        return;
+      }
+      // pickup begins inside the bite beat; the crest is at the table by ~1.9 s
+      t = Math.max(0, (performance.now() - preview.startedAt) / 1000) - 1.56;
+    } else {
+      const a = gstate ? arrivalFor(s, guestId, gstate.table) : null;
+      const tellLive = gstate ? tellShowing(s.serviceTime - gstate.tellAt) : false;
+      if (!a || a.trip.kind !== "course" || tellLive || !gstate) {
+        f.visible = false;
+        return;
+      }
+      const age = s.serviceTime - a.at;
+      const band = bandOf(a.trip.plates[0]?.quality ?? 0);
+      // bite ~1.5 s after setdown; good food earns a second at ~3.4 s
+      const again = (band === "nectar" || band === "delight") && age >= 2.86;
+      t = age - (again ? 3.4 : 1.5);
+      // the rendered first plate owns the bite — the named group carries the
+      // linked-chunk offset and scale already
+      const first = a.trip.plates[0];
+      dish = first && scene.getObjectByName(`ServedPlate-${first.ticketId}`);
+      if (!dish) {
+        f.visible = false;
+        return;
+      }
     }
-    const age = s.serviceTime - a.at;
-    const band = bandOf(a.trip.plates[0]?.quality ?? 0);
-    // bite ~1.5 s after setdown; good food earns a second at ~3.4 s
-    const again = (band === "nectar" || band === "delight") && age >= 2.86;
-    const t = age - (again ? 3.4 : 1.5);
     if (t < -0.48 || t > 0.8 || !r.head.parent || !r.hand.parent) {
       f.visible = false;
       return;
     }
     const u = w.current;
-    const engage = MathUtils.smoothstep(t, -0.48, -0.1) * (1 - MathUtils.smoothstep(t, 0.7, 0.8));
-    const bite = MathUtils.smoothstep(t, 0, 0.37) * (1 - MathUtils.smoothstep(t, 0.47, 0.7));
-    // the rendered first plate owns the bite — the named group carries the
-    // linked-chunk offset and scale already
-    const first = a.trip.plates[0];
-    const dish = first && scene.getObjectByName(`ServedPlate-${first.ticketId}`);
-    if (!dish) {
-      f.visible = false;
+    dish.getWorldPosition(u.plate);
+    if (reduced && preview) {
+      // reduced motion keeps a stable table-setting pose: the fork lies
+      // across the finished plate and no arm bones are re-posed
+      u.plate.y += 0.028;
+      u.plate.x -= 0.025;
+      u.plate.z += 0.01;
+      f.visible = true;
+      f.position.copy(u.plate);
+      f.parent!.worldToLocal(f.position);
+      u.target.set(u.plate.x + 0.1, u.plate.y + 0.002, u.plate.z + 0.12);
+      f.lookAt(u.target);
+      if (morsel.current) morsel.current.visible = false;
       return;
     }
-    dish.getWorldPosition(u.plate);
+    const engage = MathUtils.smoothstep(t, -0.48, -0.1) * (1 - MathUtils.smoothstep(t, 0.7, 0.8));
+    const bite = MathUtils.smoothstep(t, 0, 0.37) * (1 - MathUtils.smoothstep(t, 0.47, 0.7));
     u.plate.y += 0.022;
     u.headQ.copy(r.head.quaternion);
     u.handQ.copy(r.hand.quaternion);
@@ -1257,7 +1334,6 @@ function ForkFX({
       k.add(new BoxGeometry(0.0035, 0.004, 0.034), "#efe6d2", [(i - 1.5) * 0.007, 0, FORK_LENGTH - 0.017]);
     return k.finish();
   }, []);
-  if (reduced) return null;
   return (
     <group ref={fork} name={`DinerFork-${guestId}`} visible={false}>
       <mesh geometry={silverware} material={supperMetal()} />
@@ -1285,6 +1361,9 @@ function LandedPlates({ guestId, settingDown }: { guestId: number; settingDown: 
     const w = s.delivery.relay?.waiter;
     return !!(s.delivery.grouped && settingDown && w && !w.linked);
   });
+  const previewTicket = useGame((s) =>
+    SIGNATURE_SERVICE && s.taste ? s.taste.ticketId : -1,
+  );
   const { course, bread } = useMemo(() => {
     const course: Trip[] = [];
     let bread: Trip | null = null;
@@ -1299,8 +1378,18 @@ function LandedPlates({ guestId, settingDown }: { guestId: number; settingDown: 
       if (course.length && a.trip.courseId !== course[0].courseId) break;
       course.unshift(a.trip);
     }
-    return { course, bread };
-  }, [arrivals, guestId, table]);
+    // If the real tray landed before the optional preview was opened, the
+    // landed copy visually yields to the immutable preview plate. State is
+    // untouched; when the vignette closes the same physical plate returns.
+    return {
+      course: course.map((trip) =>
+        previewTicket >= 0 && trip.plates.some((p) => p.ticketId === previewTicket)
+          ? { ...trip, plates: trip.plates.filter((p) => p.ticketId !== previewTicket) }
+          : trip,
+      ).filter((trip) => trip.plates.length > 0),
+      bread,
+    };
+  }, [arrivals, guestId, table, previewTicket]);
   if (!inService || table < 0) return null;
   const n = course.length;
   return (
@@ -1412,6 +1501,7 @@ export default function DiningRoom() {
           <GuestGLB id={4} file="guest-e" base="human_000085" tell="human_000050" position={[0, LIVING_PASS ? 0.989 : 0.26, 0.12]} scale={0.9} />
         </DinerFX>
       </group>
+      {LIVING_PASS && <SignatureBitePlate />}
       <Guest id={0} x={SEAT_ANCHORS[0][0]} z={SEAT_ANCHORS[0][1]} y={0} scale={1.02} venue={venue} visible={false} glanceRef={seatGlance[0]} />
       <Guest id={1} x={SEAT_ANCHORS[1][0]} z={SEAT_ANCHORS[1][1]} y={-0.3} scale={0.9} venue={venue} visible={false} glanceRef={seatGlance[1]} />
       <Guest id={2} x={SEAT_ANCHORS[2][0]} z={SEAT_ANCHORS[2][1]} y={0.06} scale={1.1} venue={venue} visible={false} glanceRef={seatGlance[2]} />

@@ -7062,11 +7062,12 @@ export const useGame = create<GameState>((set, get) => ({
             ticketId: plate.id,
             dish: plate.dish,
             table: plate.table,
+            guestId: resolveRecipient(s.guests, plate.table)?.id ?? -1,
             at: s.serviceTime,
             critic: isCriticPlate,
             cookName: plate.byChef ? "THE CHEF" : (cook?.name ?? "THE CHEF"),
             quality: foodQuality,
-            condition: plate.condition ?? conditionFromCooking(plate.dish, 60),
+            condition: { ...(plate.condition ?? conditionFromCooking(plate.dish, 60)) },
             recipeFinish: plate.recipeFinish,
             signatureNoticed:
               plate.dish === "Beef Wellington" &&

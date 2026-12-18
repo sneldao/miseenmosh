@@ -76,6 +76,30 @@ The carry view was submitting all five seated diners and the waiter behind the c
 
 On the three-flag Vite server run `node scripts/probe-relay.mjs --profile`. See `film/working-service/render-reach/` for the generated frame records and captures. This is a separate matched run against Packet H, so ambient changes can shift a draw from the earlier table. Chromium in Daytona, 960 x 540, DPR 1, shadows on. Renderer geometries went from 492 to 496 at carry and 494 to 498 at bite; textures stayed at 114. The probe checks complete draw totals, bounds, detail selection, plate and lip targets, browser errors and the compact view. It instruments submissions and is not a timing run. The three-flag suite (65 reach, bounds, layout, replay and delivery tests), grouped handoff, sightlines, TypeScript and both build paths passed.
 
+### Packet J: the signature service (experimental)
+
+Run the full candidate chain with `VITE_LIVING_PASS=1 VITE_HATCH_RELAY=1 VITE_GROUPED_LOADS=1 VITE_SIGNATURE_SERVICE=1`. Motion owns both new moments. The pan interaction remains optional beside the guarded keyboard action: at the sauce stance, a held circular pointer stroke emulsifies the live station-one split; a short click still performs the same guarded whisk once, and the keyboard path remains available. The stroke is a camera-plane gesture measured in `panStroke.ts`, not a physics simulation or a new scoring verb. A drag release cannot also resolve through the station click.
+
+The optional first bite is a presentation-only preview of the immutable dispatch. The invitation is explicit (`L preview the first bite`) because the physical tray may still be travelling. Opening it freezes service, hides the ordinary HUD and composes four fixed shots: plate, bite, verdict and — when Dimitri cooked the dish — Dimitri waiting at the pass. The preview plate is a separate `PreviewPlate-<ticket>` positioned on the recorded table with the dispatch's dish, finish and mark; the real tray is not teleported, duplicated or advanced. Closing returns to the same camera and service state. Text remains available in the demoted tasting card; on compact viewports the card keeps identity, band and the details fold while the faces own the verdict.
+
+`node scripts/probe-signature.mjs` uses the seeded Night 2 replay but a real mouse for the circular rescue. It passed both branches: the saved plate reaches `nectar`, the missed plate reaches `fine`, the preview never mutates service state, the plate rests within 5 mm horizontally of its recorded table centre and the real delivery still lands for guest 3 at Table 13. It also checks empty-handed pass frames, the single-owner pan click suppression, the first-person return, browser errors and a 740 x 390 compact bite. `node scripts/probe-bite-visual.mjs`, `--compact` and `--reduced` all passed; reduced motion keeps the montage but removes handheld drift.
+
+Representative instrumented Chromium frames from the passing probe (1152 x 648, software rendering, shadows on) were:
+
+| Beat | Calls | Triangles |
+| --- | ---: | ---: |
+| Whole kitchen opening | 538 | 1,268,217 |
+| Sauce stance | 289 | 824,918 |
+| Saved sauce outcome | 345 | 901,770 |
+| Empty inspection | 195 | 221,896 |
+| Preview plate | 160 | 827,858 |
+| Preview fork | 193 | 991,860 |
+| Preview verdict | 210 | 1,052,832 |
+| Dimitri cutaway | 325 | 864,120 |
+| First-person return | 560 | 1,271,903 |
+
+These are submission counts, not frame rates. The first-bite composition is intentionally less expensive than the whole-kitchen return, but draw calls remain the main unresolved rendering cost.
+
 ### Reproducing the evidence
 
 Use Playwright in an isolated context. If it isn't installed in the project, set `PLAYWRIGHT_MODULE` to the absolute path to its `index.mjs`; `CHROME_PATH` optionally selects an installed browser. The probe-layout and replay-film scripts each start their own dev server.
@@ -92,17 +116,17 @@ The probe checks camera travel and first visible surfaces, not merely projected 
 
 For seed 9001, the regulars occupy Table 13, guest 3. The expected mark is 3545091765. Save: smooth, 88, set down at service second 12.423, then nectar. Miss: split, 70, set down at 16.523, then fine. The room responds after a 1.5-second examination. These are fixture times, not a promise about a player who waits before firing or serving.
 
-**Rollout remains blocked by capacity.** The seeded stress test accounts for every single-plate judgment through the closing bell, distinguishing arrivals from in-flight and waiting plates. A green accounting test does not mean the queue drained. Keep the relay opt-in until the backlog is resolved. Rescuer attribution survives the handoff to the next briefing in memory; a reload uses the recorded outcome without guessing who saved it.
+**Capacity remains a constraint.** The seeded stress test accounts for every single-plate judgment through the closing bell, distinguishing arrivals from in-flight and waiting plates. A green accounting test does not mean the queue drained: even with grouped loads, 4–6 plates can remain physically outstanding at close in the two stress services. Do not extend service or hold the review open. Rescuer attribution survives the handoff to the next briefing in memory; a reload uses the recorded outcome without guessing who saved it.
 
-## Implementation status — 17 December 2026 (upstream through Packet F, including Dimitri)
+## Implementation status — 18 December 2026 (upstream through Packet J)
 
-The vertical slice, environment pass, Dimitri refinement (Packet E) and hatch relay (Packet F) are merged on `main`. The slice requires `VITE_LIVING_PASS=1`; the relay and grouped loads each require an additional flag. The frozen jam candidate is untouched.
+The vertical slice, environment pass, Dimitri refinement, relay, grouped loads, rendering pass and signature-service experiment are present on the working branch. The slice requires `VITE_LIVING_PASS=1`; the relay, grouped loads and signature service each require an additional flag. Version 32.8 remains the published fallback and is untouched.
 
 **Delivered.** LP0: shared `restaurantLayout.ts`, accumulator-driven replay/live clock parity, `probe-layout.mjs` sightline harness. LP0-1: authored dining shell — rain-streaked windows, copper pendants, aged plaster and timber, worn tiles, environmental reflections and contact shadows at zero extra real-time lights. LP1 partial: dimensional `DimitriHead` on the existing GLB body — he stirs, tastes (tip within 4.1 mm of the mouth), reaches for the heat control, arrests on the warning, looks to the actual player camera and reacts to the outcome; the five-finger spoon grip is calibrated against the real skinned mesh and pinned after every mixer write, and the warning gaze always beats the arrival glance. LP2: `SauceSurface` wake follows the real spoon tip inside the working copper pan, oil islands bead amber as the split develops, the pour ribbon lands on the actual `PlateTarget-<id>`, action guards unify raycast and keyboard, and pointer steering drives committed corrections. LP3 partial: immutable `ServedPlate`/`Dispatch` ledger, FIFO with linked trips over four plates, deterministic identity marks, the diner examines, bites and reacts by `bandOf(quality)`, and the rescuer identity (`chef`/`dimitri`/`none`) carries into the next morning's beat. LP3 experimental: the hatch relay — a kitchen leg, a physical shelf, a room waiter and a measured capacity improvement from 9-10 to 29-30 arrivals out of 45.
 
-**Verified.** 518/518 Vitest (control suite, excluding the separately measured capacity runs), `tsc` clean, probe green including a 180-frame sustained-warning hold, save/miss/first-bite goldens intact on the door route, relay replay expectations green, rendered plate continuity verified against the replay owner on both the normal and reduced-motion paths, isolated production build clean with zero page errors. Headless Chrome rejects native pointer lock even on a bare page; the fallback and simulated-lock routing are verified, but native mouse capture still needs one manual browser run.
+**Verified.** 541/541 Vitest with the full four-flag candidate chain, `tsc` clean, probe green including a 180-frame sustained-warning hold, save/miss/first-bite goldens intact on the door route, relay replay expectations green, rendered plate continuity verified against the replay owner on both normal and reduced-motion paths, Packet J save/miss browser probes green, and an isolated four-flag production build clean at 197 files / 33.58 MB before the final production playthrough. Headless Chrome rejects native pointer lock even on a bare page; the fallback and simulated-lock routing are verified, but native mouse capture still needs one manual browser run.
 
-**Known gaps.** Capacity: Packet G reduced outstanding plates at close from 15–16 to 4–6 in the two seeded services. Performance: the pan view previously drew ~351 calls / 1.40 M triangles. Packet I cuts submitted triangles by 69% at carry and 44% at first bite, but draw calls remain high and the pan needs a fresh sample. Craft: Dimitri's grip and facial sculpt are a refined in-engine hybrid, still short of the Blender-authored rig of LP1. Petra and Anwar keep portrait heads. LP4 ensemble and LP5 history are not started.
+**Known gaps.** Capacity: Packet G reduced outstanding plates at close from 15–16 to 4–6 in the two seeded services. Performance: Packet I cuts submitted triangles by 69% at carry and 44% at first bite. Packet J's sauce stance samples at 289–345 calls / 825–902 K triangles, while the whole-kitchen return still reaches 560 calls / 1.27 M triangles. Draw calls remain high. Craft: Dimitri's grip and facial sculpt are a refined in-engine hybrid, still short of the Blender-authored rig of LP1. Petra and Anwar now use line-sculpted in-engine faces rather than flat portraits, but they are not authored GLB facial rigs. LP4 ensemble and LP5 history are not started.
 
 **Next investment:** measure submission time and frame pacing on real hardware, then reduce the cost of the carry view's 267 main and 86 shadow draws. Check the remaining diners' hand and sleeve clearance before expanding the ensemble to Petra.
 

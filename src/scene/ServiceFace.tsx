@@ -12,13 +12,14 @@ import { useGame } from "../game/state";
 import { sampleTrip } from "../game/delivery";
 import { useReducedMotion } from "./artDirection";
 import { Kit, SUPPER, supperSkin, tintGeo } from "./SupperKit";
+import { SIGNATURE_SERVICE } from "./livingPass";
 
 /** Living Pass Packet H: the bespoke service head — Meshy bodies get a
  *  dimensional face in Dimitri's hand-hewn editorial register: ochre skin
  *  shaded warm, pink cheeks and ears, ink brows, asymmetric worry. Origin
  *  is the neck socket, y=0 at the collar cut, +z faces out; eyes at .193. */
 
-type Role = "commis" | "regular" | "couple";
+type Role = "commis" | "regular" | "couple" | "petra" | "anwar";
 
 export interface Look {
   current: { down: number; turn: number; worry: number };
@@ -50,6 +51,23 @@ function skullGeo(role: Role): BufferGeometry {
     if (role === "regular" && y < 0.15 && Math.abs(x) > 0.08) x *= 1.05;
     // couple: a finer jaw
     if (role === "couple" && y < 0.14) x *= 0.95;
+    // Petra: fierce tapered jaw leading to a set chin, cheekbones pushed
+    // forward so the planes of the face catch the pass lights
+    if (role === "petra") {
+      if (y < 0.16) x *= 0.9;
+      if (y > 0.12 && y < 0.19 && Math.abs(x) > 0.05 && z > 0.03) z += 0.006;
+      if (y < 0.06 && z > 0.04) z += 0.004;
+    }
+    // Anwar: a long worried face — stretched skull, hollowed cheeks and a
+    // delicate angular chin
+    if (role === "anwar") {
+      y *= 1.055;
+      if (y > 0.1 && y < 0.2 && Math.abs(x) > 0.07) x *= 0.94;
+      if (y < 0.08 && z > 0.05) {
+        x *= 0.85;
+        z += 0.004;
+      }
+    }
     pos.setXYZ(i, x, y, z);
   }
   skull.computeVertexNormals();
@@ -67,11 +85,11 @@ function skullGeo(role: Role): BufferGeometry {
 
 function noseGeo(role: Role): BufferGeometry {
   const k = new Kit();
-  const w = role === "regular" ? 1.12 : 1;
-  const shade = role === "couple" ? "#8f5a44" : SUPPER.skinShade;
-  const skin = role === "couple" ? "#b0765a" : SUPPER.skin;
-  // bridge seated on the skull, tip proud
-  k.oval(shade, [0, 0.166, 0.112], [0.015 * w, 0.036, 0.016]);
+  const w = role === "regular" ? 1.12 : role === "anwar" ? 0.88 : 1;
+  const shade = role === "couple" ? "#8f5a44" : role === "petra" ? "#9c6248" : role === "anwar" ? "#6f4530" : SUPPER.skinShade;
+  const skin = role === "couple" ? "#b0765a" : role === "petra" ? "#a86a4e" : role === "anwar" ? "#9c6544" : SUPPER.skin;
+  // bridge seated on the skull, tip proud — Anwar's runs higher and finer
+  k.oval(shade, [0, role === "anwar" ? 0.175 : 0.166, 0.112], [0.015 * w, role === "anwar" ? 0.044 : 0.036, 0.016]);
   k.oval(skin, [0, 0.144, 0.126], [0.023 * w, 0.016, 0.024]);
   k.line(SUPPER.ink, 0.0035, [[-0.016 * w, 0.136, 0.124], [-0.012 * w, 0.132, 0.13]]);
   k.line(SUPPER.ink, 0.0035, [[0.016 * w, 0.136, 0.124], [0.012 * w, 0.132, 0.13]]);
@@ -87,6 +105,10 @@ function earsGeo(role: Role): BufferGeometry {
       // gold earrings, one small drop each side
       const e = new TorusGeometry(0.012, 0.003, 5, 12);
       k.add(e, SUPPER.gold, [s * 0.133, 0.14, 0.005], [0, s * -0.2, 0]);
+    }
+    if (role === "petra") {
+      // small gold studs — the only jewellery she tolerates on the line
+      k.oval(SUPPER.gold, [s * 0.133, 0.142, 0.008], [0.005, 0.005, 0.004], [0, s * -0.2, 0], 8);
     }
   }
   return k.finish();
@@ -125,7 +147,7 @@ function hairGeo(role: Role): BufferGeometry {
     k.oval(SUPPER.grey, [0.055, 0.288, 0.045], [0.068, 0.035, 0.068], [0, 0.1, -0.3], 14);
     for (let i = 0; i < 5; i++)
       k.line(SUPPER.grey, 0.006, [[-0.05 + i * 0.025, 0.315, 0.06], [-0.05 + i * 0.025, 0.33, 0.02]], 3);
-  } else {
+  } else if (role === "couple") {
     // chestnut side wave swept up into a bun at the back crown
     const wave = new LatheGeometry(
       [[0.01, 0.25], [0.12, 0.255], [0.133, 0.285], [0.11, 0.32], [0.03, 0.34], [0.01, 0.34]].map(
@@ -146,7 +168,59 @@ function hairGeo(role: Role): BufferGeometry {
     }), SUPPER.chestnut);
     k.oval(SUPPER.chestnut, [0.045, 0.33, -0.07], [0.038, 0.036, 0.038]);
     k.line(SUPPER.chestnut, 0.007, [[-0.08, 0.26, 0.09], [-0.06, 0.29, 0.1], [-0.03, 0.31, 0.09]], 5);
+  } else if (role === "petra") {
+    // swept raven hair pulled tight into a sculpted high topknot, the
+    // brass band that ties it reading at silhouette range
+    const raven = "#1c1410";
+    // smooth scalp cap swept back, faint sheen toward the crown
+    const cap = new LatheGeometry(
+      [[0.01, 0.22], [0.115, 0.235], [0.133, 0.27], [0.12, 0.31], [0.07, 0.335], [0.01, 0.34]].map(
+        ([r, y]) => new Vector2(r, y),
+      ),
+      20,
+    ).scale(1, 1, 0.9);
+    const pos = cap.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      let x = pos.getX(i), z = pos.getZ(i);
+      z -= 0.02 * Math.max(0, (pos.getY(i) - 0.22) / 0.12); // pulled back
+      pos.setXYZ(i, x, pos.getY(i), z);
+    }
+    cap.computeVertexNormals();
+    k.add(tintGeo(cap, (x, y) => [1, 1, 1].map(() => 0.85 + 0.15 * Math.min(1, (y - 0.22) / 0.12)) as [number, number, number]), raven);
+    // the topknot itself — an off-axis gathered mass, not a sphere
+    k.oval(raven, [0.012, 0.345, -0.045], [0.045, 0.055, 0.042], [0.3, 0, 0.15], 14);
+    k.oval(raven, [-0.008, 0.352, -0.035], [0.03, 0.045, 0.03], [-0.2, 0, -0.3], 12);
+    // brass band binding the knot
+    const band = new TorusGeometry(0.033, 0.006, 6, 18);
+    k.add(band, SUPPER.brass, [0.002, 0.318, -0.042], [Math.PI / 2, 0, 0]);
+    // two escaping wisps at the temples — the line wears her down too
+    for (const s of [-1, 1] as const)
+      k.line(raven, 0.005, [[s * 0.075, 0.25, 0.08], [s * 0.082, 0.21, 0.075], [s * 0.078, 0.175, 0.062]], 5);
+  } else {
+    // Anwar: short dark curls swept back, the separate wires of his
+    // spectacles handled in buildFace
+    const dark = "#241a12";
+    for (let i = 0; i < 11; i++) {
+      const a = -0.1 + (i / 10) * (Math.PI + 0.2);
+      k.oval(dark, [Math.cos(a) * 0.113, 0.235 + 0.012 * Math.sin(i * 2.7), -Math.sin(a) * 0.104 - 0.018], [0.038, 0.042, 0.036]);
+    }
+    // a short swept fringe — curls combed off his worried forehead
+    for (let i = 0; i < 5; i++)
+      k.oval(dark, [-0.05 + i * 0.026, 0.262 + 0.004 * Math.sin(i * 1.9), 0.085 - Math.abs(i - 2) * 0.008], [0.024, 0.03, 0.026]);
   }
+  return k.finish();
+}
+
+/** Anwar's spectacles: narrow brass wire circles meeting at a bridge,
+ *  arms hooked over the ears — real geometry, not a tint */
+function spectaclesGeo(): BufferGeometry {
+  const k = new Kit();
+  for (const s of [-1, 1] as const) {
+    const rim = new TorusGeometry(0.028, 0.0018, 5, 18);
+    k.add(rim, SUPPER.brass, [s * 0.043, 0.196, 0.122]);
+    k.line(SUPPER.brass, 0.0016, [[s * 0.069, 0.196, 0.115], [s * 0.115, 0.2, 0.03], [s * 0.124, 0.19, -0.01]], 5);
+  }
+  k.line(SUPPER.brass, 0.0018, [[-0.015, 0.198, 0.123], [0, 0.202, 0.126], [0.015, 0.198, 0.123]], 4);
   return k.finish();
 }
 
@@ -243,12 +317,16 @@ function browsGeo(role: Role): BufferGeometry {
   const k = new Kit();
   // arched ink brows sweeping ~.026 above the eye line; the commis's worry
   // already reads in the sculpt — inner corner lifted higher on his right
-  const lift = role === "commis" ? 0.004 : 0;
+  const lift = role === "commis" ? 0.004 : role === "anwar" ? 0.007 : 0;
+  // Petra's brows are strong and level — a line, not a plea; Anwar's are
+  // fine and arch high at the inner corner where the worry sits
+  const r = role === "petra" ? 0.0085 : role === "anwar" ? 0.0055 : 0.007;
+  const innerLift = role === "petra" ? -0.006 : role === "anwar" ? 0.007 : 0;
   for (const s of [-1, 1] as const) {
     const inner = s * 0.018, outer = s * 0.082;
     const y = 0.232 + (s === 1 ? lift : 0);
-    k.line(SUPPER.brow, 0.007, [
-      [inner, y + 0.004, 0.115],
+    k.line(SUPPER.brow, r, [
+      [inner, y + 0.004 + innerLift, 0.115],
       [s * 0.05, y + 0.01, 0.118],
       [outer, y - 0.004, 0.1],
     ], 6);
@@ -271,6 +349,14 @@ function mouthGeo(role: Role): BufferGeometry {
     k.line(lip, 0.0045, [[-0.028, 0.098, 0.12], [0, 0.094, 0.124], [0.028, 0.098, 0.12]], 5);
     k.line(lip, 0.003, [[-0.03, 0.101, 0.118], [-0.036, 0.106, 0.112]], 3);
     k.line(lip, 0.003, [[0.03, 0.101, 0.118], [0.036, 0.106, 0.112]], 3);
+  } else if (role === "petra") {
+    // set lips — a firm level line, no performative smile on the line
+    k.oval(lip, [0, 0.099, 0.121], [0.024, 0.006, 0.005]);
+    k.line(lip, 0.003, [[-0.024, 0.099, 0.12], [0, 0.098, 0.123], [0.024, 0.099, 0.12]], 5);
+  } else if (role === "anwar") {
+    // a tentative mouth — corners held a whisper lower than the centre
+    k.oval(lip, [0, 0.1, 0.12], [0.022, 0.007, 0.005]);
+    k.line(lip, 0.003, [[-0.022, 0.096, 0.118], [0, 0.1, 0.122], [0.022, 0.096, 0.118]], 5);
   } else {
     k.oval(lip, [0, 0.1, 0.121], [0.026, 0.008, 0.006]);
     k.line(lip, 0.0035, [[-0.028, 0.098, 0.12], [0, 0.093, 0.124], [0.028, 0.098, 0.12]], 5);
@@ -290,7 +376,8 @@ interface FaceParts {
 
 function buildFace(role: Role): FaceParts {
   const k = new Kit();
-  const skin = role === "couple" ? "#b0765a" : SUPPER.skin;
+  const skin =
+    role === "couple" ? "#b0765a" : role === "petra" ? "#a86a4e" : role === "anwar" ? "#9c6544" : SUPPER.skin;
   // neck — radius .058 from -.045 to .10
   k.cyl(skin === SUPPER.skin ? SUPPER.skinShade : "#96604a", [0, 0.028, 0], 0.058, 0.058, 0.145);
   k.add(skullGeo(role), skin);
@@ -304,6 +391,7 @@ function buildFace(role: Role): FaceParts {
     k.add(glassesGeo(), "#ffffff");
     k.add(moustacheGeo(), "#ffffff", [0, 0, -0.012]);
   }
+  if (role === "anwar") k.add(spectaclesGeo(), "#ffffff");
   return {
     head: k.finish(),
     eyes: eyesGeo(),
@@ -335,14 +423,17 @@ export function ServiceFace({ role, look }: { role: Role; look: Look }) {
   const brows = useRef<Group>(null);
   const mouth = useRef<Group>(null);
   const cur = useRef({ down: 0, turn: 0, worry: 0 });
-  const rolePhase = role === "commis" ? 0 : role === "regular" ? 1.3 : 2.6;
+  const rolePhase =
+    role === "commis" ? 0 : role === "regular" ? 1.3 : role === "petra" ? 0.9 : role === "anwar" ? 2.1 : 2.6;
   useFrame((_, dt) => {
     const st = useGame.getState();
-    if (st.paused) return;
+    // service pauses hold the face; the optional first bite is a wall-clock
+    // vignette, and its companion reaction is allowed to reach the face
+    if (st.paused && !(SIGNATURE_SERVICE && st.taste)) return;
     const step = Math.min(dt, 0.05);
     const damp = reduced ? 1 : 1 - Math.exp(-8 * step);
     const l = cur.current;
-    const target = reduced ? NEUTRAL : look.current;
+    const target = reduced && !(SIGNATURE_SERVICE && st.taste) ? NEUTRAL : look.current;
     l.down += (target.down - l.down) * damp;
     l.turn += (target.turn - l.turn) * damp;
     l.worry += (target.worry - l.worry) * damp;
@@ -410,4 +501,44 @@ export default function CommisHead() {
     look.current.worry = s.delivery.pending.length ? 1 : trip?.nextStop ? 0.7 : 0;
   });
   return <ServiceFace role="commis" look={look} />;
+}
+
+/** Packet J — the brigade's real heads in the portrait sockets (Petra at
+ *  station 0, Anwar at station 2). Same socket contract as PortraitHead:
+ *  the group is scaled to the .4–.48 m line height. Reads the store live —
+ *  Petra darts back to judge on a plate-up and narrows her brows when the
+ *  fire wins; Anwar keeps checking his bowl while he works and glances up
+ *  tentatively, one brow raised, when a plate actually goes out. */
+export function LineHead({ cookId }: { cookId: 0 | 2 }) {
+  const look = useRef({ down: 0, turn: 0, worry: 0 });
+  useFrame(() => {
+    const s = useGame.getState();
+    if (s.paused) return;
+    const t = s.serviceTime;
+    const station = cookId === 0 ? 0 : 2;
+    const cook = s.cooks.find((c) => c.station === station);
+    const working = s.tickets.some(
+      (x) => x.station === station && x.state === "plating",
+    );
+    const ready = s.tickets.some(
+      (x) => x.station === station && x.state === "ready",
+    );
+    const justServed = s.events.some(
+      (e) => e.kind === "plate" && e.verdict === "serve" && t - e.at < 1.4 && t - e.at >= 0,
+    );
+    if (cookId === 0) {
+      look.current.turn = ready ? 0.22 : 0;
+      look.current.down = ready ? 0.06 : 0;
+      look.current.worry = cook?.burning ? 0.55 : ready ? 0.3 : 0.1;
+    } else {
+      look.current.down = working ? 0.3 : justServed ? -0.04 : 0.08;
+      look.current.turn = justServed ? 0.28 : working ? -0.05 : 0;
+      look.current.worry = cook?.burning ? 0.9 : justServed ? 0.5 : 0.35;
+    }
+  });
+  return (
+    <group scale={cookId === 0 ? 1.35 : 1.32}>
+      <ServiceFace role={cookId === 0 ? "petra" : "anwar"} look={look} />
+    </group>
+  );
 }

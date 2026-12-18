@@ -1,8 +1,25 @@
-import { defineConfig } from "vite";
+import { rmSync } from "node:fs";
+import { resolve } from "node:path";
+import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 
+
+/** Generated character LOD experiments live in public/ for the art pipeline,
+ *  but the runtime now uses shared index streams instead of those duplicate
+ *  GLBs. Keep them out of the deployable artifact without deleting the
+ *  regenerable source copies from the author's workspace. */
+function pruneUnusedCharacterLods(): Plugin {
+  return {
+    name: "prune-unused-character-lods",
+    apply: "build",
+    closeBundle() {
+      rmSync(resolve(process.cwd(), "dist/models-opt"), { recursive: true, force: true });
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), pruneUnusedCharacterLods()],
   base: "./",
   build: {
     target: "es2022",

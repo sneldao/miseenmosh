@@ -9,12 +9,14 @@ import {
   PlaneGeometry,
   Vector2,
   Color,
+  MathUtils,
 } from "three";
 import { useGame } from "../game/state";
 import { tellShowing } from "../game/attention";
 import { bandOf } from "../game/taste";
 import type { Arrival } from "../game/delivery";
 import { useReducedMotion } from "./artDirection";
+import { SIGNATURE_SERVICE } from "./livingPass";
 import { ServiceFace } from "./ServiceFace";
 import { Kit, SUPPER, supperCloth, supperMetal, supperSkin, tintGeo } from "./SupperKit";
 
@@ -364,12 +366,16 @@ export function Companion({
   const look = useRef({ down: 0, turn: 0, worry: 0 });
   useFrame((_, dt) => {
     const st = useGame.getState();
-    if (st.paused) return;
     const h = hip.current;
     if (!h) return;
     const step = Math.min(dt, 0.05);
     const damp = reduced ? 1 : 1 - Math.exp(-5 * step);
     const gst = st.guests.find((x) => x.id === guestId);
+    const preview =
+      SIGNATURE_SERVICE && st.taste && gst?.table === st.taste.table ? st.taste : null;
+    // service pauses freeze the room; the preview is a wall-clock vignette
+    // and may still give this table's companion a legible social reaction
+    if (st.paused && !preview) return;
     const telling = gst ? tellShowing(st.serviceTime - gst.tellAt) : false;
     const t = st.serviceTime;
     // the social beat: fight pulls apart, made-up draws back in; the
@@ -380,10 +386,25 @@ export function Companion({
       : 0;
     const a = arrival();
     const aAge = st.phase === "service" && a?.trip.kind === "course" && !reduced && !telling && b === 0 ? t - a.at : -1;
-    const reaction = aAge >= 1.5 && aAge < 4.4 ? Math.sin((Math.PI * (aAge - 1.5)) / 2.9) : 0;
-    const band = reaction && a ? bandOf(a.trip.plates[0].quality) : null;
+    let reaction = aAge >= 1.5 && aAge < 4.4 ? Math.sin((Math.PI * (aAge - 1.5)) / 2.9) : 0;
+    let band = reaction && a ? bandOf(a.trip.plates[0].quality) : null;
+    let glance = aAge < 0 ? 0 : glanceRef?.current ?? 0;
+    if (preview) {
+      const age = Math.max(0, (performance.now() - preview.startedAt) / 1000);
+      reaction = reduced
+        ? age >= 2.15
+          ? 0.65
+          : 0
+        : MathUtils.smoothstep(age, 2.1, 2.65) *
+          (1 - MathUtils.smoothstep(age, preview.duration - 0.35, preview.duration));
+      band = preview.band;
+      glance = reduced
+        ? 0.25
+        : MathUtils.smoothstep(age, 0.45, 1.05) *
+          (1 - MathUtils.smoothstep(age, preview.duration - 0.35, preview.duration)) *
+          0.34;
+    }
     const delighted = band === "nectar" || band === "delight";
-    const glance = aAge < 0 ? 0 : glanceRef?.current ?? 0;
     let partnerTurn = 0, nod = 0, torsoY = 0, torsoX = 0;
     h.rotation.z = 0;
     if (gst && b > 0) {
