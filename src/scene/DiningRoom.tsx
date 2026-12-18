@@ -6,7 +6,8 @@ import { tellShowing, tellStage } from "../game/attention";
 import { useReducedMotion } from "./artDirection";
 import { SEAT_ANCHORS, WAITER_LANE_Z, DINING_FAR_WALL_Z, RELAY_SHELF, RELAY_WAITER, ROOM_SHIFT, tableTop } from "./restaurantLayout";
 import { HATCH_RELAY, LIVING_PASS } from "./livingPass";
-import { TripPlates, TrayCarry } from "./CommisRunner";
+import { LoadedTray, TripPlates, TrayCarry, TRAY_ROW } from "./CommisRunner";
+import { Companion, Seat, SupperTable, coupleFighting } from "./SupperRoom";
 import { sampleTrip, SHELF_DWELL, type Arrival, type Trip } from "../game/delivery";
 import { createReach } from "./reach";
 import { bandOf } from "../game/taste";
@@ -174,7 +175,7 @@ function companionParts(coat: string, grey: boolean): CompanionParts {
     }
     if (flame.current) {
       const f = reduced ? 1 : 0.8 + Math.sin(t * 7.3 + id * 2.1) * 0.22;
-      flame.current.scale.set(1, f, 1);
+      flame.current.scale.set(LIVING_PASS ? 0.55 : 1, LIVING_PASS ? f * 1.1 : f, LIVING_PASS ? 0.55 : 1);
       (flame.current.material as MeshStandardMaterial).emissiveIntensity = 3.4 * f;
     }
     // read the guest live: the tell clock ticks without re-rendering the body
@@ -211,7 +212,7 @@ function companionParts(coat: string, grey: boolean): CompanionParts {
     // pair tables get a second body with a life of its own: the couple
     // fights and makes up on its COUPLE_FIGHT beats, the regulars lean
     // in together, and somebody occasionally passes the salt
-    if (companion.current) {
+    if (!LIVING_PASS && companion.current) {
       const cp = companion.current;
       cp.rotation.y = reduced ? 0 : Math.sin(t * 0.44 + id + 1.9) * 0.11;
       cp.rotation.x = reduced ? 0 : Math.sin(t * 0.62 + id * 1.3) * 0.03;
@@ -231,16 +232,7 @@ function companionParts(coat: string, grey: boolean): CompanionParts {
           // read the beat itself: the freshest line this table actually
           // said — fighting/crying pulls them apart, "made up" draws them
           // back. Falls back to parity when the line was suppressed.
-          let fight = g.tells % 2 === 1;
-          const feed = st.feed;
-          for (let i = feed.length - 1; i >= 0; i--) {
-            const f = feed[i].text;
-            if (!f.startsWith(`Table ${g.table} `)) continue;
-            if (f.includes("fighting") || f.includes("crying")) fight = true;
-            else if (f.includes("made up")) fight = false;
-            else continue; // walk-outs/photo lines share the Table-T prefix
-            break;
-          }
+          const fight = coupleFighting(st, g.table, g.tells);
           if (fight) {
             body.current.rotation.y += 0.5 * b;
             cp.rotation.y -= 0.6 * b;
@@ -288,7 +280,8 @@ function companionParts(coat: string, grey: boolean): CompanionParts {
   // plays on the COUPLE_FIGHT beats at whatever table they've taken
   const paired = g.kind === "couple" || g.kind === "regulars";
   const coat2 = COATS[(id + 2) % COATS.length];
-  const cp = paired ? companionParts(coat2, g.kind === "regulars") : null;
+  // LP seats a real bespoke figure — the painted bust is the control path
+  const cp = !LIVING_PASS && paired ? companionParts(coat2, g.kind === "regulars") : null;
   return (
     <group
       position={[x, y, z]}
@@ -390,6 +383,21 @@ function companionParts(coat: string, grey: boolean): CompanionParts {
 
       {/* the second chair — pair tables get a body with its own idle
           life; gestures ride this guest's tell clock in useFrame */}
+      {paired && LIVING_PASS && (
+        <group position={[-0.605, 0, 0.015]} rotation={[0, 0.52, 0]} scale={1.1}>
+          <Companion
+            regular={g.kind === "regulars"}
+            glanceRef={glanceRef}
+            floor={-y / 1.1}
+            guestId={id}
+            arrival={() => {
+              const s = useGame.getState();
+              const gg = s.guests.find((x) => x.id === id);
+              return gg ? arrivalFor(s, id, gg.table) : null;
+            }}
+          />
+        </group>
+      )}
       {paired && cp && (
         <group ref={companion} position={[-0.62, 0, -0.14]} scale={scale * 1.32}>
           <mesh geometry={cp.mass} material={crewClothMat()} castShadow />
@@ -415,42 +423,25 @@ function companionParts(coat: string, grey: boolean): CompanionParts {
 
       {/* the actual round top now lives INSIDE the named table group so the
           ray probe hits the surface the plates claim — not a sibling */}
-      <mesh position={[0, 0.62, 0.62]}>
-        <cylinderGeometry args={[0.5, 0.5, 0.34, 18, 1, true]} />
-        {/* the flagship starches 101's cloth — white, pressed, no excuses */}
-        <meshStandardMaterial color={g?.table === hundredOne && venue >= 2 ? "#f7f2e6" : "#efe6d2"} roughness={1} side={2} />
-      </mesh>
-      {LIVING_PASS && (
-        <group>
-          {/* tapered pedestal down to the floor — the cloth doesn't hang in
-              air. Local bottom is -y (the seat's own trim), top .6 under
-              the cloth fold; a brass foot finishes it */}
-          <mesh position={[0, (0.6 - y) / 2, 0.62]}>
-            <cylinderGeometry args={[0.055, 0.11, 0.6 + y, 12]} />
-            <meshStandardMaterial color="#241d16" roughness={0.85} />
-          </mesh>
-          <mesh position={[0, -y + 0.012, 0.62]}>
-            <cylinderGeometry args={[0.16, 0.18, 0.024, 16]} />
-            <meshStandardMaterial color="#8a6a34" metalness={0.6} roughness={0.45} />
-          </mesh>
-          {/* one dark petrol linen runner down the table, a narrow gold
-              line inset along its centre */}
-          <mesh position={[0, 0.828, 0.62]}>
-            <boxGeometry args={[0.92, 0.004, 0.17]} />
-            <meshStandardMaterial color="#1f4a4d" roughness={0.9} />
-          </mesh>
-          <mesh position={[0, 0.831, 0.62]}>
-            <boxGeometry args={[0.92, 0.0015, 0.012]} />
-            <meshStandardMaterial color="#c9a24a" metalness={0.5} roughness={0.4} />
-          </mesh>
-        </group>
+      {!LIVING_PASS && (
+        <mesh position={[0, 0.62, 0.62]}>
+          <cylinderGeometry args={[0.5, 0.5, 0.34, 18, 1, true]} />
+          {/* the flagship starches 101's cloth — white, pressed, no excuses */}
+          <meshStandardMaterial color={g?.table === hundredOne && venue >= 2 ? "#f7f2e6" : "#efe6d2"} roughness={1} side={2} />
+        </mesh>
       )}
-      {/* candle = visibility anchor; under LP it steps off the food's spot */}
-      <mesh position={LIVING_PASS ? [0.36, 0.86, 0.44] : [0.2, 0.86, 0.62]}>
-        <cylinderGeometry args={[0.022, 0.026, 0.12, 8]} />
-        <meshStandardMaterial color="#f0e4c8" roughness={0.9} />
-      </mesh>
-      <mesh ref={flame} position={LIVING_PASS ? [0.36, 0.955, 0.44] : [0.2, 0.955, 0.62]}>
+      {/* the bentwood chair under this diner — LP only, behind the body,
+          legs on the seat's own floor trim */}
+      {LIVING_PASS && <Seat floor={-y} seat={[0.44, 0.53, 0.46, 0.5, 0.54][id % 5]} z={[-0.18, 0.21, 0.0, 0.18, 0.02][id % 5]} />}
+      {/* candle = visibility anchor; under LP the supper table dresses its
+          own brass stick and only the live wick stays here */}
+      {!LIVING_PASS && (
+        <mesh position={[0.2, 0.86, 0.62]}>
+          <cylinderGeometry args={[0.022, 0.026, 0.12, 8]} />
+          <meshStandardMaterial color="#f0e4c8" roughness={0.9} />
+        </mesh>
+      )}
+      <mesh ref={flame} position={LIVING_PASS ? [0.399, 1.016, 0.775] : [0.2, 0.955, 0.62]}>
         <sphereGeometry args={[0.02, 8, 8]} />
         <meshStandardMaterial color="#ffd9a0" emissive="#ffb04a" emissiveIntensity={3} />
       </mesh>
@@ -466,10 +457,14 @@ function companionParts(coat: string, grey: boolean): CompanionParts {
       <group name={`Table-${g.table}`} position={[0, 0.825, 0.62]}>
         {/* the round surface itself — inside the named group at -.025 so
             the ray test lands on the cloth the plates claim */}
-        <mesh position={[0, -0.025, 0]} castShadow>
-          <cylinderGeometry args={[0.52, 0.52, 0.05, 18]} />
-          <meshStandardMaterial color="#d9cdb6" roughness={0.85} />
-        </mesh>
+        {LIVING_PASS ? (
+          <SupperTable id={g.table} floor={-y - 0.825} flagship={g?.table === hundredOne && venue >= 2} />
+        ) : (
+          <mesh position={[0, -0.025, 0]} castShadow>
+            <cylinderGeometry args={[0.52, 0.52, 0.05, 18]} />
+            <meshStandardMaterial color="#d9cdb6" roughness={0.85} />
+          </mesh>
+        )}
         {/* the setting: a real generated cover — plate, cutlery, bottle —
             laid on the cloth where the flat circle + dark stub used to be.
             When a course lands the cover gives way — one owner of the top */}
@@ -480,7 +475,7 @@ function companionParts(coat: string, grey: boolean): CompanionParts {
             </Suspense>
           </PropBoundary>
         )}
-        {LIVING_PASS && <LandedPlates guestId={id} />}
+        {LIVING_PASS && <LandedPlates guestId={id} settingDown={settingDown} />}
       </group>
     </group>
   );
@@ -505,6 +500,8 @@ function WaiterBody({
   moving,
   trayRef,
   bend,
+  servingRef,
+  handling,
 }: {
   moving: boolean;
   /** relay only: the carried board — the reach rig aims both hands at it */
@@ -512,6 +509,13 @@ function WaiterBody({
   /** relay only: hip bow — written by the owner each frame, applied to the
    *  Spine bone so the feet stay planted */
   bend?: { current: number };
+  /** relay only, paired loads: the row currently sliding to the cloth —
+   *  the right hand rides it while the left keeps the board */
+  servingRef?: { current: Group | null };
+  /** relay only, paired loads: written by the owner before the visibility
+   *  gate — `paired` widens the grip to the board's edges, `placing` puts
+   *  the right hand on the row gliding to the cloth */
+  handling?: { current: { paired: boolean; placing: boolean } };
 }) {
   const { scene, animations } = useGLTF(modelUrl("characters/waiter.glb"));
   const rig = useMemo(() => {
@@ -591,15 +595,30 @@ function WaiterBody({
     const tray = trayRef?.current;
     if (tray?.visible && tray.parent) {
       const yaw = tray.parent.rotation.y;
+      // paired set-down: during the place slide the right hand rides the
+      // row gliding to the cloth; the left stays under the board
+      const row = handling?.current.placing ? servingRef?.current : null;
+      const paired = handling?.current.paired ?? false;
       for (const { reach, side, target } of rig.hands) {
+        if (row && side === -1) {
+          row.getWorldPosition(target);
+          target.x -= 0.09 * Math.cos(yaw);
+          target.z += 0.09 * Math.sin(yaw);
+          target.y -= 0.04;
+          reach.aim(target, 1);
+          continue;
+        }
+        // a paired board is wider — hold its edges lower and farther out,
+        // clear of the plates instead of between them
+        const grip = paired ? 0.235 : 0.145;
         tray.getWorldPosition(target);
-        target.x += side * 0.145 * Math.cos(yaw);
-        target.z -= side * 0.145 * Math.sin(yaw);
+        target.x += side * grip * Math.cos(yaw);
+        target.z -= side * grip * Math.sin(yaw);
         const slide =
           tray.position.z > 0.42 ? Math.min(0.15, (tray.position.z - 0.42) * 0.4) : 0;
         target.x -= slide * Math.sin(yaw);
         target.z -= slide * Math.cos(yaw);
-        target.y -= 0.06;
+        target.y -= paired ? 0.09 : 0.06;
         reach.aim(target, 1);
       }
     }
@@ -709,11 +728,22 @@ function Waiter() {
 function RelayWaiter() {
   const g = useRef<Group>(null), tray = useRef<Group>(null);
   const bend = useRef(0);
+  const serving = useRef<Group>(null);
+  // paired-load flags for the arm solver — written every frame before the
+  // board's visibility gate so the grip never lags the payload
+  const handling = useRef({ paired: false, placing: false });
   const reduced = useReducedMotion();
   const trip = useGame((s) => {
     const w = s.delivery.relay?.waiter;
-    return w && w.id !== s.delivery.arrivals.at(-1)?.trip.id ? w : null;
+    return w && (w.nextStop || w.id !== s.delivery.arrivals.at(-1)?.trip.id) ? w : null;
   });
+  // a paired load: true once the first stop's own row has landed — the
+  // serving row leaves the board, the onward row stays
+  const unloaded = useGame(
+    (s) =>
+      !!s.delivery.relay?.waiter &&
+      s.delivery.relay.waiter.id === s.delivery.arrivals.at(-1)?.trip.id,
+  );
   const target = useMemo(() => new Vector3(), []);
   const [moving, setMoving] = useState(false);
   const walking = useRef(false);
@@ -723,6 +753,9 @@ function RelayWaiter() {
     root.visible = s.phase === "service";
     const w = s.delivery.relay?.waiter;
     const sm = w ? sampleTrip(w, s.serviceTime) : null;
+    const paired = !!w && (!!w.nextStop || w.fromTable != null);
+    handling.current.paired = paired;
+    handling.current.placing = sm?.phase === "place";
     const pos = sm?.pos ?? RELAY_WAITER;
     // the deck's +0.26 lives on the parent group — apply it exactly once
     root.position.set(pos[0], pos[1] - 0.26, pos[2]);
@@ -749,18 +782,21 @@ function RelayWaiter() {
       Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-10 * Math.min(dt, 0.05)));
     const walk = sm?.phase === "carry" || sm?.phase === "return";
     if (walk !== walking.current) { walking.current = walk; setMoving(walk); }
+    // a paired board stays put through the first release — it still holds
+    // the onward row; it only leaves the frame at the final set-down
     board.visible =
       !!w &&
       !!sm &&
-      sm.phase !== "release" &&
-      sm.phase !== "return" &&
-      s.delivery.arrivals.at(-1)?.trip.id !== w.id;
+      (!!w.nextStop ||
+        (sm.phase !== "release" &&
+          sm.phase !== "return" &&
+          s.delivery.arrivals.at(-1)?.trip.id !== w.id));
     if (!board.visible || !w || !sm) return;
     // level board: local yaw cancels the root's, so the payload reads
     // square to the room wherever he turns
     board.rotation.y = -root.rotation.y;
     board.position.set(0, 1.12, 0.42);
-    if (sm.phase === "lift" || sm.phase === "place") {
+    if (sm.phase === "lift" || (sm.phase === "place" && !paired)) {
       const lift = sm.phase === "lift";
       const dest = lift ? RELAY_SHELF : tableTop(w.table - 10);
       target.set(...dest);
@@ -772,22 +808,57 @@ function RelayWaiter() {
       const t = lift ? 1 - sm.progress : sm.progress;
       board.position.lerp(target, t * t * (3 - 2 * t));
     }
+    // paired set-down: the board stays level at carry height — only the
+    // stop's own row glides to the cloth, with a small rise-and-settle
+    if (paired && serving.current) {
+      const row = serving.current;
+      row.position.set(0, 0, w.nextStop ? -TRAY_ROW : TRAY_ROW);
+      if (sm.phase === "place") {
+        target.set(...tableTop(w.table - 10));
+        target.y += 0.012;
+        board.worldToLocal(target);
+        const t = MathUtils.smoothstep(sm.progress, 0, 1);
+        row.position.lerp(target, t);
+        row.position.y += 0.1 * Math.sin(Math.PI * t);
+      }
+    }
   }, -1);
   if (reduced) return null;
   return (
     <group name="RelayWaiter" ref={g} position={[RELAY_WAITER[0], 0, RELAY_WAITER[2]]} visible={false}>
       <PropBoundary fallback={null}>
         <Suspense fallback={null}>
-          <WaiterBody moving={moving} trayRef={tray} bend={bend} />
+          <WaiterBody
+            moving={moving}
+            trayRef={tray}
+            bend={bend}
+            servingRef={serving}
+            handling={handling}
+          />
         </Suspense>
       </PropBoundary>
       <group name="WaiterTray" ref={tray} visible={false}>
-        {trip && (
-          <>
-            <TrayCarry n={trip.plates.length} />
-            <TripPlates trip={trip} />
-          </>
-        )}
+        {trip &&
+          (trip.nextStop || trip.fromTable != null ? (
+            <>
+              <TrayCarry n={4} />
+              {!unloaded && (
+                <group
+                  ref={serving}
+                  position={[0, 0, trip.nextStop ? -TRAY_ROW : TRAY_ROW]}
+                >
+                  <TripPlates trip={trip} />
+                </group>
+              )}
+              {trip.nextStop && (
+                <group position={[0, 0, TRAY_ROW]}>
+                  <TripPlates trip={trip.nextStop} />
+                </group>
+              )}
+            </>
+          ) : (
+            <LoadedTray trip={trip} />
+          ))}
       </group>
     </group>
   );
@@ -1117,6 +1188,12 @@ function ForkFX({
     // mouth slightly ahead of and below the head bone
     const top = tableTop(seat);
     w.current.plate.set(top[0], top[1] + 0.01, top[2]);
+    // a grouped course lays its plates across the top like the tray rows:
+    // aim the fork at the first one — the same plate that owns first bite
+    if (a.trip.orders) {
+      w.current.plate.x -= TRAY_ROW;
+      if (a.trip.plates.length > 2) w.current.plate.z -= TRAY_ROW;
+    }
     r.head.getWorldPosition(w.current.mouth).add(MOUTH_OFF);
     // the tip sweeps plate -> mouth -> plate with the bite envelope
     w.current.target.copy(w.current.plate).lerp(w.current.mouth, bite);
@@ -1162,10 +1239,17 @@ function ForkFX({
  *  Guest's unscaled table frame, on the named top. A bread basket joins at
  *  the side without clearing the course; linked trips of one course share
  *  the top with offsets rather than overwriting each other. */
-function LandedPlates({ guestId }: { guestId: number }) {
+function LandedPlates({ guestId, settingDown }: { guestId: number; settingDown: boolean }) {
   const arrivals = useGame((s) => s.delivery.arrivals);
   const inService = useGame((s) => s.phase === "service");
   const table = useGame((s) => s.guests.find((x) => x.id === guestId)?.table ?? -1);
+  // grouped loads only: while any new course's row slides onto this cloth
+  // (the Guest's own set-down read — never a second sampleTrip) the
+  // previous course steps aside; bread and linked chunks are preserved
+  const replacing = useGame((s) => {
+    const w = s.delivery.relay?.waiter;
+    return !!(s.delivery.grouped && settingDown && w && !w.linked);
+  });
   const { course, bread } = useMemo(() => {
     const course: Trip[] = [];
     let bread: Trip | null = null;
@@ -1186,7 +1270,7 @@ function LandedPlates({ guestId }: { guestId: number }) {
   const n = course.length;
   return (
     <group>
-      {course.map((t, i) => (
+      {!replacing && course.map((t, i) => (
         <group
           key={t.id}
           position={[i * 0.36 - (n - 1) * 0.18, 0.012, 0]}
@@ -1278,7 +1362,9 @@ export default function DiningRoom() {
       </group>
       <group position={[SEAT_ANCHORS[2][0], 0, SEAT_ANCHORS[2][1]]} scale={1.1}>
         <DinerFX seat={2} guestId={2}>
-          <GuestGLB id={2} file="guest-c" base="human_000085" tell="human_000080" fight="human_000050" makeup="human_000025" position={[0, LIVING_PASS ? 0.941 : 0.26, -0.06]} scale={0.9} />
+          {/* Under Living Pass the seat drops until the posed skirt clears
+              the cloth: 1.053 m minus 0.191 x 1.1, against a 0.885 m table. */}
+          <GuestGLB id={2} file="guest-c" base="human_000085" tell="human_000080" fight="human_000050" makeup="human_000025" position={[0, LIVING_PASS ? 0.75 : 0.26, -0.06]} scale={0.9} />
         </DinerFX>
       </group>
       <group position={[SEAT_ANCHORS[3][0], 0, SEAT_ANCHORS[3][1]]} scale={0.86}>

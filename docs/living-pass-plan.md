@@ -8,7 +8,7 @@ This is a post-freeze production track, not a change to the jam candidate. It im
 
 ## Trying the working slice
 
-Run `VITE_LIVING_PASS=1 npm run dev` on `living-pass/working-service`. Use an isolated browser profile for testing. The flag selects the new character, workstation, cameras and physical route; the action guards, delivery ledger and replay clock are shared with the control. Neither build changes the service deadline. **M** (motion) owns the performance; **I** (illustration) identifies the cook. There is no new verb.
+Run `VITE_LIVING_PASS=1 npm run dev` on `main`. Use an isolated browser profile for testing. The flag selects the new character, workstation, cameras and physical route; the action guards, delivery ledger and replay clock are shared with the control. Neither build changes the service deadline. **M** (motion) owns the performance; **I** (illustration) identifies the cook. There is no new verb.
 
 On Night 2, let Dimitri work for five seconds before calling the first lamb with `1`. Press `Q` to step up to the pan. Press `M` to save it or let the warning expire. `0` returns to the pass; `F` collects the selected **ready** plate, `I` inspects it, and `S` serves. `W` from the pass steps into the room. The operator can skip the close-ups. Night 1 intentionally keeps the player at the pass. To test a late correction, let the sauce split, collect the plate and press `M` before serving. Pointer movement steers the committed correction in first person; the keyboard-only stroke still works.
 
@@ -16,7 +16,7 @@ The hero combines the existing `assets/meshy/dimitri-pilot/runtime-dimitri.glb` 
 
 ### Packet F: hatch relay (experimental)
 
-On `living-pass/hatch-relay`, use `VITE_LIVING_PASS=1 VITE_HATCH_RELAY=1 npm run dev -- --port 5192 --strictPort`. Without both flags, service still uses the door route. Motion owns the transfer; there is no new action, interrupt or change to scoring or service time. The commis takes the aisle between sauce and pastry, sets the marked tray on the petrol shelf and returns empty. The dining waiter can lift it after 0.4 seconds. If the waiter is still out, the shelf holds the tray and the next dispatch waits at the pass. Only the waiter’s set-down starts the diner’s reaction. Reduced motion omits the moving carriers, not the delivery.
+Use `VITE_LIVING_PASS=1 VITE_HATCH_RELAY=1 npm run dev -- --port 5192 --strictPort`. Without both flags, service still uses the door route. Motion owns the transfer; there is no new action, interrupt or change to scoring or service time. The commis takes the aisle between sauce and pastry, sets the marked tray on the petrol shelf and returns empty. The dining waiter can lift it after 0.4 seconds. If the waiter is still out, the shelf holds the tray and the next dispatch waits at the pass. Only the waiter’s set-down starts the diner’s reaction. Reduced motion omits the moving carriers, not the delivery.
 
 With that server running, `node scripts/probe-relay.mjs` checks ticket 1 on the commis, shelf, waiter and Table 13, then the split outcome with reduced motion. It writes local shots under `film/working-service/relay/`. The original film goldens remain for the door route. The relay replay test pins the two new landing times (9.392 s saved, 13.492 s split) while retaining the original judgments, identity and recipient.
 
@@ -29,11 +29,43 @@ Run `VITE_LIVING_PASS=1 VITE_HATCH_RELAY=1 npm test -- src/game/serviceCapacity.
 | 9 | Door | 10 | 35 | 35 | 104.1 | 95.7 |
 | 9 | Relay | 29 | 16 | 16 | 40.6 | 37.5 |
 
-No plate went missing or arrived twice, but the relay still accumulates a queue. The shelf held a tray for up to 3.8 seconds. This is not cleared for rollout. The next capacity experiment should measure grouped loads without changing a plate’s dispatch time, recipient or mark.
+No plate went missing or arrived twice, but the relay still accumulates a queue. The shelf held a tray for up to 3.8 seconds. This is not cleared for rollout.
+
+### Packet G: grouped loads (experimental)
+
+Run `VITE_LIVING_PASS=1 VITE_HATCH_RELAY=1 VITE_GROUPED_LOADS=1 npm run dev -- --port 5192 --strictPort`. Leave the third flag off to compare with Packet F. Motion owns the handoff: no extra prompt or action. A free commis lifts immediately. Only consecutive singles already waiting at the pass can share a board: up to four for one guest, or two rows of up to two for two different tables. Bread and linked batches keep their own trips. Neither runner waits for a better combination or changes the order of service.
+
+The waiter sets down one row at a time, takes the clear aisle between stops and returns after the last one. Each stop starts its own reaction. Its original orders keep their dispatch times, course IDs, conditions and marks; replay tracks the requested ticket, not the head of the tray. In reduced motion the shelf and tables keep their contents but the moving carriers are omitted.
+
+Seed 9001, 150 seconds, 45 individual serves per night. Queued plates are a subset of outstanding plates. Open and completed delivery times start at each plate's own dispatch. Shelf time starts when the commis sets the tray down and is sampled while the shelf is occupied.
+
+| Night | F arrived | G arrived | Outstanding | Queued at pass | Shared / lifts | Two stops | Peak outstanding | Oldest open (s) | Longest completed (s) | Longest on shelf (s) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2 | 30 | 39 | 6 | 0 | 13 / 27 | 12 | 8 | 17.5 | 17.5 | 6.7 |
+| 9 | 29 | 41 | 4 | 2 | 13 / 26 | 12 | 7 | 16.4 | 16.5 | 7.1 |
+
+Every accepted ticket was accounted for in order at every tick. The longest shelf holds increased from 3.8 seconds on both nights. The queue is smaller but not gone. Keep grouped loads opt-in. Distinguish plates still travelling at the bell from orders stuck at the pass before any rollout decision. Do not extend service or hold the review open.
+
+With the server running, `node scripts/probe-relay.mjs --grouped` follows the first two-stop pickup from real Night 2 actions (ticket 10 to Table 14, then 11 to Table 12). Run without the argument for the single-plate save and miss. For the capacity comparison run `VITE_LIVING_PASS=1 VITE_HATCH_RELAY=1 VITE_GROUPED_LOADS=1 npm test -- src/game/serviceCapacity.test.ts` and repeat with the third flag set to `0`.
+
+### Packet H: the second chair
+
+`VITE_LIVING_PASS=1` enables the visual pass without requiring either delivery experiment. Motion owns the moment. The commis watches the load and his brows lift when orders queue. At a two-top the companion looks down at the dish, then across to the diner. A live tell takes priority. Pause holds the pose and reduced motion leaves the companion seated without the gesture.
+
+The commis keeps the existing Meshy body. The new heads, seated companions, bentwood chairs, folded linen, table settings and planters use vertex-coloured geometry with shared materials. No new downloaded assets, lights or post-processing. The plate still belongs to the same named table.
+
+For the matched shots, start the three-flag server from Packet G and run `node scripts/probe-relay.mjs --art`. The probe checks the head and collar against the rendered pose and records the rescue at Table 13, including a 740 x 390 room view. Inspect `film/working-service/dining-art/` locally. The replay fixes the service beat, not every ambient animation frame.
+
+| 960 x 540, DPR 1, shadows on | G calls | H calls | G triangles | H triangles |
+| --- | ---: | ---: | ---: | ---: |
+| Commis carrying | 354 | 360 | 1,419,270 | 1,451,268 |
+| First bite | 189 | 192 | 1,173,574 | 1,226,312 |
+
+These are individual Chromium software-rendered frames in Daytona, not sustained frame rates. TypeScript, the three-flag production build, 58 delivery/replay/layout tests, the grouped handoff and camera sightline checks passed. The principal diner's raised forearm can still obscure the face in the close-up. The standing bar guests retain their printed faces.
 
 ### Reproducing the evidence
 
-Use Playwright in an isolated context. If it isn't installed in the project, set `PLAYWRIGHT_MODULE` to the absolute path to its `index.mjs`; `CHROME_PATH` optionally selects an installed browser. Each script starts its own dev server.
+Use Playwright in an isolated context. If it isn't installed in the project, set `PLAYWRIGHT_MODULE` to the absolute path to its `index.mjs`; `CHROME_PATH` optionally selects an installed browser. The probe-layout and replay-film scripts each start their own dev server.
 
 ```sh
 node scripts/probe-layout.mjs
@@ -49,17 +81,17 @@ For seed 9001, the regulars occupy Table 13, guest 3. The expected mark is 35450
 
 **Rollout remains blocked by capacity.** The seeded stress test accounts for every single-plate judgment through the closing bell, distinguishing arrivals from in-flight and waiting plates. A green accounting test does not mean the queue drained. Keep the relay opt-in until the backlog is resolved. Rescuer attribution survives the handoff to the next briefing in memory; a reload uses the recorded outcome without guessing who saved it.
 
-## Implementation status - 17 December 2026
+## Implementation status — 17 December 2026 (upstream through Packet F, including Dimitri)
 
-The vertical slice is merged on `main`, opt-in behind `VITE_LIVING_PASS=1`: the first slice on `living-pass/working-service` (LP0-3) and the environment pass on `living-pass/environment` are both upstream. The frozen jam candidate is untouched. The Dimitri refinement (Packet E) and the hatch relay (Packet F) are on `living-pass/hatch-relay`.
+The vertical slice, environment pass, Dimitri refinement (Packet E) and hatch relay (Packet F) are merged on `main`. The slice requires `VITE_LIVING_PASS=1`; the relay and grouped loads each require an additional flag. The frozen jam candidate is untouched.
 
 **Delivered.** LP0: shared `restaurantLayout.ts`, accumulator-driven replay/live clock parity, `probe-layout.mjs` sightline harness. LP0-1: authored dining shell — rain-streaked windows, copper pendants, aged plaster and timber, worn tiles, environmental reflections and contact shadows at zero extra real-time lights. LP1 partial: dimensional `DimitriHead` on the existing GLB body — he stirs, tastes (tip within 4.1 mm of the mouth), reaches for the heat control, arrests on the warning, looks to the actual player camera and reacts to the outcome; the five-finger spoon grip is calibrated against the real skinned mesh and pinned after every mixer write, and the warning gaze always beats the arrival glance. LP2: `SauceSurface` wake follows the real spoon tip inside the working copper pan, oil islands bead amber as the split develops, the pour ribbon lands on the actual `PlateTarget-<id>`, action guards unify raycast and keyboard, and pointer steering drives committed corrections. LP3 partial: immutable `ServedPlate`/`Dispatch` ledger, FIFO with linked trips over four plates, deterministic identity marks, the diner examines, bites and reacts by `bandOf(quality)`, and the rescuer identity (`chef`/`dimitri`/`none`) carries into the next morning's beat. LP3 experimental: the hatch relay — a kitchen leg, a physical shelf, a room waiter and a measured capacity improvement from 9-10 to 29-30 arrivals out of 45.
 
 **Verified.** 518/518 Vitest (control suite, excluding the separately measured capacity runs), `tsc` clean, probe green including a 180-frame sustained-warning hold, save/miss/first-bite goldens intact on the door route, relay replay expectations green, rendered plate continuity verified against the replay owner on both the normal and reduced-motion paths, isolated production build clean with zero page errors. Headless Chrome rejects native pointer lock even on a bare page; the fallback and simulated-lock routing are verified, but native mouse capture still needs one manual browser run.
 
-**Known gaps, honestly.** Capacity: even with the relay, 15-16 of 45 individually served plates are still outstanding at close — the next experiment is grouped loads (see Packet F above), not faster walking. Performance: the pan view draws ~351 calls / 1.40 M triangles, over the budget in `technical-art` terms; audit before LP4. Craft: Dimitri's grip and facial sculpt are a refined in-engine hybrid, still short of the Blender-authored rig of LP1; Petra and Anwar keep portrait heads; the dining room's supporting cast and furniture now read behind the improved leads. LP4 ensemble and LP5 history are not started.
+**Known gaps.** Capacity: Packet G reduced outstanding plates at close from 15–16 to 4–6 in the two seeded services. Performance: the pan view previously drew ~351 calls / 1.40 M triangles. Packet H's carry and bite shots also exceed the geometry budget. Craft: Dimitri's grip and facial sculpt are a refined in-engine hybrid, still short of the Blender-authored rig of LP1. Petra and Anwar keep portrait heads. LP4 ensemble and LP5 history are not started.
 
-**Next investment, in order:** (1) Packet G — coordinated service and grouped loads, measured against the same capacity benchmark without changing dispatch times, recipients or marks; (2) dining-room supporting cast and furniture to the new standard; (3) the performance audit; then LP4.
+**Next investment:** audit rendering cost before LP4, then refine the primary diner's fork and wrist pose against the actual mouth from the room camera.
 
 ## What to build first
 

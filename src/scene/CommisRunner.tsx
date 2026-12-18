@@ -46,6 +46,7 @@ import { sampleTrip, type Trip } from "../game/delivery";
 import { applyStandbySway } from "./idleLoops";
 import { createReach } from "./reach";
 import { PortraitHead } from "./IllustratedCook";
+import CommisHead from "./ServiceFace";
 import FoodModel from "./FoodModel";
 import commisURL from "../../assets/meshy/commis-pilot/runtime-commis.glb?url";
 
@@ -72,6 +73,11 @@ function findBone(root: Object3D, ...names: string[]): Bone | null {
   });
   return hit;
 }
+
+/** half the board's row pitch — a stop's plates sit in their own row so
+ *  one row can leave at a table while the onward row stays; the same pitch
+ *  spaces the 2×2 grid on a single stop */
+export const TRAY_ROW = 0.15;
 
 /** A plate's identity mark: a short herb stroke on the rim at an angle from
  *  the ticket id alone — same plate, same mark, wherever it renders
@@ -134,13 +140,13 @@ export function TripPlates({ trip }: { trip: Trip }) {
     <group>
       {trip.plates.slice(0, 4).map((p, i, arr) => {
         // a lone plate rides centred; a table's worth spreads on the 2x2
-        const px = arr.length === 1 ? 0 : (i % 2 - 0.5) * 0.3;
+        const px = arr.length === 1 ? 0 : (i % 2 - 0.5) * 2 * TRAY_ROW;
         // under the relay a pair rides as one row centred in z — the shelf
         // and the waiter's board present plates across, not as a 2x2
         const pz =
           arr.length === 1 || (HATCH_RELAY && arr.length === 2)
             ? 0
-            : (Math.floor(i / 2) - 0.5) * 0.3;
+            : (Math.floor(i / 2) - 0.5) * 2 * TRAY_ROW;
         return (
           <group key={p.ticketId} position={[px, 0, pz]}>
             {/* small cream ceramic, gold band — reads as service, not prep */}
@@ -179,6 +185,29 @@ export function TrayCarry({ n }: { n: number }) {
       <boxGeometry args={[w, 0.024, d]} />
       <meshStandardMaterial color={COPPER} roughness={0.4} metalness={0.5} />
     </mesh>
+  );
+}
+
+/** Whatever is physically on one tray: a single stop's plates centred, or
+ *  a paired load's two rows — the same TripPlates, never duplicated. */
+export function LoadedTray({ trip }: { trip: Trip }) {
+  if (!trip.nextStop)
+    return (
+      <>
+        <TrayCarry n={trip.plates.length} />
+        <TripPlates trip={trip} />
+      </>
+    );
+  return (
+    <>
+      <TrayCarry n={4} />
+      <group position={[0, 0, -TRAY_ROW]}>
+        <TripPlates trip={trip} />
+      </group>
+      <group position={[0, 0, TRAY_ROW]}>
+        <TripPlates trip={trip.nextStop} />
+      </group>
+    </>
   );
 }
 
@@ -513,11 +542,13 @@ export default function CommisRunner() {
     // carry pose leaves them wide of a single board
     if (carrying && foodRef.current && trip.leg === "kitchen") {
       const yaw = g.rotation.y;
+      // a paired board is wider — hold its edges, not a single tray's
+      const grip = trip.nextStop ? 0.235 : 0.15;
       for (const { reach, side, target } of rig.hands) {
         foodRef.current.getWorldPosition(target);
-        target.x += side * 0.15 * Math.cos(yaw);
-        target.z -= side * 0.15 * Math.sin(yaw);
-        target.y -= 0.055;
+        target.x += side * grip * Math.cos(yaw);
+        target.z -= side * grip * Math.sin(yaw);
+        target.y -= trip.nextStop ? 0.09 : 0.055;
         reach.aim(target, 1);
       }
     }
@@ -528,20 +559,19 @@ export default function CommisRunner() {
     <group ref={root} position={[STANDBY_X, 0, LANE.idle]} visible={false}>
       <primitive object={rig.scene} dispose={null} />
       {createPortal(
-        <group scale={0.7}>
-          <PortraitHead cookId={3} />
-        </group>,
+        LIVING_PASS ? (
+          <CommisHead />
+        ) : (
+          <group scale={0.7}>
+            <PortraitHead cookId={3} />
+          </group>
+        ),
         rig.socket
       )}
       {createPortal(
         <>
           <group ref={foodRef}>
-            {trip && (
-              <>
-                <TrayCarry n={trip.kind === "course" ? Math.min(4, trip.plates.length) : 1} />
-                <TripPlates trip={trip} />
-              </>
-            )}
+            {trip && <LoadedTray trip={trip} />}
           </group>
           <group ref={cleanRef} visible={false}>
             <CleanPlateStack />
@@ -573,8 +603,7 @@ export function HatchShelf() {
       </mesh>
       {trip && (
         <group name="StagedTray">
-          <TrayCarry n={trip.plates.length} />
-          <TripPlates trip={trip} />
+          <LoadedTray trip={trip} />
         </group>
       )}
     </group>

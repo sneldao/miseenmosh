@@ -1,5 +1,7 @@
 import { useEffect, useMemo } from "react";
 import { LIVING_PASS } from "./livingPass";
+import { ROOM_DIVIDERS } from "./restaurantLayout";
+import { planterPair } from "./SupperRoom";
 import { BufferAttribute, BufferGeometry, Color, ConeGeometry, CylinderGeometry } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import {
@@ -68,10 +70,7 @@ const LEAF_B = "#57854f";
  *  Living Pass: the front aisle runs at z −5.94 — the planters step back
  *  behind it so the route stays clear. */
 export const DIVIDERS: { x: number; z: number }[] = LIVING_PASS
-  ? [
-      { x: -2.95, z: -7.93 },
-      { x: 1.55, z: -7.65 },
-    ]
+  ? ROOM_DIVIDERS
   : [
       { x: -2.95, z: -5.7 },
       { x: 1.55, z: -5.62 },
@@ -80,6 +79,9 @@ export const DIVIDERS: { x: number; z: number }[] = LIVING_PASS
 const LEAVES = [0.35, -0.25, 0.6, -0.5, 0.12, -0.62];
 
 function furnitureGeometry(): BufferGeometry {
+  // LP dresses the same divider centres as bespoke fluted planters —
+  // identical footprint, no column-and-cone silhouettes
+  if (LIVING_PASS) return planterPair(ROOM_DIVIDERS);
   const parts: BufferGeometry[] = [];
   for (const { x, z } of DIVIDERS) {
     const at = (y: number): [number, number, number] => [x, y, z];
@@ -122,13 +124,13 @@ const STANDING: StandingGuest[] = [
   // the teal suit with the coupe — half turned toward his companion.
   // Living Pass keeps him clear of the front aisle, deeper toward his table
   {
-    x: LIVING_PASS ? -5.5 : -2.35, z: LIVING_PASS ? -8.5 : -6.2, rot: 0.5, headYaw: -0.32,
+    x: LIVING_PASS ? -5.5 : -2.35, z: LIVING_PASS ? -8.5 : -6.2, rot: LIVING_PASS ? 1.13 : 0.5, headYaw: -0.32,
     coat: "#33505f", trouser: "#26282b", hair: "crop", hairColor: "#241a18",
     drink: true, face: 6, height: 1.70, build: 1.0,
   },
   // the maroon suit, standing off and watching the room
   {
-    x: LIVING_PASS ? 5.6 : 3.62, z: LIVING_PASS ? -8.5 : -6.3, rot: -0.5, headYaw: 0.38,
+    x: LIVING_PASS ? 5.6 : 3.62, z: LIVING_PASS ? -8.5 : -6.3, rot: LIVING_PASS ? -1.15 : -0.5, headYaw: 0.38,
     coat: "#6e2f3a", trouser: "#241f1c", hair: "bun", hairColor: "#4a3424",
     drink: false, face: 3, height: 1.66, build: 1.05,
   },
