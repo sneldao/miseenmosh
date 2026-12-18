@@ -2471,6 +2471,20 @@ describe("flagship station and recipe flow", () => {
     expect(events.length).toBe(MAX_SERVICE_EVENTS);
     toService({
       events: [...events],
+      // The relay rejects unseated orders on enqueue, before the next tick.
+      guests: [
+        {
+          id: 2,
+          table: 12,
+          kind: "walkin",
+          isCritic: false,
+          tellClock: 40,
+          tells: 0,
+          mercy: 0,
+          tellAt: -1,
+          tellKind: null,
+        },
+      ],
       tickets: [
         rail({
           id: 1,
@@ -2495,9 +2509,11 @@ describe("flagship station and recipe flow", () => {
     });
     // and the runner actually left the pass
     expect(s.delivery.pending.length + (s.delivery.active ? 1 : 0)).toBe(1);
-    expect(
-      (s.delivery.active ?? s.delivery.pending[0]).plates[0].dish,
-    ).toBe("Beef Wellington");
+    expect(s.delivery.active ?? s.delivery.pending[0]).toMatchObject({
+      guestId: 2,
+      table: 12,
+      plates: [{ ticketId: 1, dish: "Beef Wellington" }],
+    });
   });
 
   it("H: the second teaching plate opens a real, authored rush", () => {
