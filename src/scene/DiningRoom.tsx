@@ -1009,6 +1009,7 @@ function VenueSignatureProp({ venue }: { venue: number }) {
 /** one glance channel per seat — DinerFX writes it, the hidden Guest's
  *  companion figure reads it in its own useFrame */
 const seatGlance = Array.from({ length: 5 }, () => ({ current: 0 }));
+const HIP_PIVOT_Y = [0.75, 0.774, 0.75, 0.657, 0.989];
 
 /** the latest set-down for this guest at their own table — matched on the
  *  resolved recipient AND the table number, or it is someone else's plate */
@@ -1063,7 +1064,7 @@ function DinerFX({
         lean = band === "horror" ? 0 : age < 2.15 ? 0.16 : 0.2;
         recoil = band === "horror" && age >= 2.15 ? 0.24 : 0;
       } else {
-        const examine = MathUtils.smoothstep(age, 0.12, 0.8) * 0.24;
+        const examine = MathUtils.smoothstep(age, 0.12, 0.8) * 0.18;
         const verdictW = MathUtils.smoothstep(age, 2.1, 2.75);
         if (band === "nectar" || band === "delight") {
           // sit back with the answer — delight is a release, not a continued hunch
@@ -1096,7 +1097,7 @@ function DinerFX({
       const age = st.serviceTime - a.at;
       const band = bandOf(a.trip.plates[0]?.quality ?? 0);
       // lean in to examine over the first 1.5 s
-      lean = Math.min(1, age / 1.5) * 0.26;
+      lean = Math.min(1, age / 1.5) * 0.2;
       if (age >= 1.5) {
         if (band === "nectar" || band === "delight") {
           nod = Math.sin(Math.min(1, (age - 1.5) / 1.1) * Math.PI * 2) * 0.07;
@@ -1117,8 +1118,10 @@ function DinerFX({
         ? Math.sin(Math.min(1, Math.max(0, st.serviceTime - a.at - 0.8) / 0.8) * Math.PI) * 0.3
         : 0;
     // transforms always damp back to rest — nothing sticks after the beat
-    root.rotation.x += (lean - recoil - root.rotation.x) * damp;
-    root.position.z += (lean * 0.06 - recoil * 0.1 - root.position.z) * damp;
+    const pitch = lean - recoil;
+    root.rotation.x += (pitch - root.rotation.x) * damp;
+    const hipPivotZ = pitch > 0 ? -Math.sin(pitch) * (HIP_PIVOT_Y[seat] ?? 0.75) : -recoil * 0.06;
+    root.position.z += (hipPivotZ - root.position.z) * damp;
     root.rotation.y += (nod * 0.6 - root.rotation.y) * damp;
   });
   if (!LIVING_PASS) return <>{children}</>;

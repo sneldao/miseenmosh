@@ -17,11 +17,11 @@ export const INTRO = {
   n1Why:
     "A street stall with delusions. You're the chef because you're the only one who came back.",
   bootLines: [
-    "waking PETRA — grill, her tongs, her rules",
-    "DIMITRI is holding a sauce — watch the pan, not the clock",
-    "ANWAR is timing a soufflé — it is an appointment",
-    "across the street, BEEFCAKES is stretching by your bins",
-    "somewhere out there is tonight's inspector — notebook open",
+    "Waking Petra…",
+    "Holding the sauce…",
+    "Timing the soufflé…",
+    "Beefcakes in the alley…",
+    "Inspector in the room…",
   ],
   serviceChyrons: [
     { who: "PETRA", text: "Service, chef. First plate is honest." },

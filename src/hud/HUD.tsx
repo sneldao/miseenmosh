@@ -41,7 +41,7 @@ import {
 import { sideOrderFor, nearMissLine, formatReceiptStars } from "../game/serviceScore";
 import { buildEnding } from "../game/ending";
 import { ticketVisualSig, sameTickets } from "../game/ticketSig";
-import { speakReview, voiceEnabled, setVoiceEnabled } from "../game/voice";
+import { speakBaked, speakReview, voiceEnabled, setVoiceEnabled } from "../game/voice";
 import { sfx } from "../game/sound";
 import { preloadKitchenModels } from "../scene/preloadModels";
 import { LIVING_PASS, SIGNATURE_SERVICE } from "../scene/livingPass";
@@ -58,6 +58,7 @@ import castCritic from "../../assets/recraft/cast-gilliam/critic-512.webp";
 import castFishmonger from "../../assets/recraft/cast-gilliam/fishmonger-512.webp";
 import castCommis from "../../assets/recraft/cast-gilliam/commis-512.webp";
 import marketSign from "../../assets/recraft/paper-cookery/market-sign-512.webp";
+import wellingtonPrint from "../../assets/recraft/food-lino/wellington-q80.webp";
 import { CRITIC_CARDS } from "../game/criticCards";
 import { CRITICS } from "../game/critics";
 import { tellStage } from "../game/attention";
@@ -510,12 +511,16 @@ function TicketCard({ t, hotkey }: { t: Ticket; hotkey?: number }) {
         <span className="tstate">
           {plating
             ? splitting
-              ? "SPLIT! — M TO WHISK"
+              ? "SPLIT [M]"
               : golden
-                ? "SEAR — FIRE IT"
+                ? "SEAR [F]"
                 : `PLATING…${t.sauce === "saved" ? " ✓" : ""}`
             : ready
-              ? `READY${temp === "warm" ? " — cooling" : temp === "cold" ? " — cold" : ""}`
+              ? temp === "warm"
+                ? "COOLING"
+                : temp === "cold"
+                  ? "COLD"
+                  : "READY"
               : `${Math.floor(t.age)}s`}
         </span>
       </div>
@@ -825,8 +830,14 @@ function Brigade() {
       {cooks.map((c) => (
         <div
           key={c.id}
-          className={`cook ${c.walkedOut ? "out" : ""} ${!c.walkedOut && c.morale < 25 ? "low" : ""}`}
+          className={`cook ${c.walkedOut ? "out" : ""} ${!c.walkedOut && c.morale < 25 ? "low" : ""} ${c.burning ? "burning" : ""}`}
         >
+          <img
+            className="cook-thumb"
+            src={CAST_IMG[c.name] ?? castCommis}
+            alt=""
+            aria-hidden
+          />
           <span className="cname">{c.name}</span>
           <div className="mbar">
             <div
@@ -948,16 +959,26 @@ function ReviewCard() {
             </div>
           );
         })()}
-        <div className="rhead">
-          {dailyKey
-            ? `TODAY'S SERVICE — ${dailyKey} · ${VENUES[career.venue].name}`
-            : arcade
-              ? `ARCADE SLICE — ${VENUES[career.venue].name}`
-              : `TONIGHT'S REVIEW — ${VENUES[career.venue].name}, NIGHT ${career.night}`}
-        </div>
-        <div className="stars">
-          {"★".repeat(review.stars)}
-          <span className="dim">{"☆".repeat(5 - review.stars)}</span>
+        <div className="receipt-hero">
+          <img
+            className="receipt-dish"
+            src={wellingtonPrint}
+            alt=""
+            aria-hidden
+          />
+          <div className="receipt-hero-text">
+            <div className="rhead">
+              {dailyKey
+                ? `TODAY'S SERVICE — ${dailyKey} · ${VENUES[career.venue].name}`
+                : arcade
+                  ? `ARCADE SLICE — ${VENUES[career.venue].name}`
+                  : `TONIGHT'S REVIEW — ${VENUES[career.venue].name}, NIGHT ${career.night}`}
+            </div>
+            <div className="stars">
+              {"★".repeat(review.stars)}
+              <span className="dim">{"☆".repeat(5 - review.stars)}</span>
+            </div>
+          </div>
         </div>
         {moments.length > 0 && (
           <div className="receipt-moments">
@@ -1035,37 +1056,37 @@ function ReviewCard() {
           );
         })()}
         {review.headline && <div className="headline">{review.headline}</div>}
-        <p className="incident">{review.incident}</p>
-        {review.themeLine && (
-          <p
-            className={`incident guest-chef-note${review.chefNod ? " nod" : ""}`}
-          >
-            {review.chefNod && (
-              <span className="gc-nod-mark">THE NOD · </span>
-            )}
-            {review.themeLine}
-          </p>
+        {review.chefNod && (
+          <div className="receipt-moments">
+            <span className="receipt-moment gc-nod-badge">THE NOD</span>
+          </div>
         )}
-        {petraCoachingNote({
-          stars: review.stars,
-          walkouts: review.walkouts,
-          misses: review.misses,
-          smashed: review.smashed,
-          served: review.covers,
-        }) && (
-          <p className="incident petra-note">
-            PETRA'S NOTE —{" "}
-            {petraCoachingNote({
-              stars: review.stars,
-              walkouts: review.walkouts,
-              misses: review.misses,
-              smashed: review.smashed,
-              served: review.covers,
-            })}
-          </p>
-        )}
-        <div className="rlabel">WHAT FOLLOWS</div>
-        <p className="consequence">{review.consequence}</p>
+        {(() => {
+          const note = petraCoachingNote({
+            stars: review.stars,
+            walkouts: review.walkouts,
+            misses: review.misses,
+            smashed: review.smashed,
+            served: review.covers,
+          });
+          if (!note) return null;
+          return (
+            <button
+              type="button"
+              className="petra-chip"
+              title="Click to hear Petra's note"
+              onClick={() => speakBaked(note)}
+            >
+              <img className="petra-chip-face" src={castPetra} alt="PETRA" />
+              <div className="petra-chip-word">
+                <div className="ir-label">
+                  PETRA <span className="petra-play" aria-hidden>♪</span>
+                </div>
+                <div className="petra-chip-line">&ldquo;{note}&rdquo;</div>
+              </div>
+            </button>
+          );
+        })()}
         {(() => {
           // the inspector payoff: the whole tell system resolves here, so it
           // stands on the card instead of hiding inside "Service details"
@@ -1119,6 +1140,19 @@ function ReviewCard() {
         {arcade && <SeasonTeaser />}
         <details className="review-details">
           <summary>Service details</summary>
+          <p className="incident">{review.incident}</p>
+          {review.themeLine && (
+            <p
+              className={`incident guest-chef-note${review.chefNod ? " nod" : ""}`}
+            >
+              {review.chefNod && (
+                <span className="gc-nod-mark">THE NOD · </span>
+              )}
+              {review.themeLine}
+            </p>
+          )}
+          <div className="rlabel">WHAT FOLLOWS</div>
+          <p className="consequence">{review.consequence}</p>
           <div className="critic-line">{review.criticVerdict}</div>
           {review.folkloreLine && (
             <div className="critic-line">{review.folkloreLine}</div>
@@ -1463,66 +1497,84 @@ function RecipeRow() {
   const pick = (finish: RecipeFinish) => developWellington(finish, credit);
   return (
     <div className="qrecipe">
-      <div className="mhead">
-        {career.night === 3
-          ? "THE WELLINGTON — WHOSE VOICE?"
-          : `${stationCook?.name ?? "THE HOUSE"}'S WELLINGTON`}
+      <div className="qrecipe-head">
+        <img
+          className="qrecipe-dish"
+          src={wellingtonPrint}
+          alt=""
+          aria-hidden
+        />
+        <div className="qrecipe-main">
+          <div className="mhead">
+            {career.night === 3
+              ? "THE WELLINGTON — WHOSE VOICE?"
+              : `${stationCook?.name ?? "THE HOUSE"}'S WELLINGTON`}
+          </div>
+          {career.night === 3 && !tonight && (
+            <div className="credit-choice">
+              <button
+                className={`btn lbtn ${credit === "shared" ? "picked" : ""}`}
+                disabled={!stationCook}
+                onClick={() => setCredit("shared")}
+              >
+                SHARE WITH {stationCook?.name ?? "THE GRILL"}
+                <span className="cost">+8 morale · grudge cleared</span>
+              </button>
+              <button
+                className={`btn lbtn ${credit === "house" ? "picked" : ""}`}
+                onClick={() => setCredit("house")}
+              >
+                THE HOUSE TAKES IT
+                <span className="cost">−10 morale · “credit taken”</span>
+              </button>
+            </div>
+          )}
+          <div className="qmeal-row">
+            {(Object.keys(WELLINGTON_FINISHES) as RecipeFinish[]).map((finish) => (
+              <button
+                key={finish}
+                className={`btn lbtn ${tonight?.finish === finish ? "picked" : ""}`}
+                disabled={
+                  !!tonight ||
+                  (career.night === 3 && credit === "shared" && !stationCook)
+                }
+                onClick={() => pick(finish)}
+              >
+                {WELLINGTON_FINISHES[finish].name.toUpperCase()}
+              </button>
+            ))}
+          </div>
+          <div className="qrecipe-tags">
+            {tonight ? (
+              <span
+                className="recipe-chip picked"
+                title={WELLINGTON_FINISHES[tonight.finish].note}
+              >
+                {tonight.contributor} ·{" "}
+                {WELLINGTON_FINISHES[tonight.finish].name.toUpperCase()}
+              </span>
+            ) : current ? (
+              <span
+                className="recipe-chip"
+                title={WELLINGTON_FINISHES[current.finish].note}
+              >
+                ON PASS · {current.contributor} ·{" "}
+                {WELLINGTON_FINISHES[current.finish].name.toUpperCase()}
+              </span>
+            ) : (
+              <span className="recipe-chip">HOUSE STANDARD</span>
+            )}
+            {(career.lastSauceHelp?.night ?? -1) === career.night - 1 && (
+              <span
+                className="recipe-chip saved"
+                title={`You brought ${career.lastSauceHelp!.cookName}'s ${career.lastSauceHelp!.dish} back together last night.`}
+              >
+                SAUCE SAVED · {career.lastSauceHelp!.cookName}
+              </span>
+            )}
+          </div>
+        </div>
       </div>
-      {career.night === 3 && !tonight && (
-        <div className="credit-choice">
-          <button
-            className={`btn lbtn ${credit === "shared" ? "picked" : ""}`}
-            disabled={!stationCook}
-            onClick={() => setCredit("shared")}
-          >
-            SHARE WITH {stationCook?.name ?? "THE GRILL"}
-            <span className="cost">+8 morale · grudge cleared</span>
-          </button>
-          <button
-            className={`btn lbtn ${credit === "house" ? "picked" : ""}`}
-            onClick={() => setCredit("house")}
-          >
-            THE HOUSE TAKES IT
-            <span className="cost">−10 morale · “credit taken”</span>
-          </button>
-        </div>
-      )}
-      <div className="qmeal-row">
-        {(Object.keys(WELLINGTON_FINISHES) as RecipeFinish[]).map((finish) => (
-          <button
-            key={finish}
-            className={`btn lbtn ${tonight?.finish === finish ? "picked" : ""}`}
-            disabled={
-              !!tonight ||
-              (career.night === 3 && credit === "shared" && !stationCook)
-            }
-            onClick={() => pick(finish)}
-          >
-            {WELLINGTON_FINISHES[finish].name.toUpperCase()}
-          </button>
-        ))}
-      </div>
-      {tonight ? (
-        <div className="ltaken">
-          {tonight.contributor} revised this —{" "}
-          {WELLINGTON_FINISHES[tonight.finish].note}
-        </div>
-      ) : current ? (
-        <div className="ltaken">
-          On the pass: {current.contributor}&rsquo;s{" "}
-          {WELLINGTON_FINISHES[current.finish].name.toLowerCase()}.
-        </div>
-      ) : (
-        <div className="ltaken">
-          No revision yet — the house standard remains.
-        </div>
-      )}
-      {(career.lastSauceHelp?.night ?? -1) === career.night - 1 && (
-        <div className="ltaken">
-          You brought {career.lastSauceHelp!.cookName}&rsquo;s{" "}
-          {career.lastSauceHelp!.dish} back together last night.
-        </div>
-      )}
     </div>
   );
 }
@@ -1541,7 +1593,10 @@ function NightContractCard() {
     <div className="night-contract">
       <div className="mhead">{contract.name.toUpperCase()}</div>
       <div className="ndilemma">{contract.dilemma}</div>
-      <div className="ncondition">{contract.condition}</div>
+      <details className="ncond-fold">
+        <summary>Terms</summary>
+        <div className="ncondition">{contract.condition}</div>
+      </details>
       {career.night === 4 && (
         <div className="night-choice">
           {career.attentionNight === 4 ? (
@@ -1707,32 +1762,28 @@ function HouseRuleChoice() {
           . no take-backs.
         </div>
       ) : (
-        <div className="qmeal-row">
+        <div className="house-rule-grid">
           <button
             className="btn lbtn"
             onClick={() => chooseMutator("double_runners")}
           >
             DOUBLE SHIFT
-            <span className="cost">
-              BEEFCAKES doubles runners · all 9 nights
-            </span>
+            <span className="cost">2× runners · all 9 nights</span>
           </button>
           <button className="btn lbtn" onClick={() => chooseMutator("no_bin")}>
             NO BIN
-            <span className="cost">
-              86 off · cook everything · all 9 nights
-            </span>
+            <span className="cost">86 off · cook everything</span>
           </button>
           <button
             className="btn lbtn dim"
             onClick={() => chooseMutator("short_fuse")}
           >
             SHORT FUSE
-            <span className="cost">tables walk 20% faster · all 9 nights</span>
+            <span className="cost">20% faster walkouts</span>
           </button>
           <button className="btn lbtn" onClick={() => chooseMutator("none")}>
             NO HOUSE RULE
-            <span className="cost">play it straight · all 9 nights</span>
+            <span className="cost">play it straight</span>
           </button>
         </div>
       )}
@@ -2080,7 +2131,7 @@ function PrepBook({ onBack }: { onBack: () => void }) {
   };
   return (
     <div className="brief-wrap">
-      <div className="brief">
+      <div className="brief prepbook">
         <div className="bhead">
           NIGHT {career.night} — {v.name}
           <div className="bsub">{v.sub}</div>
@@ -2098,38 +2149,49 @@ function PrepBook({ onBack }: { onBack: () => void }) {
           </span>
           <span>{9 - career.night + 1} services left</span>
         </div>
-        {career.lastReview && (
-          <div className="blast">
-            <div className="rlabel">
-              LAST NIGHT — {career.lastReview.headline}
-            </div>
-            <div className="bincident">{career.lastReview.incident}</div>
-            <div className="bconsequence">{career.lastReview.consequence}</div>
-          </div>
+        {(career.lastReview || nightTake) && (
+          <details className="blast-fold">
+            <summary>
+              LAST NIGHT
+              {career.lastReview ? ` · ${career.lastReview.headline}` : ""}
+              {nightTake && (
+                <b className={nightTake.net >= 0 ? "up" : "down"}>
+                  {" · "}
+                  {nightTake.net >= 0 ? "+" : ""}£{nightTake.net}
+                </b>
+              )}
+            </summary>
+            {career.lastReview && (
+              <div className="blast">
+                <div className="bincident">{career.lastReview.incident}</div>
+                <div className="bconsequence">
+                  {career.lastReview.consequence}
+                </div>
+              </div>
+            )}
+            {nightTake && (
+              <div className="btake">
+                £{nightTake.covers} covers − £{nightTake.food} food − £
+                {nightTake.wages} wages − £{nightTake.rent} rent − £
+                {nightTake.breakage} breakage ={" "}
+                <b className={nightTake.net >= 0 ? "up" : "down"}>
+                  {nightTake.net >= 0 ? "+" : ""}£{nightTake.net}
+                </b>
+              </div>
+            )}
+          </details>
         )}
         <NightContractCard />
         {(() => {
           const side = sideOrderFor(career.night);
           return side ? (
-            <div className="side-order">
-              <div className="mhead">TONIGHT&apos;S SIDE ORDER</div>
-              {side.text}
-              <span className="cost"> · +{side.pay} ego if it lands</span>
+            <div className="side-order-pill">
+              <span className="sop-k">SIDE</span>
+              <span className="sop-v">{side.text}</span>
+              <span className="sop-pay">+{side.pay} ego</span>
             </div>
           ) : null;
         })()}
-        {career.night === 2 && <HouseRuleChoice />}
-        {career.night >= 2 && <RecipeRow />}
-        {nightTake && (
-          <div className="btake">
-            Last night: £{nightTake.covers} covers − £{nightTake.food} food − £
-            {nightTake.wages} wages − £{nightTake.rent} rent − £
-            {nightTake.breakage} breakage ={" "}
-            <b className={nightTake.net >= 0 ? "up" : "down"}>
-              {nightTake.net >= 0 ? "+" : ""}£{nightTake.net}
-            </b>
-          </div>
-        )}
         {career.venueUpNight === career.night && (
           <div className="venue-up">
             {career.venue >= 2
@@ -2149,6 +2211,29 @@ function PrepBook({ onBack }: { onBack: () => void }) {
                 </span>
                 <span className="cwho">— {c.speaker}</span>
               </div>
+            ))}
+          </div>
+        )}
+        {lastBeat > 0 && (
+          <div className="beat-tabs" role="tablist" aria-label="Kitchen book sections">
+            {[
+              { id: 0, label: "BRIGADE", done: (career.mealNight ?? -1) >= career.night },
+              { id: 1, label: "MARKET", done: lots.some((l) => l.bought) || (career.menuNight ?? -1) >= career.night },
+              ...(feud
+                ? [{ id: 2, label: "PROBLEM", done: !!feud.resolved }]
+                : []),
+            ].map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={beat === t.id}
+                className={`beat-tab${beat === t.id ? " active" : ""}${t.done ? " done" : ""}`}
+                onClick={() => setBeat(t.id)}
+              >
+                {t.done && <span className="bt-check" aria-hidden>✓</span>}
+                {t.label}
+              </button>
             ))}
           </div>
         )}
@@ -2185,6 +2270,8 @@ function PrepBook({ onBack }: { onBack: () => void }) {
                 </div>
               ))}
             </div>
+            {career.night >= 2 && <RecipeRow />}
+            {career.night === 2 && <HouseRuleChoice />}
             {/* family meal: eaten standing up, before doors — the heart before the shouting */}
             <FamilyMeal />
             {career.night >= 2 && (
@@ -2528,10 +2615,17 @@ function Ending() {
                 <div
                   key={`${entry.name}-${i}`}
                   className={`roll-line ${entry.gone ? "gone" : ""}`}
-                  style={{ animationDelay: `${0.15 + i * 0.55}s` }}
+                  style={{ animationDelay: `${0.12 + i * 0.35}s` }}
                 >
-                  <span className="roll-name">{entry.name}</span>
-                  <span className="roll-fate">{entry.line}</span>
+                  <img
+                    className="roll-face"
+                    src={CAST_IMG[entry.name] ?? castCommis}
+                    alt={entry.name}
+                  />
+                  <div className="roll-body">
+                    <span className="roll-name">{entry.name}</span>
+                    <span className="roll-fate">{entry.line}</span>
+                  </div>
                 </div>
               ))}
             </div>
@@ -2557,10 +2651,24 @@ function Ending() {
             <div className="ending-title">{ending.title}</div>
             <div className="quote">{ending.quote}</div>
             <div className="ending-ledger">
-              <p>{ending.signature}</p>
-              <p>{ending.brigade}</p>
-              {ending.memory && <p>{ending.memory}</p>}
-              <p>{ending.costs}</p>
+              <div className="ledger-row">
+                <span className="ledger-key">SIGNATURE</span>
+                <span className="ledger-val">{ending.signature}</span>
+              </div>
+              <div className="ledger-row">
+                <span className="ledger-key">BRIGADE</span>
+                <span className="ledger-val">{ending.brigade}</span>
+              </div>
+              {ending.memory && (
+                <div className="ledger-row">
+                  <span className="ledger-key">MEMORY</span>
+                  <span className="ledger-val">{ending.memory}</span>
+                </div>
+              )}
+              <div className="ledger-row">
+                <span className="ledger-key">COSTS</span>
+                <span className="ledger-val">{ending.costs}</span>
+              </div>
             </div>
             <div className="rstats">
               <span>{career.stars}★ earned</span>
@@ -2790,75 +2898,60 @@ function useHotkeys() {
  *  for. Mechanics are never gated — future verbs stay live on the keyboard
  *  and join the manual on the night they first matter. From the title (not
  *  in a service) the whole manual shows so returning players can find a key. */
-function glossaryRows(night: number, inService: boolean): [string, string][] {
-  if (!inService) {
-    return [
-      ["1–9", "call the docket on the rail"],
-      ["click", "fire · collect · flag the inspector"],
-      ["F", "fire or collect the aimed ticket"],
-      ["S / B / X", "serve · send back · smash the plate"],
-      ["I", "inspect the held plate"],
-      ["L", "taste the plate with the table — optional"],
-      ["E", "86 the dish — night 5"],
-      ["M", "whisk a split sauce"],
-      ["T", "move table 101 mid-rush — night 7"],
-      ["H", "shoo BEEFCAKES' runner"],
-      ["K", "smother a station fire"],
-      ["D", "refuse a request — night 5"],
-      ["R", "fix the folklore — night 6 · tend a reduction"],
-      ["C", "comp the hanging table (£20 champagne) — night 2"],
-      ["G", "bread service (£3 settles a hanging table)"],
-      ["N", "wave the next order through (+2 pressure) — night 2"],
-      ["Q / W · 0", "walk the line · back to the pass — night 2"],
-      ["V", "first-person pass view"],
-      ["U", "brigade voices on / off"],
-      ["P / Esc", "pause"],
-      ["?", "this card"],
-    ];
-  }
-  const rows: [string, string][] = [
-    ["1–9", "call the docket on the rail"],
-    ["click", "fire · collect · flag the inspector"],
-    ["F", "fire or collect the aimed ticket"],
-    ["S / B / X", "serve · send back · smash the plate"],
-    ["I", "inspect the held plate"],
-    ["H", "shoo BEEFCAKES' runner"],
-    ["G", "bread service — £3 settles a hanging table"],
+function glossaryGroups(
+  night: number,
+  inService: boolean,
+): { title: string; rows: [string, string][] }[] {
+  const all = !inService;
+  const pass: [string, string][] = [
+    ["1–9", "Call docket"],
+    ["Click", "Fire · collect · flag"],
+    ["F", "Fire / collect"],
+    ["S / B / X", "Serve · back · smash"],
+    ["I", "Inspect plate"],
   ];
-  if (night >= 2) {
-    rows.push(
-      ["M", "whisk back a splitting sauce"],
-      ["C", "comp the hanging table — £20 champagne"],
-      ["N", "wave the next order through — +2 pressure"],
-      ["K", "smother a station fire"],
-      ["L", "taste the plate with the table — optional"],
-      ["Q / W · 0", "walk the line · back to the pass"],
-      ["V", "first-person pass view"],
+  if (all || night >= 2) pass.push(["L", "Taste first bite"]);
+  if (all || night >= 5) pass.push(["E", "86 dish"]);
+
+  const saves: [string, string][] = [
+    ["H", "Shoo runner"],
+    ["G", "Bread (£3)"],
+  ];
+  if (all || night >= 2) {
+    saves.push(
+      ["M", "Whisk sauce"],
+      ["K", "Smother fire"],
+      ["C", "Comp (£20)"],
+      ["N", "Next ticket"],
     );
   }
-  if (night >= 6)
-    rows.push(["R", "fix the folklore · tend a visiting chef's reduction"]);
-  else if (themeForNight(night))
-    rows.push(["R", "tend a visiting chef's reduction"]);
-  if (night >= 5)
-    rows.push(
-      ["E", "86 the dish — displaced covers count as misses"],
-      ["D", "refuse a request · refuse-with-grace (cold plate)"],
-    );
-  if (night >= 7) rows.push(["T", "move table 101 mid-rush"]);
-  rows.push(
-    ["U", "brigade voices on / off"],
-    ["P / Esc", "pause"],
-    ["?", "this card"],
+  if (all || night >= 5) saves.push(["D", "Refuse request"]);
+  if (all || night >= 6) saves.push(["R", "Fix lore · tend"]);
+  else if (themeForNight(night)) saves.push(["R", "Tend reduction"]);
+  if (all || night >= 7) saves.push(["T", "Move 101"]);
+
+  const view: [string, string][] = [];
+  if (all || night >= 2) {
+    view.push(["Q / W · 0", "Walk line · pass"], ["V", "First-person view"]);
+  }
+  view.push(
+    ["U", "Voices on / off"],
+    ["P / Esc", "Pause"],
+    ["?", "This manual"],
   );
-  return rows;
+
+  return [
+    { title: "PASS", rows: pass },
+    { title: "SAVES", rows: saves },
+    { title: "VIEW & ROOM", rows: view },
+  ];
 }
 
 function Glossary() {
   const toggleGlossary = useGame((s) => s.toggleGlossary);
   const night = useGame((s) => s.career.night);
   const inService = useGame((s) => s.phase === "service");
-  const rows = glossaryRows(night, inService);
+  const groups = glossaryGroups(night, inService);
   const closeBtn = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
@@ -2887,12 +2980,19 @@ function Glossary() {
         <div className="ghead" id="controls-title">
           HOUSE MANUAL
         </div>
-        {rows.map(([k, v]) => (
-          <div key={k} className="grow">
-            <span className="gkey">{k}</span>
-            <span>{v}</span>
-          </div>
-        ))}
+        <div className="ggrid">
+          {groups.map((g) => (
+            <div key={g.title} className="ggroup">
+              <div className="ggroup-head">{g.title}</div>
+              {g.rows.map(([k, v]) => (
+                <div key={k} className="grow">
+                  <span className="gkey">{k}</span>
+                  <span className="gval">{v}</span>
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
         <button className="btn" ref={closeBtn} onClick={toggleGlossary}>
           BACK TO WORK
         </button>

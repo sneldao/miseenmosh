@@ -196,8 +196,8 @@ function WorkingPan({ tip }: { tip: React.MutableRefObject<Group | null> }) {
           tip={tip}
         />
       </group>
-      {/* Packet J: the player's own whisk hand, parked on the rim until a
-          live split arms it — pot-local, shares panContact with the surface */}
+      {/* Packet J: the player's whisk, shown while a live split is being
+          worked — pot-local, shares panContact with the surface */}
       {SIGNATURE_SERVICE && (
         <group position={[0, SAUCE_PAN.y, 0]}>
           <PanWhisk />
