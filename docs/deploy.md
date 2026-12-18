@@ -794,3 +794,52 @@ first 90 seconds and the cold open changes what it sees.
   browser, continuous motion by eye at full speed and audio by ear. The live
   smoke is structural and still-frame evidence; SwiftShader timing is not a
   frame-rate measurement.
+
+### Page media refresh — Signature Service media set (18 Dec 2026)
+
+No game-code change; the runtime stays at Version 32.9/SUB-21089. The page
+media was rebuilt because the pre-Living Pass trailer (11 Dec) no longer
+represented the game and the gallery was empty (0/10 images, 1/4 videos).
+
+- Capture: deterministic fake-clock harness `mm-capture-signature.mjs` in the
+  Daytona sandbox (`mm-build`), headless Chromium/SwiftShader at 1280×720,
+  deviceScaleFactor 1.5 → 1920×1080 JPEGs, one screenshot per pumped frame.
+  The scripted playthrough: night-2 arcade, fire ticket 1 (lamb sauce
+  missing) → split warning → walk the line (Q) → whisk rescue → plate ready
+  (quality 88, smooth) → collect → inspect → serve → delivery → taste offer
+  → first-bite preview opened with `L`, held 156 frames → closed → return.
+  Zero console errors. Frames under `/root/signature-media-run/` in the
+  sandbox; selects copied to `film/signature-media-final/`.
+- Trailer: `film/signature-media-final/signature-service-trailer.mp4` —
+  1920×1080, 30 fps, 501 frames, 16.7 s, h264/yuv420p + AAC 48 kHz stereo,
+  15 MB. Assembled by `mm-assemble-signature.py` (concat conform of selected
+  frame ranges, end-card hold, ASS captions, game-audio mix from
+  `public/audio/`: metal intro, whisk, sear, bell, applause, nectar voice).
+  Loudness-normalised to −14.2 LUFS integrated / −0.9 dBFS true peak after
+  disabling `alimiter`'s auto-level (`level=0`), which had been boosting the
+  master into clipping. Narrative: kitchen alive → sauce splitting → rescue
+  → inspection → follow the plate → first bite → end card.
+- Gallery: ten 1920×1080 JPEGs (0.2–0.4 MB each) covering the sauce split,
+  whisk rescue, dining room, plate inspection, waiter crossing, first bite,
+  table reaction, Dimitri watching, brigade wide and service at the pass.
+  The original pick for slot 3 (an overhead plate frame with letterbox bars
+  and mostly empty counter) was replaced with an over-the-waiter's-shoulder
+  dining-room frame after visual review.
+- Validation: `opengame media check` passed all 11 files locally before any
+  upload. Images uploaded first (the empty gallery was the biggest certain
+  win), all live within a minute; the trailer followed with `--trailer
+  --wait`, state live on first review, no findings.
+- Publication: `6f24e4e3-a58f-4efc-9ec2-42b64479c95f` promoted with
+  `--main-trailer --hover 1.5-6 --poster 2.7 --cards` (hover covers the
+  sauce-splitting close-up with its captions; the poster is Dimitri's
+  close-up). The previous trailer `684e6eb8-4bcb-4b10-8bd9-e9dc768b141d`
+  remains live as an ordinary trailer fallback at position 1. Image
+  positions 1–10 in narrative order, each with title (≤40 chars) and
+  description (≤280).
+- Verified on the public page (logged-out headless Chromium in the sandbox,
+  1440×900): hero showcase plays the new trailer with the chosen poster
+  frame, the media strip carries both videos and all ten stills, page title
+  and Version 32.9 unchanged. 29 media image elements / 2 video elements in
+  DOM.
+- Not verified: hover-preview playback in a headed browser, lightbox layout
+  on mobile viewports, trailer audio by ear through the site player.
