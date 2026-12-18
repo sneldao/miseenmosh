@@ -15,7 +15,7 @@
 import type { useGame } from "./state";
 import { advanceSimulation, SIM_STEP } from "./timing";
 import { mulberry32 } from "./seed";
-import { sampleTrip } from "./delivery";
+import { sampleTrip, type Trip } from "./delivery";
 import { bandOf } from "./taste";
 
 /** replay frame cadence: inputs are sampled at 60 Hz, but the sim still
@@ -150,7 +150,14 @@ function snapshotOf(
           a.trip.plates.some((p) => p.ticketId === trackTicketId),
         )
       : undefined;
-  const trackedTrip =
+  // grouped loads: the physical holder can be a packed load — the tracked
+  // plate's own dispatch record lives inside `orders` (this stop) or
+  // `nextStop.orders` (the onward row). Identity stays with the original
+  // dispatch; the holder id is what moves through the room.
+  const holds = (t: Trip | null | undefined) =>
+    t?.plates.some((p) => p.ticketId === trackTicketId);
+  const contains = (t: Trip | null | undefined) => holds(t) || holds(t?.nextStop);
+  const load =
     trackTicketId !== undefined
       ? (landed?.trip ??
         [
@@ -158,11 +165,11 @@ function snapshotOf(
           s.delivery.relay?.shelf,
           s.delivery.active,
           ...s.delivery.pending,
-        ].find((t) =>
-          t?.plates.some((p) => p.ticketId === trackTicketId),
-        ) ??
+        ].find(contains) ??
         null)
       : null;
+  const stop = load && holds(load) ? load : load?.nextStop;
+  const trackedTrip = stop?.orders?.find(holds) ?? stop ?? null;
   // a shelved kitchen leg is no longer carried — only the waiter, or an
   // active trip that hasn't handed off yet, counts as in-flight
   const carrying =
@@ -170,14 +177,24 @@ function snapshotOf(
       (t) =>
         t &&
         (t.leg !== "kitchen" || t.handedAt == null) &&
-        t.plates.some((p) => p.ticketId === trackTicketId),
+        contains(t),
     ) ?? null;
   const onShelf =
-    trackedTrip != null && s.delivery.relay?.shelf?.id === trackedTrip.id;
+    load != null && s.delivery.relay?.shelf?.id === load.id;
+  // a plate riding the onward row keeps reporting carry while the holder
+  // places/releases at the first stop — it is not being set down itself.
+  // Room legs only: during the kitchen leg's own place both rows really
+  // are set on the shelf together
+  const ridingOnward =
+    carrying?.leg === "room" && !holds(carrying) && holds(carrying.nextStop);
+  const carryingSample = carrying ? sampleTrip(carrying, s.serviceTime) : null;
   const carryingPhase = onShelf
     ? "shelf"
-    : carrying
-      ? sampleTrip(carrying, s.serviceTime).phase
+    : carryingSample
+      ? ridingOnward &&
+        (carryingSample.phase === "place" || carryingSample.phase === "release")
+        ? "carry"
+        : carryingSample.phase
       : null;
   const trackedPlate = trackedTrip?.plates.find(
     (p) => p.ticketId === trackTicketId,

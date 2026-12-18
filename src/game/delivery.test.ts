@@ -8,6 +8,7 @@ import {
   crossingSlotAt,
   MAX_PLATES_PER_TRIP,
   markSeedFor,
+  nextDelivery,
   resolveRecipient,
   sampleTrip,
   seatForTable,
@@ -16,6 +17,7 @@ import {
   tripDuration,
   carrySpeed,
   TRIP_CARRY_SPEED,
+  TRIP_WALK_SPEED,
   type DeliveryState,
   type DispatchGuest,
   type JudgedPlate,
@@ -29,6 +31,7 @@ import {
   RELAY_BENCH_SCALE,
   RELAY_PICKUP,
   RELAY_WAITER,
+  ROOM_DIVIDERS,
   ROOM_SHIFT,
   SEAT_ANCHORS,
   SERVICE_ROOM_SHIFT,
@@ -59,6 +62,21 @@ function plate(ticketId: number, over: Partial<JudgedPlate> = {}): JudgedPlate {
     condition: { ...CONDITION },
     ...over,
   };
+}
+
+const ROOM_CLEAR = CARRY_ENVELOPE_M + CLEARANCE_MARGIN_M;
+/** every waiter sample — carries AND the walk back — keeps the envelope
+ *  off every seat and every table centre in the row; `planters` adds the
+ *  LP divider cylinders the shared grouped routes have to clear */
+function expectRoomClear(pos: [number, number, number], planters = false) {
+  for (let id = 10; id <= 14; id++) {
+    const [x, z] = seatForTable(id)!;
+    expect(Math.hypot(pos[0] - x, pos[2] - z)).toBeGreaterThanOrEqual(1.17 - 1e-9);
+    expect(Math.hypot(pos[0] - x, pos[2] - z - 0.62)).toBeGreaterThanOrEqual(1.07 - 1e-9);
+  }
+  if (planters)
+    for (const d of ROOM_DIVIDERS)
+      expect(Math.hypot(pos[0] - d.x, pos[2] - d.z)).toBeGreaterThanOrEqual(0.38 + ROOM_CLEAR - 1e-9);
 }
 
 describe("delivery contract", () => {
@@ -492,15 +510,7 @@ describe("hatch relay (VITE_HATCH_RELAY)", () => {
             expect(s.pos[0]).toBeGreaterThanOrEqual(edgeLo + clearance);
             expect(s.pos[0]).toBeLessThanOrEqual(edgeHi - clearance);
           }
-          if (leg.leg === "room") {
-            // every waiter sample — carries AND the walk back — keeps the
-            // envelope off every seat and every table centre in the row
-            for (let id = 10; id <= 14; id++) {
-              const [x, z] = seatForTable(id)!;
-              expect(Math.hypot(s.pos[0] - x, s.pos[2] - z)).toBeGreaterThanOrEqual(1.17 - 1e-9);
-              expect(Math.hypot(s.pos[0] - x, s.pos[2] - z - 0.62)).toBeGreaterThanOrEqual(1.07 - 1e-9);
-            }
-          }
+          if (leg.leg === "room") expectRoomClear(s.pos);
         }
         if (
           st.arrivals.length === 1 &&
@@ -524,6 +534,270 @@ describe("hatch relay (VITE_HATCH_RELAY)", () => {
       expect(wFin.phase).toBe("return");
       expect(wFin.pos[0]).toBeCloseTo(RELAY_WAITER[0], 5);
       expect(wFin.pos[2]).toBeCloseTo(RELAY_WAITER[2], 5);
+    }
+  });
+});
+
+describe("grouped loads (VITE_GROUPED_LOADS)", () => {
+  const grouped = () => emptyDelivery(true, true);
+  const g10 = { id: 20, table: 10, isCritic: false, kind: "couple" };
+  const g13 = { id: 30, table: 13, isCritic: false, kind: "regulars" };
+  const g13b = { id: 31, table: 13, isCritic: false, kind: "walkin" };
+  const g14 = { id: 40, table: 14, isCritic: true, kind: "critic" };
+  // a bread blocker sent first: it occupies both legs so the singles that
+  // follow really do queue — packing happens at the next lift, not enqueue
+  const blocked = (st: DeliveryState) =>
+    enqueueDelivery(st, createBreadDispatch(70, 30, 10, g10));
+
+  it("a lone single is untouched — same leg, beats and landing as the plain relay", () => {
+    let a = emptyDelivery(true);
+    let b = grouped();
+    a = enqueueDelivery(a, createCourseDispatch(7, 30, 13, GUESTS[1], [plate(1)]));
+    b = enqueueDelivery(b, createCourseDispatch(7, 30, 13, GUESTS[1], [plate(1)]));
+    expect(b.active!.leg).toBe("kitchen");
+    expect(b.active!.orders).toBeUndefined();
+    expect(b.active!.nextStop).toBeUndefined();
+    expect(setDownAfter(b.active!)).toBe(setDownAfter(a.active!));
+    expect(tripDuration(b.active!)).toBe(tripDuration(a.active!));
+    for (let now = 30; now < 120; now += 0.1) {
+      a = advanceDelivery(a, now);
+      b = advanceDelivery(b, now);
+    }
+    // identical journeys end in identical arrival records
+    expect(b.arrivals).toEqual(a.arrivals);
+    expect(b.arrivals).toHaveLength(1);
+  });
+
+  it("four queued singles to one guest ride one tray — orders keep source ids, at and marks; the next dispatch waits", () => {
+    let st = blocked(grouped());
+    for (let i = 0; i < 4; i++)
+      st = enqueueDelivery(st, createCourseDispatch(80 + i, 30 + i * 0.1, 13, g13, [plate(i)]));
+    st = enqueueDelivery(st, createCourseDispatch(90, 31, 14, g14, [plate(9)]));
+    expect(st.pending).toHaveLength(5); // nothing packed while the carrier is away
+    st = advanceDelivery(st, 30 + tripDuration(st.active!) + 0.01);
+    const load = st.active!;
+    expect(load.leg).toBe("kitchen");
+    expect(load.orders?.map((o) => o.courseId)).toEqual([80, 81, 82, 83]);
+    expect(load.orders?.map((o) => o.at)).toEqual([30, 30.1, 30.2, 30.3]);
+    expect(load.plates.map((p) => p.ticketId)).toEqual([0, 1, 2, 3]);
+    load.plates.forEach((p, i) => expect(p.markSeed).toBe(markSeedFor(i, 80 + i, 0)));
+    expect(load.nextStop).toBeUndefined(); // a full stop takes no second row
+    expect(load.id).not.toBe(load.orders![1].id); // holder id stays the head's
+    expect(st.pending.map((t) => t.courseId)).toEqual([90]); // the fifth waits FIFO
+    expect(st.pending[0].at).toBe(31);
+  });
+
+  it("bread, invalid, mismatched-guest and linked batch chunks never join the pack", () => {
+    let st = blocked(grouped());
+    st = enqueueDelivery(st, createCourseDispatch(80, 30, 13, g13, [plate(1)]));
+    // same table but a different guest never shares the stop
+    st = enqueueDelivery(st, createCourseDispatch(81, 30, 13, g13b, [plate(2)]));
+    st = enqueueDelivery(st, createBreadDispatch(82, 30, 13, g13));
+    // invalid recipient: guest record is not actually at table 13 -> guestId -1
+    st = enqueueDelivery(st, createCourseDispatch(83, 30, 13, { id: 33, table: 11, isCritic: false, kind: "walkin" }, [plate(3)]));
+    // an explicit five-plate batch is linked — never folded into singles
+    const plates = Array.from({ length: 5 }, (_, i) => plate(10 + i));
+    st = enqueueDelivery(st, createCourseDispatch(84, 30, 14, g14, plates));
+    st = enqueueDelivery(st, createCourseDispatch(85, 30, 14, g14, [plate(20)]));
+    const linked = st.pending.filter((t) => t.linked);
+    expect(linked).toHaveLength(2); // the batch's two chunks marked at enqueue
+    const arrivals: Trip[] = [];
+    let seen = 0;
+    for (
+      let now = 30;
+      now < 300 && (st.active || st.pending.length || st.relay!.shelf || st.relay!.waiter);
+      now += 0.1
+    ) {
+      st = advanceDelivery(st, now);
+      while (seen < st.arrivals.length) arrivals.push(st.arrivals[seen++].trip);
+      // no packed holder may ever carry mixed tables or guests
+      for (const leg of [st.active, st.relay!.shelf, st.relay!.waiter]) {
+        if (!leg) continue;
+        expect(new Set(leg.plates.map((p) => p.ticketId)).size).toBe(leg.plates.length);
+        if (leg.nextStop) {
+          expect(leg.nextStop.table).not.toBe(leg.table);
+          expect(leg.nextStop.guestId).not.toBe(leg.guestId);
+        }
+      }
+    }
+    // FIFO landings: bread blocker, the two table-13 singles each alone,
+    // bread, both linked chunks, the last single — the bad guest skipped
+    expect(arrivals.map((t) => [t.courseId, t.table])).toEqual([
+      [70, 10],
+      [80, 13],
+      [81, 13],
+      [82, 13],
+      [84, 14],
+      [84, 14],
+      [85, 14],
+    ]);
+    expect(arrivals[4].linked).toBe(true);
+    expect(arrivals[5].linked).toBe(true);
+  });
+
+  it("two rows of 2+2: the onward row rides past the first set-down, the second stop has no lift, a third table waits", () => {
+    let st = blocked(grouped());
+    st = enqueueDelivery(st, createCourseDispatch(80, 30, 13, g13, [plate(1)]));
+    st = enqueueDelivery(st, createCourseDispatch(81, 30, 13, g13, [plate(2)]));
+    st = enqueueDelivery(st, createCourseDispatch(82, 30, 14, g14, [plate(3)]));
+    st = enqueueDelivery(st, createCourseDispatch(83, 30, 14, g14, [plate(4)]));
+    st = enqueueDelivery(st, createCourseDispatch(84, 30, 10, g10, [plate(5)]));
+    st = advanceDelivery(st, 30 + tripDuration(st.active!) + 0.01);
+    const load = st.active!;
+    expect(load.orders?.map((o) => o.courseId)).toEqual([80, 81]);
+    expect(load.nextStop?.orders?.map((o) => o.courseId)).toEqual([82, 83]);
+    expect(load.nextStop?.plates.map((p) => p.ticketId)).toEqual([3, 4]);
+    expect(st.pending.map((t) => t.courseId)).toEqual([84]); // table 10 waits FIFO
+
+    // kitchen leg shelves the whole load — the only arrival so far is the
+    // blocker's bread on table 10
+    const hand = load.startedAt! + setDownAfter(load);
+    st = advanceDelivery(st, hand + 0.2);
+    expect(st.relay!.shelf?.id).toBe(load.id);
+    expect(st.relay!.shelf?.nextStop?.orders?.map((o) => o.courseId)).toEqual([82, 83]);
+    // whatever has arrived so far is only the blocker's bread
+    expect(st.arrivals.every((a) => a.trip.kind === "bread")).toBe(true);
+    // the blocker's room leg is still out — the shelf holds the packed tray
+    expect(st.relay!.waiter?.kind).toBe("bread");
+    // step until the waiter takes it: the handoff is at least the 0.4 s
+    // dwell, or later while the room leg is still busy
+    let now = hand + 0.41;
+    while (now < 200 && st.relay?.waiter?.kind !== "course") {
+      st = advanceDelivery(st, now);
+      now += 0.1;
+    }
+    const w1 = st.relay!.waiter!;
+    expect(w1.leg).toBe("room");
+    expect(w1.startedAt!).toBeGreaterThanOrEqual(hand + 0.4);
+    const land1 = w1.startedAt! + setDownAfter(w1);
+    const done1 = w1.startedAt! + tripDuration(w1);
+    const beforeBoth = st;
+
+    // through the first set-down only table 13's plates arrive — no nextStop
+    // records, no duplicates while he releases and walks on (the blocker's
+    // bread room landing in the same window is its own arrival)
+    for (; now <= done1; now += 0.1) {
+      st = advanceDelivery(st, now);
+      expect(
+        st.arrivals.filter((a) => a.trip.kind === "course"),
+      ).toHaveLength(now < land1 ? 0 : 1);
+    }
+    const firstStop = st.arrivals.find((a) => a.trip.kind === "course")!;
+    expect(firstStop.trip.table).toBe(13);
+    expect(firstStop.trip.plates.map((p) => p.ticketId)).toEqual([1, 2]);
+    expect(firstStop.trip.nextStop).toBeUndefined(); // stripped record
+    expect(firstStop.at).toBeCloseTo(land1);
+    // the camera follows the onward row once the first stop has landed
+    expect(nextDelivery(st)?.table).toBe(14);
+
+    // the second leg hands off at the first release's end — room leg from
+    // table 13, same at/id family, never walked back to the stand first
+    st = advanceDelivery(st, done1 + 1e-9);
+    const w2 = st.relay!.waiter!;
+    expect(w2.leg).toBe("room");
+    expect(w2.fromTable).toBe(13);
+    expect(w2.table).toBe(14);
+    expect(w2.startedAt).toBe(done1);
+    expect(w2.at).toBe(30); // the second stop keeps its original dispatch at
+    const s0 = sampleTrip(w2, w2.startedAt!);
+    expect(s0.phase).toBe("carry"); // no lift — he never set the board down
+    const seat13 = seatForTable(13)!;
+    expect(s0.pos[0]).toBeCloseTo(seat13[0] + 0.55, 5);
+    expect(s0.pos[2]).toBeCloseTo(seat13[1] + 1.57, 5);
+    const land2 = w2.startedAt! + setDownAfter(w2);
+    expect(land2).toBeGreaterThan(land1); // two distinct set-downs
+
+    // the same two set-downs land at their exact times whether the advance
+    // walks fine ticks or one coarse jump from before the lift
+    st = advanceDelivery(st, land2 + 0.01);
+    const courseArrivals = st.arrivals.filter((a) => a.trip.kind === "course");
+    expect(courseArrivals).toHaveLength(2);
+    const secondStop = courseArrivals[1];
+    expect(secondStop.trip.table).toBe(14);
+    expect(secondStop.trip.plates.map((p) => p.ticketId)).toEqual([3, 4]);
+    expect(secondStop.at).toBeCloseTo(land2);
+    expect(advanceDelivery(beforeBoth, land2 + 0.01).arrivals).toEqual(st.arrivals);
+    // quiet ticks return the same state reference (pause-safe)
+    expect(advanceDelivery(st, land2 + 0.01)).toBe(st);
+
+    // the waiter finishes at his own stand; the next FIFO single owns it
+    const fin = sampleTrip(w2, w2.startedAt! + tripDuration(w2) + 0.01);
+    expect(fin.pos[0]).toBeCloseTo(RELAY_WAITER[0], 5);
+    expect(fin.pos[2]).toBeCloseTo(RELAY_WAITER[2], 5);
+    st = advanceDelivery(st, w2.startedAt! + tripDuration(w2) + 0.01);
+    expect(st.relay!.waiter?.table).toBe(10);
+    // drain from the second leg's finish: table 10's single arrives in order
+    for (
+      now = w2.startedAt! + tripDuration(w2) + 0.11;
+      now < 300 && (st.active || st.pending.length || st.relay!.shelf || st.relay!.waiter);
+      now += 0.1
+    )
+      st = advanceDelivery(st, now);
+    expect(st.arrivals.map((a) => a.trip.table)).toEqual([10, 13, 14, 10]);
+    expect(st.arrivals[3].trip.plates[0].ticketId).toBe(5);
+  });
+
+  it("sweeps every shared room route — stand pickup plus all 20 table pairs, clearances, no spikes", () => {
+    const mk = (table: number, over: Partial<Trip> = {}): Trip => ({
+      id: 3,
+      courseId: 2,
+      at: 0,
+      startedAt: 0,
+      leg: "room",
+      table,
+      guestId: table,
+      kind: "course",
+      plates: [
+        { ticketId: table, cookName: "DIMITRI", dish: "Lamb", quality: 80, condition: { ...CONDITION }, markSeed: 1 },
+      ],
+      ...over,
+    });
+    // sample the whole leg at .05 s: never through the door, full room
+    // clearances incl. the planter cylinders, continuous displacement
+    const sweep = (w: Trip) => {
+      const dur = tripDuration(w);
+      expect(dur).toBeGreaterThan(0);
+      let prev: [number, number] | null = null;
+      for (let t = 0; t <= dur + 0.01; t += 0.05) {
+        const s = sampleTrip(w, t);
+        expect(s.phase).not.toBe("door");
+        expect(s.missingSocket).toBe(false);
+        if (w.fromTable != null) expect(s.phase).not.toBe("lift"); // the board never touches down
+        expectRoomClear(s.pos, true);
+        if (prev) {
+          const step = Math.hypot(s.pos[0] - prev[0], s.pos[2] - prev[1]);
+          expect(step).toBeLessThanOrEqual(TRIP_WALK_SPEED * 0.05 + 1e-6);
+        }
+        prev = [s.pos[0], s.pos[2]];
+      }
+      return sampleTrip(w, dur + 0.01);
+    };
+    for (let to = 10; to <= 14; to++) {
+      // a shared first stop: the packed board's stand -> table leg
+      const other = 10 + ((to - 9) % 5);
+      const w1 = mk(to, {
+        orders: [mk(to), mk(to)],
+        nextStop: mk(other),
+      });
+      const s0 = sampleTrip(w1, 0);
+      expect(s0.pos[0]).toBeCloseTo(RELAY_WAITER[0], 5);
+      expect(s0.pos[2]).toBeCloseTo(RELAY_WAITER[2], 5);
+      // a paired first stop has no walk-back: it clamps at the table edge
+      expect(sweep(w1).phase).toBe("release");
+      for (let from = 10; from <= 14; from++) {
+        if (from === to) continue;
+        // the second leg as advanceRelay issues it: from this table on
+        const w2 = mk(to, { fromTable: from });
+        const seatFrom = seatForTable(from)!;
+        const dep = sampleTrip(w2, 0);
+        expect(dep.phase).toBe("carry");
+        expect(dep.pos[0]).toBeCloseTo(seatFrom[0] + 0.55, 5);
+        expect(dep.pos[2]).toBeCloseTo(seatFrom[1] + 1.57, 5);
+        const fin = sweep(w2);
+        expect(fin.phase).toBe("return");
+        expect(fin.pos[0]).toBeCloseTo(RELAY_WAITER[0], 5);
+        expect(fin.pos[2]).toBeCloseTo(RELAY_WAITER[2], 5);
+      }
     }
   });
 });

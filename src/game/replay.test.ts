@@ -5,7 +5,7 @@ import livingPassSave from "../../film/replays/living-pass-save.json";
 import livingPassSaveGolden from "../../film/replays/living-pass-save.snapshots.json";
 import livingPassMiss from "../../film/replays/living-pass-miss.json";
 import livingPassMissGolden from "../../film/replays/living-pass-miss.snapshots.json";
-import type { ReplayScene } from "./replay";
+import type { ReplayScene, ReplaySnapshot } from "./replay";
 import { HATCH_RELAY } from "../scene/livingPass";
 
 vi.mock("./sound", () => ({
@@ -694,5 +694,143 @@ describe("sauce cue stamp (LP2)", () => {
     expect(s.lastSauceCue).toMatchObject({ ticketId: 1, station: 1, phase: "split" });
     const ticket = s.tickets.find((t) => t.id === 1);
     expect(ticket?.sauce ?? s.lastSauceCue?.phase).toBe("split");
+  });
+});
+
+describe("grouped loads tracked plate (Packet G)", () => {
+  const plate = (ticketId: number) => ({
+    ticketId,
+    cookName: "DIMITRI",
+    dish: "Lamb sauce (missing)",
+    quality: 88,
+    condition: {
+      technique: "right" as const,
+      sauce: "smooth" as const,
+      structure: "intact" as const,
+      temperature: "hot" as const,
+      plating: "composed" as const,
+      recipeFinish: "classic" as const,
+    },
+  });
+
+  // a real queue injected through the producer helpers: a bread blocker,
+  // then three singles (1 for the first stop, 2 for the second row). The
+  // followed plate is the LAST dispatch — inside nextStop.orders.
+  it("follows a second-row plate through kitchen, shelf and both room stops", async () => {
+    const runs: ReplaySnapshot[][] = [];
+    for (const hz of [30, 60, 120]) {
+      const { useGame, replay } = await freshReplay();
+      const del = await import("./delivery");
+      const steps: ReplayScene["steps"] = [];
+      for (let i = 1; i <= 200; i++)
+        steps.push({ t: i / 10, kind: "press", key: "Shift", beat: `s${i}` });
+      const player = replay.createReplayPlayer(
+        useGame,
+        {
+          name: "grouped-track",
+          seed: 9001,
+          start: { night: 2 },
+          trackTicketId: 4,
+          steps,
+        },
+        hz,
+      );
+      player.start();
+      const s0 = useGame.getState();
+      const tables = s0.guests.filter((g) => g.table >= 10 && g.table <= 14);
+      const ga = tables[0];
+      const gb = tables.find((g) => g.table !== ga.table)!;
+      const at = s0.serviceTime;
+      let d = del.emptyDelivery(true, true);
+      d = del.enqueueDelivery(d, del.createBreadDispatch(1, at, ga.table, ga));
+      d = del.enqueueDelivery(d, del.createCourseDispatch(2, at, ga.table, ga, [plate(3)]));
+      d = del.enqueueDelivery(d, del.createCourseDispatch(3, at, gb.table, gb, [plate(1)]));
+      d = del.enqueueDelivery(d, del.createCourseDispatch(4, at, gb.table, gb, [plate(4)]));
+      expect(d.pending.map((t) => t.courseId)).toEqual([2, 3, 4]);
+      useGame.setState({ delivery: d });
+      const snaps = player.run();
+      runs.push(snaps);
+
+      // identity never changes: original dispatch's course id, table,
+      // recipient and plate mark — whatever leg owns the holder
+      const mark = del.markSeedFor(4, 4, 0);
+      for (const snap of snaps) {
+        const dd = snap.delivery!;
+        expect(dd.id).toBe(4);
+        expect(dd.table).toBe(gb.table);
+        expect(dd.recipient?.id).toBe(gb.id);
+        expect(dd.plates).toHaveLength(1);
+        expect(dd.plates[0].ticketId).toBe(4);
+        expect(dd.plates[0].markSeed).toBe(mark);
+      }
+
+      // the plate's journey: queued -> kitchen -> shelf -> room -> table,
+      // in that order; the tracked ids are the physical holders (2 = the
+      // packed load, 3 = the onward row once it owns the leg)
+      const legs: (string | undefined)[] = snaps.map((s) => s.delivery!.tracked!.leg);
+      const firstIdx = (v: string) => legs.indexOf(v);
+      expect(firstIdx("queued")).toBeGreaterThanOrEqual(0);
+      expect(firstIdx("kitchen")).toBeGreaterThan(firstIdx("queued"));
+      expect(firstIdx("shelf")).toBeGreaterThan(firstIdx("kitchen"));
+      expect(firstIdx("room")).toBeGreaterThan(firstIdx("shelf"));
+      expect(firstIdx("table")).toBeGreaterThan(firstIdx("room"));
+      for (const snap of snaps) {
+        const tr = snap.delivery!.tracked!;
+        // 'place' belongs to the real holder: 2 while the kitchen leg sets
+        // the shelf, 3 once the onward row's own leg owns the set-down —
+        // never a false placing by the tracked plate's onward dispatch
+        if (tr.phase === "place")
+          expect(tr.activeTripId).toBe(tr.leg === "room" ? 3 : 2);
+        if (tr.phase === "release") expect(tr.activeTripId).toBeNull();
+        if (tr.leg === "table") continue;
+        expect(tr.landedAt).toBeNull(); // no early arrival for the second row
+      }
+      // the kitchen leg's own place is real and reported under holder 2
+      expect(
+        snaps.some((s) => {
+          const tr = s.delivery!.tracked!;
+          return tr.leg === "kitchen" && tr.phase === "place" && tr.activeTripId === 2;
+        }),
+      ).toBe(true);
+      // the onward row reports carry during the first stop's set-down work
+      expect(
+        snaps.some((s) => {
+          const tr = s.delivery!.tracked!;
+          return tr.leg === "room" && tr.phase === "carry" && tr.activeTripId === 2;
+        }),
+      ).toBe(true);
+      // and holder id 3 once the second leg owns it
+      expect(snaps.some((s) => s.delivery!.tracked!.activeTripId === 3)).toBe(true);
+
+      // landed once, at the second set-down: reaction null before the
+      // 1.5 s examination, nectar after — never an early landing
+      const landed = snaps.filter((s) => s.delivery!.tracked!.leg === "table");
+      expect(landed.length).toBeGreaterThan(0);
+      const at2 = landed[0].delivery!.tracked!.landedAt!;
+      for (const s of landed) expect(s.delivery!.tracked!.landedAt).toBe(at2);
+      for (const s of snaps)
+        expect(s.delivery!.tracked!.reaction).toBe(
+          s.t >= at2 + 1.5 ? "nectar" : null,
+        );
+      expect(snaps.some((s) => s.delivery!.tracked!.reaction === "nectar")).toBe(true);
+      // the first stop's arrival keeps its own route facts: its timing
+      // still reads as the short approach with no walk-back, and the second
+      // leg latched at that exact release — without carrying the other
+      // table's records forward
+      const [first, second] = useGame
+        .getState()
+        .delivery.arrivals.filter((a) => a.trip.kind === "course");
+      expect(first.trip.nextStop).toBeUndefined();
+      expect(first.trip.startedAt! + del.setDownAfter(first.trip)).toBeCloseTo(first.at, 8);
+      expect(first.trip.startedAt! + del.tripDuration(first.trip)).toBeCloseTo(second.trip.startedAt!, 8);
+      expect(
+        useGame.getState().delivery.arrivals.filter((a) =>
+          a.trip.plates.some((p) => p.ticketId === 4),
+        ),
+      ).toHaveLength(1);
+    }
+    // cadence equality: identical tracked journey at every frame rate
+    expect(runs[1].map((s) => s.delivery?.tracked)).toEqual(runs[0].map((s) => s.delivery?.tracked));
+    expect(runs[2].map((s) => s.delivery?.tracked)).toEqual(runs[0].map((s) => s.delivery?.tracked));
   });
 });

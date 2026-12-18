@@ -108,7 +108,7 @@ import {
   type TellKind,
 } from "./serviceEvents";
 import { SAUCE_CUE_HOLD_SECONDS, selectSauceCue, type SauceCueStamp } from "./sauceCue";
-import { HATCH_RELAY } from "../scene/livingPass";
+import { GROUPED_LOADS, HATCH_RELAY } from "../scene/livingPass";
 import {
   advanceDelivery,
   createBreadDispatch,
@@ -2074,7 +2074,7 @@ export const useGame = create<GameState>((set, get) => ({
   correction: null,
   lastDelivery: null,
   lastDispatch: null,
-  delivery: emptyDelivery(HATCH_RELAY),
+  delivery: emptyDelivery(HATCH_RELAY, GROUPED_LOADS),
   lastSauceCue: null,
   sauceMemory: null,
   tasteOffer: null,
@@ -2196,7 +2196,7 @@ export const useGame = create<GameState>((set, get) => ({
         correction: null,
         lastDelivery: null,
         lastDispatch: null,
-        delivery: emptyDelivery(HATCH_RELAY),
+        delivery: emptyDelivery(HATCH_RELAY, GROUPED_LOADS),
         lastSauceCue: null,
         sauceMemory: null,
         tasteOffer: null,
@@ -2260,7 +2260,7 @@ export const useGame = create<GameState>((set, get) => ({
         correction: null,
         lastDelivery: null,
         lastDispatch: null,
-        delivery: emptyDelivery(HATCH_RELAY),
+        delivery: emptyDelivery(HATCH_RELAY, GROUPED_LOADS),
         lastSauceCue: null,
         sauceMemory: null,
         tasteOffer: null,
@@ -2341,7 +2341,7 @@ export const useGame = create<GameState>((set, get) => ({
       correction: null,
       lastDelivery: null,
       lastDispatch: null,
-      delivery: emptyDelivery(HATCH_RELAY),
+      delivery: emptyDelivery(HATCH_RELAY, GROUPED_LOADS),
       lastSauceCue: null,
       tasteOffer: null,
       taste: null,
@@ -2706,7 +2706,7 @@ export const useGame = create<GameState>((set, get) => ({
       correction: null,
       lastDelivery: null,
       lastDispatch: null,
-      delivery: emptyDelivery(HATCH_RELAY),
+      delivery: emptyDelivery(HATCH_RELAY, GROUPED_LOADS),
       lastSauceCue: null,
       tasteOffer: null,
       taste: null,
@@ -2829,7 +2829,7 @@ export const useGame = create<GameState>((set, get) => ({
         dailyKey: null,
         rng: () => Math.random(),
         review: s.review,
-        delivery: emptyDelivery(HATCH_RELAY),
+        delivery: emptyDelivery(HATCH_RELAY, GROUPED_LOADS),
         sauceMemory: null,
       });
       return;
@@ -2948,7 +2948,7 @@ export const useGame = create<GameState>((set, get) => ({
       lots: done ? [] : makeLots(career.night),
       menuBuffs: [0, 0, 0],
       feed: pushFeed(s.feed, morningPaperLine(s.review), "info"),
-      delivery: emptyDelivery(HATCH_RELAY),
+      delivery: emptyDelivery(HATCH_RELAY, GROUPED_LOADS),
     });
   },
 

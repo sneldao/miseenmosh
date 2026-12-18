@@ -189,6 +189,18 @@ export function tableTop(id: number): Vec3 {
 export const SERVICE_DOOR_X = 6.25;
 export const SERVICE_DOOR_Z = -5.0;
 export const FRONT_AISLE_Z = -5.94;
+/** Grouped trays' transfer line inside the seated row: the centre tabletop
+ *  is at z −7.51, so −6.32 keeps 1.19 m of air to its centreline —
+ *  shared boards cross table-to-table here, not through a right-angle
+ *  detour back to the door-route aisle. */
+export const TRANSFER_AISLE_Z = -6.32;
+/** Living Pass planter cylinders (radius .38) between the table columns —
+ *  the shared route sweep clears these centres with the carry envelope.
+ *  DiningDressing places the same pots, so the route and the art agree. */
+export const ROOM_DIVIDERS = [
+  { x: -2.95, z: -7.93 },
+  { x: 1.55, z: -7.65 },
+];
 export const PICKUP_Z = -0.15;
 /** Packet F hatch relay: the kitchen leg drops at a scaled bench under the
  *  hatch; the room leg runs from the waiter's aisle stand to the seat. */

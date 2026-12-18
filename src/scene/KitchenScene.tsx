@@ -33,7 +33,7 @@ import FoodModel from "./FoodModel";
 import IllustratedCook from "./IllustratedCook";
 import PetraKitchen from "./PetraKitchen";
 import BrigadeKitchen from "./BrigadeKitchen";
-import CommisRunner, { HatchShelf, TripPlates, TrayCarry, TicketMark } from "./CommisRunner";
+import CommisRunner, { HatchShelf, LoadedTray, TicketMark } from "./CommisRunner";
 import { sampleTrip } from "../game/delivery";
 import PorterRunner from "./PorterRunner";
 import PlateCorrection from "./PlateCorrection";
@@ -941,8 +941,7 @@ function DeliveryTray() {
       {/* the same plates the runner carries and the table keeps — one
           TripPlates component, one copper board, no duplicate payload */}
       <group key={trip.id} scale={LIVING_PASS ? 1 : 0.8}>
-        <TrayCarry n={trip.kind === "course" ? Math.min(4, trip.plates.length) : 1} />
-        <TripPlates trip={trip} />
+        <LoadedTray trip={trip} />
       </group>
     </group>
   );

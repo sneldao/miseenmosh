@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import type { DeliveryState, ServedPlate, Trip } from "./delivery";
-import { HATCH_RELAY } from "../scene/livingPass";
+import { GROUPED_LOADS, HATCH_RELAY } from "../scene/livingPass";
 import { createReplayPlayer } from "./replay";
 import { SIM_STEP } from "./timing";
 
@@ -17,12 +17,15 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function outstandingTrips({ active, pending, arrivals, relay }: DeliveryState) {
-  // Count physical owners, not actors: both can be walking home empty.
+function outstandingStops({ active, pending, arrivals, relay }: DeliveryState) {
+  // The first row can already be on the table while the second is still
+  // aboard. A runner returning empty owns neither row.
   const open: Trip[] = [];
-  if (relay?.waiter && relay.waiter.id !== arrivals.at(-1)?.trip.id) open.push(relay.waiter);
-  if (relay?.shelf) open.push(relay.shelf);
-  if (active && (relay ? active.handedAt == null : active.id !== arrivals.at(-1)?.trip.id)) open.push(active);
+  for (const load of [relay?.waiter, relay?.shelf, active?.handedAt == null ? active : null]) {
+    if (!load) continue;
+    if (load.id !== arrivals.at(-1)?.trip.id) open.push(load);
+    if (load.nextStop) open.push(load.nextStop);
+  }
   return [...open, ...pending];
 }
 
@@ -35,7 +38,10 @@ it.each([2, 9])("accounts for every served plate at close on Night %i", async ni
   const read = useGame.getState;
   const seed = 9001;
   createReplayPlayer(useGame, { name: "capacity", seed, start: { night }, steps: [] }).start();
-  const accepted = new Map<number, { plate: ServedPlate; table: number; guestId: number; at: number }>();
+  const accepted = new Map<number, { plate: ServedPlate; table: number; guestId: number; at: number; courseId: number }>();
+  const lifts = new Set<number>();
+  let shared = 0;
+  let twoStops = 0;
   let peak = 0;
   let oldest = 0;
   let concurrent = false;
@@ -60,18 +66,25 @@ it.each([2, 9])("accounts for every served plate at close on Night %i", async ni
           expect(d.plates).toHaveLength(1);
           expect(d.plates[0].ticketId).toBe(held.id);
           expect(accepted.has(held.id)).toBe(false);
-          accepted.set(held.id, { plate: d.plates[0], guestId: d.guestId, table: held.table, at: d.at });
+          accepted.set(held.id, { plate: d.plates[0], guestId: d.guestId, table: held.table, at: d.at, courseId: d.id });
         }
       } else if (ready) s.collectPlate(ready.id);
       else if (next) s.plateToPass(next.id);
     }
     read().tick(SIM_STEP);
     const { serviceTime, delivery } = read();
-    const open = outstandingTrips(delivery);
+    const open = outstandingStops(delivery);
     const { active, relay } = delivery;
+    if (active && !lifts.has(active.id)) {
+      lifts.add(active.id);
+      const n = active.plates.length + (active.nextStop?.plates.length ?? 0);
+      expect(n).toBeLessThanOrEqual(4);
+      if (n > 1) shared++;
+      if (active.nextStop) twoStops++;
+    }
     if (relay?.waiter && active && relay.waiter.id !== active.id) concurrent = true;
     if (relay?.shelf) shelfWait = Math.max(shelfWait, serviceTime - relay.shelf.handedAt!);
-    peak = Math.max(peak, open.length);
+    peak = Math.max(peak, open.reduce((n, stop) => n + stop.plates.length, 0));
     if (open.length) oldest = Math.max(oldest, serviceTime - open[0].at);
     if (delivery.relay) {
       const ids = [...delivery.arrivals.map(a => a.trip), ...open].flatMap(t => t.plates.map(p => p.ticketId));
@@ -81,29 +94,44 @@ it.each([2, 9])("accounts for every served plate at close on Night %i", async ni
   const { served, serviceTime, phase, delivery } = read();
   expect(phase).toBe("review");
   expect(serviceTime).toBeCloseTo(SERVICE_LEN, 0);
-  expect(served).toBeGreaterThan(1);
+  expect(served).toBe(45);
   expect(accepted.size).toBe(served);
+  // Count the actual plates at the stop. Using the head trip's timestamp
+  // for the whole tray would overstate the later orders' delivery times.
+  function checkStop(stop: Trip) {
+    const orders = stop.orders ?? [stop];
+    expect(orders.map(o => o.plates[0].ticketId)).toEqual(stop.plates.map(p => p.ticketId));
+    return stop.plates.map((plate, i) => {
+      const { courseId, at } = orders[i];
+      expect(accepted.get(plate.ticketId)).toEqual({ plate, table: stop.table, guestId: stop.guestId, courseId, at });
+      expect(orders[i].plates[0]).toBe(plate);
+      return { id: plate.ticketId, dispatched: at };
+    });
+  }
   const arrived = new Set<number>();
   const waits: number[] = [];
   for (const { trip, at } of delivery.arrivals) {
-    for (const plate of trip.plates) {
-      expect(accepted.get(plate.ticketId)).toEqual({ plate, table: trip.table, guestId: trip.guestId, at: trip.at });
-      expect(arrived.has(plate.ticketId)).toBe(false);
-      arrived.add(plate.ticketId);
-      waits.push(at - trip.at);
+    expect(at).toBeLessThanOrEqual(SERVICE_LEN);
+    for (const { id, dispatched } of checkStop(trip)) {
+      expect(arrived.has(id)).toBe(false);
+      expect(at).toBeGreaterThan(dispatched);
+      arrived.add(id);
+      waits.push(at - dispatched);
     }
   }
-  const outstanding = outstandingTrips(delivery).flatMap(t => t.plates.map(p => {
-    expect(accepted.get(p.ticketId)).toEqual({ plate: p, table: t.table, guestId: t.guestId, at: t.at });
-    return p.ticketId;
-  }));
+  const outstanding = outstandingStops(delivery).flatMap(checkStop).map(o => o.id);
   expect([...arrived, ...outstanding]).toEqual([...accepted.keys()]);
   expect(waits.length).toBeGreaterThan(0);
   if (HATCH_RELAY) {
     expect(concurrent).toBe(true);
     expect(arrived.size).toBeGreaterThan(night === 2 ? 9 : 10);
   }
-  console.info({ night, seed, relay: HATCH_RELAY, served, landed: arrived.size, outstanding: outstanding.length,
+  if (GROUPED_LOADS) {
+    expect(twoStops).toBeGreaterThan(0);
+    expect(arrived.size).toBeGreaterThan(night === 2 ? 30 : 29);
+  }
+  console.info({ night, seed, relay: HATCH_RELAY, grouped: GROUPED_LOADS, served, landed: arrived.size,
+    outstanding: outstanding.length, queuedAtPass: delivery.pending.length, lifts: lifts.size, shared, twoStops,
     peak, oldest: +oldest.toFixed(1), shelfWait: +shelfWait.toFixed(1),
     longestCompleted: +Math.max(...waits).toFixed(1) });
 });
