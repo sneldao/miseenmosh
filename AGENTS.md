@@ -1,5 +1,13 @@
 # Repo rules
 
+## CPU-heavy work
+
+This Mac is CPU-constrained. Run builds, test suites, browser captures,
+video rendering, encoding and other CPU-heavy work in the existing
+`mm-build` sandbox via the Daytona CLI, not on this Mac. Keep local work to
+lightweight edits, transfers and review. If you resumed the sandbox, pause
+it after retrieving the results unless it is still needed for active work.
+
 ## One primary channel per moment
 
 UI work here starts from a channel decision, not a layout decision. Every new

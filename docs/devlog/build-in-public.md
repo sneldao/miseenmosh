@@ -114,13 +114,13 @@ left empty at submission; slots 08–10 stay free for compliant ≥40 s cuts
 | 06 | [post-06-firstland](post-06-firstland.md) | black screen → first paint | — | — | — | — | — | — |
 | 07 | [z-axis-video-01](../z-axis-video-01.md) | scream → Petra/Dimitri walk out → receipt verdict · 18.2 s v5 WIP, 1080×1920@60 | X @thisyearnofear (TikTok/IG/YT eligible) | [8 Dec](https://x.com/thisyearnofear/status/2130094178625536269) | — (<40 s floor, not registrable) | — | — | — |
 | 08 | [post-08-happywan](post-08-happywan.md) | concept (HappyWan) → state-fired reactions → shipped gameplay · 40.6 s, 1080×1920@30 | TikTok @papajimjam | [10 Dec](https://www.tiktok.com/@papajimjam/video/7717620255585062165) | registered 10 Dec — post 1156755, **rejected 11 Dec** (no voice-over/captions explaining the video) | — | 109 (11 Dec, running) | — |
-| 08b | [post-08-happywan](post-08-happywan.md) — voiced recut (ElevenLabs + captions) | same 40.6 s cut, six-line VO + burned captions, same copy | TikTok @papajimjam | [13 Dec](https://www.tiktok.com/@papajimjam/video/7718701333209042196) | registered 13 Dec 14:29 UTC — post 1157199, status **Reviewing** | — | 197 (13 Dec, running) | — |
-| 09 | — | unallocated (prop batch, [meshy-pipeline](../meshy-pipeline.md)) | — | — | — | — | — | — |
+| 08b | [post-08-happywan](post-08-happywan.md) — voiced recut (ElevenLabs + captions) | same 40.6 s cut, six-line VO + burned captions, same copy | TikTok @papajimjam | [13 Dec](https://www.tiktok.com/@papajimjam/video/7718701333209042196) | registered 13 Dec 14:29 UTC — post 1157199, status **Approved** | confirmed 19 Dec | 198 (19 Dec, running) | $40 + 10 credits, Earning (not paid) |
+| 09 | [stars-vs-screams](stars-vs-screams.md) | breaking-point mechanic → state-fired walkout → receipt score · 48.0 s, 1080×1920@30 | TikTok @papajimjam | [19 Dec](https://www.tiktok.com/@papajimjam/video/7721038308725247252) | registered 19 Dec 15:35 UTC — post 1158327, status **Reviewing** | — | 11 (19 Dec 15:36 UTC, running) | — |
+| 10 | — | unallocated (prop batch, [meshy-pipeline](../meshy-pipeline.md)) | — | — | — | — | — | — |
 
-Slot accounting for 08b is uncertain: the dashboard lists per-post submissions (1156755 already took one of the ten), so treat 08b as slot 09 spent until Meshy says a rejected re-entry reuses its slot.
-| 10 | — | unallocated | — | — | — | — | — | — |
+19 Dec dashboard check: Step 4 lists 1158327 reviewing, 1157199 approved and 1156755 rejected, with a maximum of 10 submissions and no remaining-slot counter. Draft numbers are not submission counts. Do not infer a final slot from this ledger.
 
-Film numbers and slot numbers are different things: `video-01` is the film's name, and one film spends one slot. Slot 07 is the next free one, so that is where the first reach video lands unless a draft is promoted ahead of it.
+Film numbers and slot numbers are different things: `video-01` is the film's name, and one film spends one slot. Use the dashboard before registering another post.
 
 ## Copy template
 

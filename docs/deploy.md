@@ -934,3 +934,64 @@ is 40 s; 53 entries have zero gallery images.
   `6a223634-a5ca-49d4-9648-bed5bedeb0c9`.
 - Not verified: native pointer lock in a headed browser, real-GPU frame
   pacing, continuous motion by eye at full speed, and audio by ear.
+
+## 2026-12-19 — Post-close media accuracy refresh (32.9.1, no game change)
+
+Same frozen judged build (Version 32.9.1 / SUB-21762). No gameplay, deploy,
+release or version change: this replaced gallery media that still showed the
+two visual defects fixed before the jam close (the disembodied saucepan hand
+and the first-bite lean travelling into the table). The jam rules expressly
+allow post-close updates for players while judges play the build recorded at
+the close; v32.9.1 was published about eight hours before that close, so the
+replacement media represents the judged build rather than a post-deadline
+gameplay change.
+
+- Capture: repeated the deterministic 1920×1080/30 fps fake-clock capture
+  pipeline on the `mm-build` Daytona sandbox with the exact fixed
+  `PanWhisk`, `DiningRoom` and `BrigadeKitchen` sources hash-checked against
+  local `main`. The continuous service run produced 851 frames / 28.37 s
+  with zero console errors (sauce saved, one plate served, one waiter
+  landing). The segmented trailer run produced 429 frames with zero console
+  errors; the first-bite preview opened successfully and no forced close was
+  needed.
+- Replacement videos, all h264/AAC 1920×1080/30 fps and passed by the
+  server content review on the first upload:
+  - **The Signature Service** — `6f24e4e3` → `c914c073-a539-434f-8473-d3390b7f39ce`,
+    16.7 s, trailer/main trailer/cards video retained, hover 1.5–6.0,
+    poster 2.7. Measured −14.2 LUFS integrated / TP −1.2 dBFS, no silence
+    events.
+  - **One service, uncut** — `d8a0e374` → `5e77508a-cfad-4a80-9b8c-e893d7c2fea0`,
+    28.4 s, hover 5.0–8.0, poster 5.0. Measured −14.5 LUFS / TP −1.5.
+  - **The rescue, close** — `b3ac4ad2` → `565a7326-3e73-4235-970c-4c12588b24e9`,
+    7.0 s, hover 1.0–4.0, poster 2.6. Measured −16.6 LUFS / TP −1.4.
+  - **The first bite** — `ebe1c469` → `c31a0cc0-192f-41e9-8519-7474d54eb6ff`,
+    6.8 s, hover 0.8–3.8, poster 1.8. Measured −15.5 LUFS / TP −1.5.
+- Replacement stills, all exact 1920×1080 frames from the fixed continuous
+  capture and all passed by the server review on the first upload:
+  - The sauce is splitting: `04b0f049` → `8222e502-88ce-482f-9259-9db5418d2b91`
+  - Save it with your own hands: `3a0c3956` → `5858b1ac-b222-448f-be8f-777d4e67676d`
+  - The first bite: `59f3b1d1` → `b3c88e7e-dae6-4e0f-bebf-b5edc5ed0720`
+  - The table reacts: `d9f5b15c` → `69e0bda8-2b39-46d6-9a87-ea657f7fe91e`
+  - Dimitri watches: `eae80df8` → `481bb2e7-2c4a-4683-9c3b-42bd33ff0752`
+- The previous masters remain locally as rollback archives in
+  `film/signature-media-final/` and `film/signature-media-uncut/`; the fixed
+  replacement masters, capture manifests and assembly metadata are in
+  `film/signature-media-fixed/` (untracked, as before). The original trailer
+  file hash exactly matched the removed server asset before replacement.
+- Quota cost: 4 of 20 daily video checks and 5 of 60 daily image checks.
+  No refusal or zombie upload in this pass. Titles, descriptions, trailer
+  flags, cards-video selection, hover windows and poster times were restored;
+  final strip order is trailer, uncut, the ten narrative stills, rescue,
+  first-bite.
+- Verified on the public page in a fresh logged-out headless Chromium
+  session (`agent-browser`, no saved login): `Version 32.9.1` is present;
+  the hero video is playing (`readyState` 4, 1920×1080) from
+  `c914c073.../v1080.mp4` with the `poster-2700.jpg` poster; all nine new
+  asset ID prefixes appear in the rendered DOM; 31 image elements and 2
+  video elements are present; and the media tabs read in the intended order:
+  banner, The Signature Service, One service uncut, the ten stills, The
+  rescue close, The first bite.
+- Not verified: hover-preview playback and trailer audio by ear through the
+  site player, lightbox layout on mobile viewports, or judge-facing frozen
+  presentation (the rules freeze the game build, not necessarily the public
+  page media).
