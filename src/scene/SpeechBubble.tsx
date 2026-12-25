@@ -5,9 +5,11 @@ import {
   DoubleSide,
   Group,
   MeshBasicMaterial,
+  PerspectiveCamera,
   SRGBColorSpace,
 } from "three";
 import { useGame, useGameEq } from "../game/state";
+import { BUBBLE_H as H, BUBBLE_W as W, clampBubbleToScreen } from "./bubbleClamp";
 
 /**
  * Phase 2, slice 3 — the room talks.
@@ -18,8 +20,6 @@ import { useGame, useGameEq } from "../game/state";
  * One transient line maximum — the DOM ticker stays for the `V` camera.
  */
 const HOLD = 4600;
-const W = 1.0;
-const H = 0.44;
 /**
  * Where the card hangs, and why it is that high.
  *
@@ -38,6 +38,9 @@ const H = 0.44;
  */
 const CARD_Y = 2.66;
 const CARD_Z = 1.02;
+/** the sheet hangs in the world, so it can be turned out of frame or land on
+ *  the tools — every frame clampBubbleToScreen pulls it back inside the safe
+ *  NDC rect: clear of the frame edges, the rail strip and the `?` / PAUSE corner */
 const STATION_COLOR = ["#a8322a", "#b07a2a", "#3a6a9a"];
 const RAIL_COLOR = "#5a3a1c";
 /** named speakers who aren't on a station stamp their own ink */
@@ -147,6 +150,7 @@ export default function SpeechBubble() {
   const mat = useRef<MeshBasicMaterial>(null);
   const born = useRef(0);
   const lastId = useRef(-1);
+  const driftX = useRef(0);
 
   const stationOf = useMemo(() => {
     const m = new Map<string, number>();
@@ -186,21 +190,31 @@ export default function SpeechBubble() {
     // pop in, then settle; fade out on the last half-second
     const pop = Math.min(1, age / 0.16);
     const ease = 1 - (1 - pop) * (1 - pop);
-    g.scale.setScalar(0.72 + 0.28 * ease);
+    const scale = 0.72 + 0.28 * ease;
+    g.scale.setScalar(scale);
     if (mat.current) mat.current.opacity = Math.min(1, (HOLD / 1000 - age) / 0.5);
 
     // the card faces the chef but stays upright, drifting a touch
     const dx = station !== undefined ? (station - 1) * 1.42 : 0.02;
-    g.position.x += (dx - g.position.x) * Math.min(1, dt * 7);
-    g.position.y = CARD_Y + (1 - ease) * -0.05 + Math.sin(clock.elapsedTime * 1.6) * 0.006;
-    g.lookAt(camera.position.x, g.position.y, camera.position.z);
+    driftX.current += (dx - driftX.current) * Math.min(1, dt * 7);
+    const y =
+      CARD_Y + (1 - ease) * -0.05 + Math.sin(clock.elapsedTime * 1.6) * 0.006;
+    g.position.set(driftX.current, y, CARD_Z);
+    g.lookAt(camera.position.x, y, camera.position.z);
+    if ((camera as PerspectiveCamera).isPerspectiveCamera) {
+      clampBubbleToScreen(g, camera as PerspectiveCamera, scale);
+      // re-aim from the clamped spot so a pinned sheet still faces the eye
+      g.lookAt(camera.position.x, g.position.y, camera.position.z);
+    }
   });
 
   if (!firstPerson || phase !== "service" || !item || !tex || openingStep) return null;
 
   return (
+    // drawn after the room and without a depth test: a clamped sheet pinned
+    // beside the eye must never land inside a wall or behind the pass gear
     <group ref={card} position={[0, CARD_Y, CARD_Z]} visible={false}>
-      <mesh>
+      <mesh renderOrder={51}>
         <planeGeometry args={[W, H]} />
         <meshBasicMaterial
           ref={mat}
@@ -209,12 +223,24 @@ export default function SpeechBubble() {
           toneMapped={false}
           side={DoubleSide}
           depthWrite={false}
+          depthTest={false}
         />
       </mesh>
       {/* a tail, so it comes from a mouth and not from the ceiling */}
-      <mesh position={[0, -H / 2 - 0.075, -0.002]} rotation={[0, 0, Math.PI]}>
+      <mesh
+        position={[0, -H / 2 - 0.075, -0.002]}
+        rotation={[0, 0, Math.PI]}
+        renderOrder={50}
+      >
         <coneGeometry args={[0.075, 0.16, 3]} />
-        <meshBasicMaterial color="#efdfc2" transparent opacity={0.94} toneMapped={false} />
+        <meshBasicMaterial
+          color="#efdfc2"
+          transparent
+          opacity={0.94}
+          toneMapped={false}
+          depthWrite={false}
+          depthTest={false}
+        />
       </mesh>
     </group>
   );

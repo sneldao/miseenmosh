@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import {
   criticForNight,
   criticTell,
@@ -1192,6 +1192,22 @@ describe("night-1 opening", () => {
     expect(mod.introSeen()).toBe(true);
   });
 
+  it("the first-shift cards show once per device, with URL take-back and force", async () => {
+    vi.stubGlobal("location", { search: "" });
+    const mod = await import("./state");
+    expect(mod.shiftIntroPending()).toBe(true);
+    mod.markShiftIntroSeen();
+    expect(mod.shiftIntroPending()).toBe(false);
+    vi.stubGlobal("location", { search: "?intro=0" });
+    storage.delete("mem-shift-intro");
+    expect(mod.shiftIntroPending()).toBe(false);
+    vi.stubGlobal("location", { search: "?intro=1" });
+    storage.set("mem-shift-intro", "1");
+    expect(mod.shiftIntroPending()).toBe(true);
+    vi.stubGlobal("location", { search: "" });
+    storage.delete("mem-shift-intro");
+  });
+
   it("a newer-version save still blocks entry and stays untouched", () => {
     const cur = useGame.getState();
     const payload = JSON.stringify({
@@ -1486,6 +1502,199 @@ describe("night-1 opening", () => {
     } satisfies Partial<State>);
     useGame.getState().compTable();
     expect(useGame.getState().comped).toBe(true);
+  });
+});
+
+describe("first arcade plate", () => {
+  let useGame: Game;
+  beforeEach(async () => {
+    storage.clear();
+    vi.stubGlobal("location", { search: "" });
+    useGame = await freshGame();
+  });
+  afterEach(() => {
+    vi.stubGlobal("location", { search: "" });
+  });
+
+  const openArcade = (options?: { guide?: boolean; query?: string }) => {
+    vi.stubGlobal("location", { search: options?.query ?? "" });
+    useGame.setState({ phase: "title" } satisfies Partial<State>);
+    useGame.getState().enterResidency({ arcade: true });
+    useGame.getState().startService(undefined, { guide: options?.guide });
+    return useGame.getState();
+  };
+
+  it("shows once per device, with URL take-back and force", async () => {
+    const mod = await import("./state");
+    expect(mod.firstPlatePending()).toBe(true);
+    mod.markFirstPlateSeen();
+    expect(mod.firstPlatePending()).toBe(false);
+    vi.stubGlobal("location", { search: "?guide=0" });
+    storage.delete("mem-first-plate");
+    expect(mod.firstPlatePending()).toBe(false);
+    vi.stubGlobal("location", { search: "?guide=1" });
+    storage.set("mem-first-plate", "1");
+    expect(mod.firstPlatePending()).toBe(true);
+  });
+
+  it("the first arcade service waits wide behind one hand-held plate", () => {
+    const s = openArcade();
+    expect(s.phase).toBe("service");
+    expect(s.firstPerson).toBe(false);
+    expect(s.guideTicketId).not.toBeNull();
+    expect(s.tickets).toHaveLength(1);
+    expect(s.tickets[0]).toMatchObject({
+      id: s.guideTicketId,
+      dish: "Beef Wellington",
+      state: "rail",
+    });
+    // the lamb sauce lesson and its line wait for the guide to finish
+    expect(s.tickets.some((t) => t.dish === "Lamb sauce (missing)")).toBe(
+      false,
+    );
+    expect(
+      s.feed.some((f) => f.text.startsWith("DIMITRI's first sauce is on the rail")),
+    ).toBe(false);
+    // the clock does not run until the player acts
+    useGame.getState().tick(1);
+    expect(useGame.getState().serviceTime).toBe(0);
+    expect(useGame.getState().tickets).toHaveLength(1);
+  });
+
+  it("call → cook → collect → serve ends the hold and starts the service", () => {
+    openArcade();
+    const gid = useGame.getState().guideTicketId!;
+    useGame.getState().plateToPass(gid);
+    const plating = useGame.getState().tickets[0];
+    expect(plating.state).toBe("plating");
+    expect(plating.plateAt).toBeGreaterThan(0);
+    // only the cooking clock moves — nothing ages, nothing else spawns
+    for (
+      let i = 0;
+      i < 80 && useGame.getState().tickets[0].state === "plating";
+      i++
+    )
+      useGame.getState().tick(0.1);
+    let st = useGame.getState();
+    expect(st.tickets).toHaveLength(1);
+    expect(st.tickets[0]).toMatchObject({ state: "ready", quality: 88 });
+    // the clock never moved: the bar counts down in plateAt, not serviceTime
+    expect(st.serviceTime).toBe(0);
+    expect(st.tickets[0].plateAt).toBe(0);
+    // the clock holds again while the plate waits at the pass
+    useGame.getState().tick(1);
+    expect(useGame.getState().serviceTime).toBe(0);
+    useGame.getState().collectPlate(gid);
+    expect(useGame.getState().tickets[0].state).toBe("pass");
+    useGame.getState().judge("serve");
+    st = useGame.getState();
+    expect(st.served).toBe(1);
+    expect(st.tickets[0].state).toBe("done");
+    // the next tick closes the guide: the rail and the clock wake up
+    useGame.getState().tick(0.1);
+    st = useGame.getState();
+    expect(st.guideTicketId).toBeNull();
+    expect(st.passOfferAt).not.toBeNull();
+    expect(st.nextTicketIn).toBe(4);
+    expect(
+      st.tickets.some(
+        (t) => t.dish === "Lamb sauce (missing)" && t.state === "rail",
+      ),
+    ).toBe(true);
+    expect(
+      st.feed.some(
+        (f) =>
+          f.text ===
+            "DIMITRI's first sauce is on the rail. Watch the pan, not the clock." &&
+          f.who === "DIMITRI",
+      ),
+    ).toBe(true);
+    expect(storage.get("mem-first-plate")).toBe("1");
+    const t0 = st.serviceTime;
+    useGame.getState().tick(0.1);
+    expect(useGame.getState().serviceTime).toBeCloseTo(t0 + 0.1, 6);
+  });
+
+  it("the guide plate never gambles: gold fires a clean 88, an early fire 50", () => {
+    openArcade();
+    const gid = useGame.getState().guideTicketId!;
+    useGame.getState().plateToPass(gid);
+    useGame.getState().firePlate(gid);
+    let t = useGame.getState().tickets[0];
+    expect(t).toMatchObject({ state: "ready", sear: "rushed", quality: 50 });
+    expect(t.condition).toMatchObject({ technique: "under", plating: "hurried" });
+    expect(useGame.getState().serviceTime).toBe(0);
+
+    openArcade();
+    const gid2 = useGame.getState().guideTicketId!;
+    useGame.getState().plateToPass(gid2);
+    for (let i = 0; i < 80; i++) {
+      const g = useGame.getState().tickets[0];
+      const frac = g.plateDur > 0 ? 1 - g.plateAt / g.plateDur : 0;
+      if (frac >= 0.7) break;
+      useGame.getState().tick(0.1);
+    }
+    useGame.getState().firePlate(gid2);
+    t = useGame.getState().tickets[0];
+    expect(t).toMatchObject({ state: "ready", sear: "golden", quality: 88 });
+    expect(t.condition).toMatchObject({
+      technique: "right",
+      plating: "composed",
+      temperature: "hot",
+    });
+    expect(useGame.getState().serviceTime).toBe(0);
+  });
+
+  it("the house tools and the pass wait while the guide is up", () => {
+    const s = openArcade();
+    useGame.getState().scream(1);
+    useGame.getState().sendBread();
+    useGame.getState().expedite();
+    useGame.getState().compTable();
+    useGame.getState().setStance("room");
+    useGame.getState().flagGuest(0);
+    useGame.getState().toggleFirstPerson();
+    const after = useGame.getState();
+    expect(after.screams).toBe(0);
+    expect(after.ego).toBe(s.ego);
+    expect(after.breadAt).toBe(s.breadAt);
+    expect(after.nextTicketIn).toBe(s.nextTicketIn);
+    expect(after.comped).toBe(false);
+    expect(after.stance).toBe("pass");
+    expect(after.criticFlagged).toBe(false);
+    expect(after.firstPerson).toBe(false);
+  });
+
+  it("a later run — or ?guide=0, or a replay — opens on the usual lamb ticket", () => {
+    storage.set("mem-first-plate", "1");
+    let s = openArcade();
+    expect(s.guideTicketId).toBeNull();
+    expect(
+      s.tickets.some(
+        (t) => t.dish === "Lamb sauce (missing)" && t.state === "rail",
+      ),
+    ).toBe(true);
+    expect(
+      s.feed.some(
+        (f) => f.text.startsWith("DIMITRI's first sauce is on the rail"),
+      ),
+    ).toBe(true);
+    s.tick(0.5);
+    expect(useGame.getState().serviceTime).toBeCloseTo(0.5, 6);
+
+    storage.delete("mem-first-plate");
+    s = openArcade({ query: "?guide=0" });
+    expect(s.guideTicketId).toBeNull();
+    expect(
+      s.tickets.some((t) => t.dish === "Lamb sauce (missing)"),
+    ).toBe(true);
+
+    storage.delete("mem-first-plate");
+    s = openArcade({ guide: false });
+    expect(s.guideTicketId).toBeNull();
+    expect(
+      s.tickets.some((t) => t.dish === "Lamb sauce (missing)"),
+    ).toBe(true);
   });
 });
 

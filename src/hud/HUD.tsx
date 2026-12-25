@@ -10,6 +10,8 @@ import {
   Cook,
   petraOpeningReply,
   consumeBriefingBookRequest,
+  shiftIntroPending,
+  markShiftIntroSeen,
   Stance,
   STANCE_ORDER,
   SERVICE_LEN,
@@ -874,7 +876,8 @@ function StanceBar() {
   const setStance = useGame((s) => s.setStance);
   const night = useGame((s) => s.career.night);
   const openingStep = useGame((s) => s.openingStep);
-  const locked = night < 2 || !!openingStep;
+  const guide = useGame((s) => s.guideTicketId != null);
+  const locked = night < 2 || !!openingStep || guide;
   return (
     <div
       className="stancebar"
@@ -889,7 +892,9 @@ function StanceBar() {
           onClick={() => setStance(id)}
           title={
             locked
-              ? "the pass holds you tonight — from night 2, you walk"
+              ? night < 2
+                ? "the pass holds you tonight — from night 2, you walk"
+                : "serve the first plate before you leave the pass"
               : id === "pass"
                 ? "back to the pass (0)"
                 : `walk to ${id} (Q / W)`
@@ -898,7 +903,7 @@ function StanceBar() {
           {STANCE_LABEL[id]}
         </button>
       ))}
-      {locked && <span className="scost">NIGHT 2</span>}
+      {night < 2 && locked && <span className="scost">NIGHT 2</span>}
     </div>
   );
 }
@@ -1223,6 +1228,20 @@ function ServiceTools() {
   );
 }
 
+/** offered once the first plate is served: the pass is one click away */
+function PassOffer({ onTake }: { onTake: () => void }) {
+  return (
+    <div className="pass-offer">
+      <button className="btn serve big" onClick={onTake}>
+        TAKE THE PASS
+      </button>
+      <div className="po-sub">
+        The mouse looks around the room — the reticle names what a click does.
+      </div>
+    </div>
+  );
+}
+
 /** the quiet night-1 lesson: the action itself is the prompt — no tutorial text */
 function OpeningService() {
   const career = useGame((s) => s.career);
@@ -1357,6 +1376,88 @@ function OpeningService() {
   );
 }
 
+/** First shift — the short introduction to the job, the loop and the hands.
+ *  Three text cards once per device, before the first briefing: the title's
+ *  one door used to drop a newcomer straight into a 150-second service with
+ *  nobody having named the verbs. Skippable on every card, never shown again
+ *  once finished or skipped. `?intro=0` is the take-back, `?intro=1` QA. */
+function FirstShift({ onDone }: { onDone: () => void }) {
+  const arcade = useGame((s) => s.arcade);
+  const cooks = useGame((s) => s.cooks);
+  const startService = useGame((s) => s.startService);
+  const [step, setStep] = useState(0);
+  const cards = INTRO.firstShift;
+  const card = cards[step];
+  const rows: readonly (readonly [string, string])[] = card.rows;
+  const last = step === cards.length - 1;
+  const finish = () => {
+    markShiftIntroSeen();
+    // the arcade intro ends on the door itself — no second card, no second click
+    if (last && arcade) startService();
+    else if (last) onDone();
+    else setStep(step + 1);
+  };
+  const skip = () => {
+    markShiftIntroSeen();
+    onDone();
+  };
+  return (
+    <div className="brief-wrap">
+      <div
+        key={step}
+        className="brief quick-brief first-shift"
+        role="dialog"
+        aria-modal="true"
+        aria-label={card.kicker}
+      >
+        <button className="fs-skip" onClick={skip}>
+          SKIP INTRO
+        </button>
+        <div className="arcade-kicker">{card.kicker}</div>
+        {step === 0 && (
+          <div className="arcade-cast" aria-hidden>
+            {cooks.map((c) => (
+              <span key={c.id} className="arcade-cook">
+                <img src={CAST_IMG[c.name] ?? castCommis} alt="" />
+                <span>{c.name}</span>
+              </span>
+            ))}
+          </div>
+        )}
+        <div className="fs-head">{card.head}</div>
+        {card.lines.map((l) => (
+          <div className="fs-line" key={l}>
+            {l}
+          </div>
+        ))}
+        {rows.length > 0 && (
+          <div className="fs-rows">
+            {rows.map(([k, v]) => (
+              <div className="fs-row" key={k}>
+                <span className="fs-keys">{k}</span>
+                <span className="fs-val">{v}</span>
+              </div>
+            ))}
+          </div>
+        )}
+        <div className="fs-dots" aria-hidden>
+          {cards.map((_, i) => (
+            <span key={i} className={i === step ? "on" : ""} />
+          ))}
+        </div>
+        <button
+          key={`go-${step}`}
+          className="btn serve big"
+          autoFocus
+          onClick={finish}
+        >
+          {last && !arcade ? "CONTINUE" : card.cta} <span className="kbd">↵</span>
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function Briefing() {
   const career = useGame((s) => s.career);
   const cooks = useGame((s) => s.cooks);
@@ -1367,10 +1468,12 @@ function Briefing() {
   // morning of confessionals auto-opens the book too — beats hidden in a
   // closed book are beats nobody sees.
   const sauceMemory = useGame((s) => s.sauceMemory);
+  const [shiftIntro, setShiftIntro] = useState(() => shiftIntroPending());
   const [bookOpen, setBookOpen] = useState(
     (career.bookSeenNight ?? 0) < career.night &&
       morningCards(career, cooks, sauceMemory).length > 0,
   );
+  if (shiftIntro) return <FirstShift onDone={() => setShiftIntro(false)} />;
   if (career.night === 1) return <NightOneBrief />;
   if (arcade) return <ArcadeBrief />;
   if (bookOpen) return <PrepBook onBack={() => setBookOpen(false)} />;
@@ -3061,6 +3164,28 @@ export default function HUD() {
   const taste = useGame((s) => s.taste);
   const takeover = useGame((s) => s.takeover);
   const openingStep = useGame((s) => s.openingStep);
+  const guideTicketId = useGame((s) => s.guideTicketId);
+  const guide = guideTicketId != null;
+  // the gold window opens on the last 30% of the cook — same rule firePlate uses
+  const guideGolden = useGame((s) => {
+    const g =
+      s.guideTicketId != null
+        ? s.tickets.find((t) => t.id === s.guideTicketId)
+        : undefined;
+    return (
+      !!g &&
+      g.state === "plating" &&
+      g.plateDur > 0 &&
+      1 - (g.plateAt - s.serviceTime) / g.plateDur >= 0.7
+    );
+  });
+  const passOffer = useGame(
+    (s) =>
+      s.passOfferAt != null &&
+      !s.firstPerson &&
+      !s.paused &&
+      s.serviceTime - s.passOfferAt < 24,
+  );
   const toggleGlossary = useGame((s) => s.toggleGlossary);
   const togglePause = useGame((s) => s.togglePause);
   const firstPerson = useGame((s) => s.firstPerson);
@@ -3117,6 +3242,50 @@ export default function HUD() {
     (t) => t.state === "rail" || t.state === "plating" || t.state === "ready",
   );
   const railAll = live.filter((t) => t.state === "rail");
+  // first arcade run: one hand-held order, the coach says the one move
+  const guideTicket = guide
+    ? tickets.find((t) => t.id === guideTicketId)
+    : undefined;
+  const guideStage = guideTicket?.state;
+  const coachOn = guide && !!guideTicket;
+  const coachKicker =
+    guideStage === "rail"
+      ? "FIRST ORDER · THE CLOCK WAITS"
+      : guideStage === "plating"
+        ? guideGolden
+          ? "FIRST ORDER · SEARING"
+          : "FIRST ORDER · ON THE FIRE"
+        : guideStage === "ready"
+          ? "FIRST ORDER · PLATED"
+          : "FIRST ORDER · ON THE PASS";
+  const coachLine =
+    guideStage === "rail"
+      ? "Click the docket to call it — or press 1."
+      : guideStage === "plating"
+        ? guideGolden
+          ? "GOLD — click the docket to FIRE it now (or press F)."
+          : "Wait for the gold on the bar, then click the docket to FIRE — or press F."
+        : guideStage === "ready"
+          ? "Click the docket to COLLECT it — or press F."
+          : "Click SERVE — or press S.";
+  const takeThePass = () => {
+    const g = useGame.getState();
+    if (g.firstPerson || g.guideTicketId != null) return;
+    g.toggleFirstPerson();
+    const c = document.querySelector("canvas") as HTMLCanvasElement | null;
+    try {
+      const lock = c?.requestPointerLock?.() as unknown as
+        | Promise<void>
+        | undefined;
+      lock?.catch?.(() => {
+        // pointer lock blocked (e.g. sandboxed iframe) — stay playable
+        const next = useGame.getState();
+        if (next.firstPerson) next.toggleFirstPerson();
+      });
+    } catch {
+      if (useGame.getState().firstPerson) useGame.getState().toggleFirstPerson();
+    }
+  };
   const amped = serviceTime < adrenalineTil;
   // one rail, one keyed card per order — rendered from the first ticket of
   // the night, opening included, so the rail is there from the start.
@@ -3364,7 +3533,7 @@ export default function HUD() {
       )}
       {phase === "briefing" && <Briefing />}
       {phase === "service" && <EdgePulse />}
-      {phase === "service" && <ScreamMeter visible={!openingStep} />}
+      {phase === "service" && <ScreamMeter visible={!openingStep && !guide} />}
       {phase === "service" && openingStep && (
         <>
           {railCards}
@@ -3403,6 +3572,9 @@ export default function HUD() {
           )}
           {railCards}
           {atPass && <PassPanel plate={atPass} firstPerson={firstPerson} />}
+          {!firstPerson && passOffer && !atPass && !guide && (
+            <PassOffer onTake={takeThePass} />
+          )}
           <ThemeMoment />
           <div className="house-left">
             {firstPerson ? (
@@ -3434,6 +3606,13 @@ export default function HUD() {
                                   : !criticFlagged && serviceTime < 100
                                     ? "Spot the inspector — aim and click."
                                     : null}
+              </div>
+            ) : coachOn ? (
+              <div className="hints guide-coach">
+                <div className="hint gc-kicker">{coachKicker}</div>
+                <div className={`hint${guideGolden ? " urgent" : ""}`}>
+                  {rich(coachLine)}
+                </div>
               </div>
             ) : (
               (() => {
@@ -3572,6 +3751,7 @@ export default function HUD() {
             <button
               className="btn scream"
               title="Hold Space to charge; costs morale"
+              disabled={!!guide}
               onClick={() => scream(1)}
             >
               SCREAM <span className="kbd">SPACE</span>{" "}
@@ -3592,7 +3772,10 @@ export default function HUD() {
               className="btn bread"
               title="£3 · the commis walks a basket to the hanging table"
               disabled={
-                !!openingStep || career.cash < 3 || serviceTime - breadAt < 18
+                !!openingStep ||
+                !!guide ||
+                career.cash < 3 ||
+                serviceTime - breadAt < 18
               }
               onClick={() => sendBread()}
             >
@@ -3610,7 +3793,12 @@ export default function HUD() {
                 <button
                   className="btn expedite"
                   title="Wave the next order through — +2 station pressure"
-                  disabled={!!openingStep || nextTicketReady || live.length >= 9}
+                  disabled={
+                    !!openingStep ||
+                    !!guide ||
+                    nextTicketReady ||
+                    live.length >= 9
+                  }
                   onClick={() => expedite()}
                 >
                   NEXT <span className="kbd">N</span>{" "}
@@ -3621,7 +3809,7 @@ export default function HUD() {
                 <button
                   className="btn comp"
                   title="£20 · the room exhales"
-                  disabled={comped || career.cash < 20}
+                  disabled={comped || !!guide || career.cash < 20}
                   onClick={() => compTable()}
                 >
                   COMP <span className="kbd">C</span>{" "}

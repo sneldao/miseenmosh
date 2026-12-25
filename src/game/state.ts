@@ -1042,6 +1042,56 @@ function markIntroSeen() {
     /* private mode — veterans just get the full intro again */
   }
 }
+const SHIFT_INTRO_KEY = "mem-shift-intro";
+/** first-shift cards: once per device. `?intro=0` is the take-back,
+ *  `?intro=1` forces them again (QA, screenshots). Best-effort like introSeen. */
+export function shiftIntroPending(): boolean {
+  let mode: string | null = null;
+  try {
+    mode = new URLSearchParams(location.search).get("intro");
+  } catch {
+    /* no location — fall through to storage */
+  }
+  if (mode === "0") return false;
+  if (mode === "1") return true;
+  try {
+    return localStorage.getItem(SHIFT_INTRO_KEY) !== "1";
+  } catch {
+    return true;
+  }
+}
+export function markShiftIntroSeen() {
+  try {
+    localStorage.setItem(SHIFT_INTRO_KEY, "1");
+  } catch {
+    /* private mode — the cards come back next visit, never a block */
+  }
+}
+const FIRST_PLATE_KEY = "mem-first-plate";
+/** first arcade run: the clock waits behind one hand-held plate. Once per
+ *  device; `?guide=0` is the take-back, `?guide=1` forces it (QA). */
+export function firstPlatePending(): boolean {
+  let mode: string | null = null;
+  try {
+    mode = new URLSearchParams(location.search).get("guide");
+  } catch {
+    /* no location — fall through to storage */
+  }
+  if (mode === "0") return false;
+  if (mode === "1") return true;
+  try {
+    return localStorage.getItem(FIRST_PLATE_KEY) !== "1";
+  } catch {
+    return true;
+  }
+}
+export function markFirstPlateSeen() {
+  try {
+    localStorage.setItem(FIRST_PLATE_KEY, "1");
+  } catch {
+    /* private mode — the guide comes back next visit, never a block */
+  }
+}
 
 /** transient per-night record of who saved the sauce — distinct from the
  *  persisted outcome (what happened) and the persisted help flag (that a
@@ -1058,6 +1108,10 @@ interface GameState {
   /** night-1 opening: two actions teach serve → call → judge before pressure starts */
   openingStep: OpeningStep | null;
   openingTurned: boolean;
+  /** first arcade run: the one hand-held ticket; the clock waits until it is served */
+  guideTicketId: number | null;
+  /** service time the first serve landed — starts the "take the pass" offer */
+  passOfferAt: number | null;
   tickets: Ticket[];
   guests: Guest[];
   cooks: Cook[];
@@ -1279,7 +1333,8 @@ interface GameState {
     prep?: boolean;
     arcade?: boolean;
   }) => void;
-  startService: (seed?: number) => void;
+  /** `guide: false` (replay/film scenes) skips the first-plate hold */
+  startService: (seed?: number, options?: { guide?: boolean }) => void;
   continueNext: () => void;
   /** arcade receipt → one click back into a fresh service, no briefing */
   retryArcade: () => void;
@@ -2043,6 +2098,8 @@ export const useGame = create<GameState>((set, get) => ({
   feed: [],
   openingStep: null,
   openingTurned: false,
+  guideTicketId: null,
+  passOfferAt: null,
   nextTicketIn: 2,
   serviceTime: 0,
   served: 0,
@@ -2253,6 +2310,8 @@ export const useGame = create<GameState>((set, get) => ({
         saveIssue: null,
         openingStep: null,
         openingTurned: false,
+        guideTicketId: null,
+        passOfferAt: null,
         selectedTicketId: null,
         breadAt: -999,
         inspecting: false,
@@ -2334,6 +2393,8 @@ export const useGame = create<GameState>((set, get) => ({
       saveIssue: null,
       openingStep: null,
       openingTurned: false,
+      guideTicketId: null,
+      passOfferAt: null,
       selectedTicketId: null,
       breadAt: -999,
       inspecting: false,
@@ -2378,7 +2439,7 @@ export const useGame = create<GameState>((set, get) => ({
     });
   },
 
-  startService: (seed?: number) => {
+  startService: (seed?: number, options?: { guide?: boolean }) => {
     unlockAudio();
     const s = get();
     if (s.phase !== "briefing" || s.saveIssue) return;
@@ -2473,6 +2534,12 @@ export const useGame = create<GameState>((set, get) => ({
     };
     // N1 opening: one honest plate, one serve, one call — the room waits while you learn
     const coldOpen = career.night === 1;
+    // first arcade run: the clock waits behind one hand-held plate — call, fire, collect, serve
+    const guide =
+      s.arcade &&
+      !coldOpen &&
+      options?.guide !== false &&
+      firstPlatePending();
     const regularsTable =
       guests.find((g) => g.kind === "regulars")?.table ??
       guests.find((g) => !g.isCritic)?.table ??
@@ -2481,7 +2548,12 @@ export const useGame = create<GameState>((set, get) => ({
       ? [openingTicket(regularsTable, "pass")]
       : [];
     let openingRequest: ServiceRequest | null = null;
-    if (career.night === 2)
+    let guideTicketId: number | null = null;
+    if (guide) {
+      const gt = authoredTicket("Beef Wellington", regularsTable);
+      guideTicketId = gt.id;
+      opening.push(gt);
+    } else if (career.night === 2)
       opening.push(
         authoredTicket("Lamb sauce (missing)", regularsTable, "first-sauce"),
       );
@@ -2582,7 +2654,7 @@ export const useGame = create<GameState>((set, get) => ({
                   },
                 ]
               : []),
-            ...(career.night === 2
+            ...(career.night === 2 && !guide
               ? [
                   {
                     id: feedId++,
@@ -2697,6 +2769,8 @@ export const useGame = create<GameState>((set, get) => ({
       stance: "pass",
       openingStep: coldOpen ? "serve" : null,
       openingTurned: false,
+      guideTicketId,
+      passOfferAt: null,
       selectedTicketId: null,
       breadAt: -999,
       lookedAfter: {},
@@ -2718,7 +2792,7 @@ export const useGame = create<GameState>((set, get) => ({
       takeover: null,
       goalPin: null,
       creditedGoals: [],
-      firstPerson: coldOpen ? false : s.firstPerson,
+      firstPerson: coldOpen ? false : guide ? false : s.firstPerson,
       sauceMemory: null,
       serviceTime: 0,
       served: 0,
@@ -3684,6 +3758,72 @@ export const useGame = create<GameState>((set, get) => ({
         openingTurned: ready ? false : s.openingTurned,
       });
       if (ready) sfx("bell");
+      return;
+    }
+
+    // --- first arcade plate: the clock waits behind one hand-held order —
+    // nothing expires and nothing spawns until it is served; only the
+    // cooking bar moves (its plateAt counts down, so serviceTime stays put
+    // and the full 150 s starts at doors open) ---
+    if (s.guideTicketId != null) {
+      const g = s.tickets.find((t) => t.id === s.guideTicketId);
+      if (!g || g.state === "done") {
+        const regularsTable =
+          s.guests.find((gg) => gg.kind === "regulars")?.table ?? 10;
+        markFirstPlateSeen();
+        set({
+          guideTicketId: null,
+          passOfferAt: s.serviceTime,
+          nextTicketIn: 4,
+          tickets: [
+            ...s.tickets.filter((t) => t.state !== "done"),
+            authoredTicket("Lamb sauce (missing)", regularsTable, "first-sauce"),
+          ],
+          feed: pushFeed(
+            pushFeed(
+              s.feed,
+              "Doors open — 150 seconds on the clock.",
+              "info",
+              "THE PASS",
+            ),
+            "DIMITRI's first sauce is on the rail. Watch the pan, not the clock.",
+            "info",
+            "DIMITRI",
+          ),
+        });
+        return;
+      }
+      if (g.state === "plating") {
+        const left = Math.max(0, g.plateAt - s.serviceTime);
+        const step = Math.min(dt, left);
+        const ready = left - step <= 1e-4;
+        const condition = ready
+          ? conditionFromCooking(g.dish, 84, {
+              sear: "golden",
+              recipeFinish: g.recipeFinish,
+              sauce: g.sauce,
+            })
+          : undefined;
+        set({
+          tickets: s.tickets.map((x) =>
+            x.id === g.id
+              ? {
+                  ...x,
+                  age: x.age + step,
+                  plateAt: ready ? s.serviceTime : Math.max(s.serviceTime, x.plateAt - step),
+                  state: ready ? "ready" : "plating",
+                  readyAt: ready ? s.serviceTime : x.readyAt,
+                  quality:
+                    ready && condition
+                      ? qualityOfCondition(g.dish, condition)
+                      : x.quality,
+                  condition: ready ? condition : x.condition,
+                }
+              : x,
+          ),
+        });
+        if (ready) sfx("bell");
+      }
       return;
     }
 
@@ -5639,7 +5779,24 @@ export const useGame = create<GameState>((set, get) => ({
     const criticTable = s.guests.find((g) => g.isCritic)?.table ?? -1;
     // a live unrescued sauce interrupt goes out split — firing early does not erase it
     const searFlag = golden ? ("golden" as const) : ("rushed" as const);
-    const res = finishPlating(
+    // the first-plate guide never gambles: gold gives a clean plate, an early
+    // fire a cooling, hurried one — the lesson reads either way, no fumbles
+    const res =
+      s.guideTicketId === t.id
+        ? (() => {
+            const condition = conditionFromCooking(t.dish, golden ? 88 : 72, {
+              sear: searFlag,
+              recipeFinish: t.recipeFinish,
+              sauce: s.sauce?.ticketId === t.id ? "split" : t.sauce,
+            });
+            return {
+              fumble: false,
+              quality: qualityOfCondition(t.dish, condition),
+              condition,
+              edged: false,
+            };
+          })()
+        : finishPlating(
       {
         ...t,
         sear: searFlag,
@@ -5915,6 +6072,7 @@ export const useGame = create<GameState>((set, get) => ({
       s.paused ||
       s.glossary ||
       s.openingStep ||
+      s.guideTicketId != null ||
       s.correction ||
       p?.condition?.sauce !== "split"
     )
@@ -5950,6 +6108,7 @@ export const useGame = create<GameState>((set, get) => ({
       s.paused ||
       s.glossary ||
       s.openingStep ||
+      s.guideTicketId != null ||
       s.correction ||
       s.taste
     )
@@ -6326,6 +6485,7 @@ export const useGame = create<GameState>((set, get) => ({
       s.comped ||
       s.career.cash < 20 ||
       s.openingStep ||
+      s.guideTicketId != null ||
       s.career.night < 2
     )
       return;
@@ -6393,6 +6553,7 @@ export const useGame = create<GameState>((set, get) => ({
       s.paused ||
       s.glossary ||
       s.openingStep ||
+      s.guideTicketId != null ||
       s.correction ||
       s.career.cash < 3
     )
@@ -6442,6 +6603,7 @@ export const useGame = create<GameState>((set, get) => ({
       s.paused ||
       s.glossary ||
       s.openingStep ||
+      s.guideTicketId != null ||
       s.correction ||
       s.career.night < 2
     )
@@ -7362,7 +7524,13 @@ export const useGame = create<GameState>((set, get) => ({
 
   scream: (power = 1) => {
     const s = get();
-    if (s.phase !== "service" || s.paused || s.openingStep) return;
+    if (
+      s.phase !== "service" ||
+      s.paused ||
+      s.openingStep ||
+      s.guideTicketId != null
+    )
+      return;
     // charge-and-release: short jab = cheap and brief, full roar = long
     // adrenaline window, over-held = the brigade stops answering.
     const p = Math.max(0.2, Math.min(1.4, power));
@@ -7426,7 +7594,13 @@ export const useGame = create<GameState>((set, get) => ({
 
   flagGuest: (id) => {
     const s = get();
-    if (s.criticFlagged || s.phase !== "service" || s.paused || s.openingStep)
+    if (
+      s.criticFlagged ||
+      s.phase !== "service" ||
+      s.paused ||
+      s.openingStep ||
+      s.guideTicketId != null
+    )
       return;
     if (s.serviceTime >= DESSERT_AT) {
       set({
@@ -7618,8 +7792,11 @@ export const useGame = create<GameState>((set, get) => ({
   },
 
   toggleFirstPerson: () => {
-    if (get().openingStep) return;
-    set({ firstPerson: !get().firstPerson });
+    const s = get();
+    if (s.openingStep || s.guideTicketId != null) return;
+    const next = !s.firstPerson;
+    // taking the pass once is the answer to the offer — it doesn't come back
+    set({ firstPerson: next, passOfferAt: next ? null : s.passOfferAt });
   },
 
   setAim: (aim) => {
@@ -7628,7 +7805,13 @@ export const useGame = create<GameState>((set, get) => ({
 
   setStance: (to) => {
     const s = get();
-    if (s.phase !== "service" || s.paused || s.glossary || s.openingStep)
+    if (
+      s.phase !== "service" ||
+      s.paused ||
+      s.glossary ||
+      s.openingStep ||
+      s.guideTicketId != null
+    )
       return;
     if (s.stance === to) return;
     // the pass holds you on night 1 — from night 2, you walk the line

@@ -1596,6 +1596,29 @@ button.ticket {
   display: flex;
   gap: 0.7rem;
 }
+/* after the first serve: the wide view offers the pass, one click away */
+.pass-offer {
+  position: absolute;
+  bottom: 1.4rem;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  z-index: 25;
+  max-width: calc(100vw - 2rem);
+  text-align: center;
+}
+.pass-offer .po-sub {
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  color: #ffe6bf;
+  background: rgba(24, 16, 9, 0.78);
+  border: 1px solid rgba(176, 106, 42, 0.55);
+  border-radius: 2px;
+  padding: 0.3rem 0.6rem;
+}
 .pass-panel {
   position: absolute;
   bottom: 1rem;
@@ -1895,6 +1918,14 @@ button.ticket {
   color: #ffd9a0;
 }
 
+/* first arcade plate: the coach owns the hint slot until the plate is served */
+.guide-coach .gc-kicker {
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #ffc27a;
+}
+
 .ticker .line {
   opacity: 1;
 }
@@ -1972,7 +2003,9 @@ button.ticket {
 }
 .lockhint {
   position: absolute;
-  top: 12.4rem;
+  /* above the pass counter, below the rail: the top-centre is where the room's
+     speech sheets land, and the two used to print over each other */
+  top: 66%;
   left: 50%;
   transform: translateX(-50%);
   font-size: 0.66rem;
@@ -3646,6 +3679,106 @@ button.ccard {
 }
 .arcade-brief .btn.serve.big {
   width: min(20rem, 100%);
+}
+/* first shift: three cards once per device — the job, the loop, the hands */
+.first-shift {
+  position: relative;
+  width: min(34rem, calc(100vw - 2rem));
+  padding: clamp(1.3rem, 3.8vh, 2.1rem) clamp(1.1rem, 3.4vw, 2rem);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.85rem;
+}
+.fs-skip {
+  position: absolute;
+  top: 0.55rem;
+  right: 0.7rem;
+  background: none;
+  border: none;
+  padding: 0.3rem 0.35rem;
+  font: inherit;
+  font-size: 0.58rem;
+  letter-spacing: 0.16em;
+  color: #8a7345;
+  cursor: pointer;
+  text-decoration: underline dotted;
+}
+.fs-skip:hover,
+.fs-skip:focus-visible {
+  color: #4a2a0c;
+}
+.fs-head {
+  font-size: clamp(1.2rem, 2.8vw, 1.6rem);
+  letter-spacing: 0.14em;
+  line-height: 1.2;
+  color: #4a2a0c;
+  margin-top: 0.1rem;
+  text-wrap: balance;
+}
+.fs-line {
+  font-size: 0.82rem;
+  font-style: italic;
+  line-height: 1.5;
+  color: #5a4520;
+  max-width: 27rem;
+}
+.fs-rows {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  margin-top: 0.15rem;
+}
+.fs-row {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  padding: 0.46rem 0.15rem;
+  border-bottom: 1px dotted #c9a86a;
+  text-align: left;
+  font-size: 0.82rem;
+  line-height: 1.35;
+}
+.fs-row:first-child {
+  border-top: 1px dotted #c9a86a;
+}
+.fs-keys {
+  flex: 0 0 7.6rem;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: #7a4a1a;
+  white-space: nowrap;
+}
+.fs-val {
+  color: #33240f;
+}
+.fs-dots {
+  display: flex;
+  gap: 0.42rem;
+  margin-top: 0.1rem;
+}
+.fs-dots span {
+  width: 0.42rem;
+  height: 0.42rem;
+  border-radius: 50%;
+  border: 1px solid #a8874f;
+}
+.fs-dots span.on {
+  background: #7a4a1a;
+}
+.first-shift .btn.serve.big {
+  width: min(22rem, 100%);
+}
+@media (max-width: 540px) {
+  .fs-row {
+    flex-direction: column;
+    gap: 0.12rem;
+  }
+  .fs-keys {
+    flex: none;
+  }
 }
 .qmeal {
   margin: 0.8rem 0;

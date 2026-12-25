@@ -343,7 +343,8 @@ export function startScene(store: ReplayStore, scene: ReplayScene): void {
     // resetCareer leaves Math.random() in place; a scene must be reproducible
     store.setState({ rng: mulberry32(scene.seed) });
   }
-  store.getState().startService(scene.seed);
+  // film scenes are authored against a clock that is already running — no first-plate hold
+  store.getState().startService(scene.seed, { guide: false });
 }
 
 export interface ReplayPlayer {

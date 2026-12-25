@@ -285,3 +285,77 @@ shot that way, shoot again after this lands.
   is the next structural pass, and the leaf-meter change is the pattern.
 - **Instanced meshes** remain the biggest GPU-side win: 373 draw calls and
   1,987,427 triangles per frame, read from the renderer on 2 Dec.
+
+## 24 Dec, the Anna review pass — "frequent clipping and stuttering"
+
+The 22 Dec review rejection named "frequent clipping and stuttering". Three
+things were found, only the first was a stall in the strict sense.
+
+### 1. The reticle raycast tested the whole room, 12.5 times a second
+
+`FirstPerson.tsx` recomputes what the reticle is on every 80 ms:
+`ray.intersectObjects(scene.children, true)`. That includes the skinned GLB
+brigade (three's `SkinnedMesh.raycast` walks the geometry vertex by vertex
+through bone transforms) and the merged static shell (triangle by triangle).
+A CPU profile of the arcade service on headless Chrome through ANGLE/Metal
+(Apple M3, 1280×800 CSS at DPR 1, opened through real clicks, passive at the
+pass) had 72% busy JS with `getVertexPosition`, `applyBoneTransform` and
+`intersectTriangle` at the top, and a frame bench saw **12 long tasks in 6 s
+of profile — 94–106 ms each, every 133 ms** — starting a few seconds into
+service and lasting about 7–11 s.
+
+Neither geometry that stalled carries an `interact` tag, and hits on untagged
+geometry were always skipped by the caller anyway. `src/scene/interactPick.ts`
+(`interactRoots`) collects the tagged subtrees (outermost tags only) and both
+`fireAtCentre` and the aim tick raycast those instead — same pick, no
+triangle tests on the room.
+
+Same bench after the fix, 15.3 s of service:
+
+| | before | after |
+| --- | --- | --- |
+| long tasks | 13 (94–106 ms, 133 ms cadence) | 2 (93, 70 ms) |
+| frames >100 ms | 2 (max 233) | 2 (max 150) |
+| p99 frame gap | 83.4 ms | 50 ms |
+| first 5 s window means | 18.5–19 ms | 16.7 ms flat |
+| whole sample | 52.0 fps | 51.4 fps |
+
+After the fix the first ~5 s run at vsync and then frames alternate
+16.7/33.4 ms (window means 25.9 / 24.4 / 20.7 ms) with no JS long tasks in
+the 8–14 s profile — the remaining alternation is GPU fill, not CPU. The
+ratchet never stepped: canvas stayed 1280×800 at DPR 1 because the average
+sat at ~51 fps, just inside the 50–59 band. Conditions differ from the 5 Dec
+table (1280×633, night-1 opening, `?bench=1`), so only the before/after pair
+above is comparable like for like.
+
+Regression check on the scoped pick (sandbox, SwiftShader, lite path): after
+calling two dockets the reticle names a ready station (`aimtag` class
+`ready`, "COLLECT"); no console errors.
+
+### 2. Pointer-lock warp slammed the view to the ceiling
+
+The first `mousemove` after pointer lock carries the cursor warp as its delta
+(measured: −640, −420 at 1280×800), which pegged pitch at its upper limit the
+moment a player clicked to take the pass. `FirstPerson.tsx` now drops the
+first event after `pointerlockchange` (`skipMove`).
+
+### 3. Smaller presentation clip
+
+`.lockhint` sat top-centre where in-world speech sheets land and printed over
+them; moved to `top: 66%` (above the pass counter, below the rail). The
+speech sheet itself is world-anchored and can still slide off the frame edge
+when looking hard left — that is intended, and clicks through it still work
+because `fireAtCentre` walks every hit.
+
+### Resolution and software renderers
+
+- Ratchet floor 0.85 → **0.5** (a machine that stalls at 0.85 had one rung
+  left to fall).
+- Software rasterisers (SwiftShader, llvmpipe, Microsoft Basic Render) are
+  detected at boot (`src/scene/renderProbe.ts`) and start on a **lite pass**:
+  shadows off, no MSAA, DPR 0.4–0.6, no mid-service toggle. `?lite=1` forces,
+  `?lite=0` takes back; `?capture=<dpr>` pins DPR and disables the monitor
+  (listing screenshots use `?lite=0&capture=1` so shadows stay in frame).
+- Honest-GPU evidence for the lite path does not exist: the sandbox is
+  SwiftShader and its fps is not evidence. What was checked there visually is
+  that the lite frame reads correctly (no shadows, soft edges, same layout).

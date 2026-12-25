@@ -51,24 +51,12 @@
       <div class="sub">LIGHTING THE PASS…</div>
       <div class="bar"><div></div></div>
       <div class="status" id="boot-status">warming the room</div>
-      <div class="retry"><button onclick="location.reload()">RETRY</button></div>
+      <div class="retry"><button id="boot-retry" type="button">RETRY</button></div>
     </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
-    <script>
-      // Fail-safe: if the module never boots (blocked CDN, ancient browser,
-      // file://), say so instead of sitting on black.
-      setTimeout(function () {
-        if (!window.__booted) {
-          var b = document.getElementById("boot");
-          var s = document.getElementById("boot-status");
-          if (b && s) {
-            b.classList.add("stalled");
-            s.textContent = "still lighting the pass — check your connection, then retry.";
-          }
-        }
-      }, 15000);
-    </script>
+    <!-- Fail-safe lives in an external file so it runs under script-src 'self' (Anna CSP blocks inline scripts). -->
+    <script src="./boot-guard.js"></script>
     <noscript>
       <div style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:#ffd9a0;background:#0d0b09;font-family:monospace;padding:2rem;text-align:center;">
         Mise en Mosh needs JavaScript to run the pass.

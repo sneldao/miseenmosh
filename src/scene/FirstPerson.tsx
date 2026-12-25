@@ -24,6 +24,7 @@ import {
 import { impulseAmp } from "../game/cameraImpulse";
 import { gestureAt, gestureWeight } from "../game/gestures";
 import FoodModel from "./FoodModel";
+import { interactRoots } from "./interactPick";
 import { TicketMark } from "./CommisRunner";
 import PlateCorrection from "./PlateCorrection";
 import { INK, PASS_Z, useReducedMotion } from "./artDirection";
@@ -131,6 +132,7 @@ export default function FirstPerson() {
   const directorHeldFor = useRef(0);
   const directorW = useRef(0);
   const locked = useRef(false);
+  const skipMove = useRef(false);
   const aimTick = useRef(0);
   const keys = useRef({ left: false, right: false, fwd: false, back: false });
   const reduced = useReducedMotion();
@@ -171,11 +173,20 @@ export default function FirstPerson() {
     const onLock = () => {
       locked.current = document.pointerLockElement === canvas;
       document.body.classList.toggle("pointer-locked", locked.current);
+      // capturing the cursor re-centres it, and the browser reports that warp
+      // as the first mousemove's delta — up to a full screen of movement in
+      // one event, which slammed the view at the ceiling the moment a player
+      // took the pass. The first event after capture is the warp, never a look.
+      if (locked.current) skipMove.current = true;
       if (!locked.current) setWhiskSteer(null); // lost capture: authored stroke resumes
     };
 
     const onMouse = (e: MouseEvent) => {
       if (document.pointerLockElement !== canvas) return;
+      if (skipMove.current) {
+        skipMove.current = false;
+        return;
+      }
       const g = useGame.getState();
       // Packet J: a held stir owns the motion — PanWhisk's own listener
       // consumes it; the yaw stays parked while the circle is drawn
@@ -204,7 +215,7 @@ export default function FirstPerson() {
 
     const fireAtCentre = () => {
       s.ray.setFromCamera(s.centre, camera);
-      const hits = s.ray.intersectObjects(scene.children, true);
+      const hits = s.ray.intersectObjects(interactRoots(scene), true);
       for (const h of hits) {
         let o: Object3D | null = h.object;
         while (o) {
@@ -873,7 +884,7 @@ export default function FirstPerson() {
       if (s.phase === "service" && s.firstPerson && !s.paused) {
         camera.updateMatrixWorld();
         sc.ray.setFromCamera(sc.centre, camera);
-        const hits = sc.ray.intersectObjects(scene.children, true);
+        const hits = sc.ray.intersectObjects(interactRoots(scene), true);
 
         search: for (const hit of hits) {
           let o: Object3D | null = hit.object;

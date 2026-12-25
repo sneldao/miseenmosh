@@ -65,7 +65,18 @@ export function unlockAudio() {
     ctx = new AudioContext();
     master = ctx.createGain();
     master.gain.value = masterMuted ? 0 : MASTER_GAIN;
-    master.connect(ctx.destination);
+    // safety limiter: WebAudio sums every voice, sfx and bed in float, and a
+    // busy pass (four voices + chorus + screams + plate hits) can overshoot
+    // 0 dBFS at the device — that is the crackle players hear as "clipping".
+    // Transparent below -3 dBFS, hard ceiling above it.
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -3;
+    limiter.knee.value = 0;
+    limiter.ratio.value = 20;
+    limiter.attack.value = 0.002;
+    limiter.release.value = 0.12;
+    master.connect(limiter);
+    limiter.connect(ctx.destination);
 
     sfxBus = ctx.createGain();
     sfxBus.gain.value = SFX_GAIN;

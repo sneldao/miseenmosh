@@ -17,6 +17,7 @@ import KitchenScene from "./scene/KitchenScene";
 import { LOOK } from "./scene/artDirection";
 import { initialRatchet, nextDpr } from "./scene/adaptiveDpr";
 import { createGovernor } from "./scene/frameQuality";
+import { liteMode, probeRenderer } from "./scene/renderProbe";
 import { useGame } from "./game/state";
 import HUD from "./hud/HUD";
 import BootOverlay from "./hud/BootOverlay";
@@ -49,12 +50,11 @@ function dismissBootShell() {
   }
 }
 
-function webglAvailable(): boolean {
+function liteParam(): string | null {
   try {
-    const c = document.createElement("canvas");
-    return !!(c.getContext("webgl2") ?? c.getContext("webgl"));
+    return new URLSearchParams(location.search).get("lite");
   } catch {
-    return false;
+    return null;
   }
 }
 
@@ -94,7 +94,15 @@ class FrameBoundary extends Component<
 }
 
 
-const ADAPTIVE_DPR_FLOOR = 0.85;
+// 0.5 instead of 0.85: a machine that stalls even at 0.85 (37–43 fps reported
+// on a laptop import — 4.4 M px at DPR 1.5) only had one rung left to fall.
+// The ratchet still only steps down on a sustained stretch under the band and
+// only renders this low when 0.75 was not enough.
+const ADAPTIVE_DPR_FLOOR = 0.5;
+// software renderers start on the lite pass: cheaper from the first frame,
+// never a mid-service light toggle (which recompiles every shader)
+const LITE_DPR_FLOOR = 0.4;
+const LITE_DPR_START = 0.6;
 const adaptiveBounds = (): [number, number] => [50, 59];
 
 /**
@@ -112,40 +120,38 @@ function qualityMode(): "hysteresis" | "ratchet" {
   }
 }
 
-function HysteresisGovernor() {
+function HysteresisGovernor({ floor }: { floor: number }) {
   const setDpr = useThree((state) => state.setDpr);
   const initialDpr = useThree((state) => state.viewport.initialDpr);
   const governor = useRef(createGovernor());
   useFrame((_, dt) => {
     const decision = governor.current.push(dt);
     if (!decision) return;
-    setDpr(
-      Math.max(ADAPTIVE_DPR_FLOOR, initialDpr * governor.current.applied),
-    );
+    setDpr(Math.max(floor, initialDpr * governor.current.applied));
   });
   return null;
 }
 
-function AdaptiveResolution() {
+function AdaptiveResolution({ floor }: { floor: number }) {
   const setDpr = useThree((state) => state.setDpr);
   const initialDpr = useThree((state) => state.viewport.initialDpr);
   const ratchet = useRef(initialRatchet(initialDpr));
   // ?quality=hysteresis opts into the governor; the ratchet stays the default
   // and the take-back until a measured comparison says otherwise
-  if (qualityMode() === "hysteresis") return <HysteresisGovernor />;
+  if (qualityMode() === "hysteresis") return <HysteresisGovernor floor={floor} />;
   const onChange = useCallback(
     (api: PerformanceMonitorApi) => {
       const next = nextDpr(
         ratchet.current,
         api.factor,
         initialDpr,
-        ADAPTIVE_DPR_FLOOR,
+        floor,
       );
       if (next === ratchet.current) return;
       ratchet.current = next;
       setDpr(next.applied);
     },
-    [initialDpr, setDpr],
+    [initialDpr, setDpr, floor],
   );
   return (
     <PerformanceMonitor
@@ -197,8 +203,9 @@ function DebugProps() {
 }
 
 export default function App() {
-  const [gl] = useState(webglAvailable);
+  const [probe] = useState(probeRenderer);
   const [fixedCaptureDpr] = useState(captureDpr);
+  const [lite] = useState(() => liteMode(liteParam(), probe.renderer));
   const [cast] = useState(castMode);
   const night = useGame((s) => s.career.night);
   useEffect(() => {
@@ -224,7 +231,7 @@ export default function App() {
     };
   }, []);
 
-  if (!gl) {
+  if (!probe.gl) {
     dismissBootShell();
     return (
       <div className="frame-fallback" role="alert">
@@ -259,12 +266,23 @@ export default function App() {
         // "percentage" is PCF shadow mapping. The bare `shadows` flag asks for
         // PCFSoftShadowMap, which three r187 removed: it fell back to PCF at
         // startup and logged a warning, so the type now says what actually runs.
-        shadows="percentage"
-        dpr={fixedCaptureDpr ?? ([ADAPTIVE_DPR_FLOOR, LOOK.maxDpr] as [number, number])}
+        // software-rendered machines boot with no shadow pass and no MSAA
+        shadows={lite ? false : "percentage"}
+        dpr={
+          fixedCaptureDpr ??
+          (lite
+            ? ([LITE_DPR_FLOOR, LITE_DPR_START] as [number, number])
+            : ([ADAPTIVE_DPR_FLOOR, LOOK.maxDpr] as [number, number]))
+        }
         camera={{ position: [0, 3.6, 7.3], fov: 40, near: 0.1, far: 60 }}
-        gl={{ antialias: true, powerPreference: "high-performance" }}
+        gl={{ antialias: !lite, powerPreference: "high-performance" }}
       >
-        {!fixedCaptureDpr && <AdaptiveResolution key={night} />}
+        {!fixedCaptureDpr && (
+          <AdaptiveResolution
+            key={night}
+            floor={lite ? LITE_DPR_FLOOR : ADAPTIVE_DPR_FLOOR}
+          />
+        )}
         <Suspense fallback={null}>
           <KitchenScene />
         </Suspense>

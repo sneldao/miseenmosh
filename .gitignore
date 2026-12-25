@@ -27,3 +27,6 @@ film/*
 !film/replays/
 film/replays/*.png
 .opengame/
+
+# Anna App build output (pushed to Anna from the Vite dist; rebuild, do not commit)
+anna/*/bundle/
