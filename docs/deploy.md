@@ -995,3 +995,67 @@ gameplay change.
   site player, lightbox layout on mobile viewports, or judge-facing frozen
   presentation (the rules freeze the game build, not necessarily the public
   page media).
+
+## v46 — A guided first shift (25 Dec 2026)
+
+- Source: `main` at `826ec2a`, built from `git archive HEAD` in the
+  `mm-build` Daytona sandbox with `BUILD_COMMIT=826ec2a BUILD_DIRTY=0`.
+  Build receipt `826ec2a-dbc97d24114d` — 198 local files / 35,234,920 B,
+  entry `assets/index-CNfk23xZ.js` (sha256
+  `ca648428203a6ead6e0ad0d09c5a916b1ec8d10d06ab218abd1a897d6c9f024f`,
+  687,253 B; CSS `index-CJa78MWr.css`). Feature chain: `VITE_LIVING_PASS=1`,
+  `VITE_HATCH_RELAY=1`, `VITE_GROUPED_LOADS=1`, `VITE_SIGNATURE_SERVICE=1`.
+- Ships: the response to the Anna playtest rejection. A three-card
+  first-shift briefing (`.first-shift`, `introCopy.ts`) before a fresh
+  device's first arcade service; a guided first plate in the daily arcade
+  where the clock holds at 2:30 behind one Beef Wellington while the coach
+  walks through call → fire at gold → collect → serve (deterministic gold
+  88, then the 150 s run); speech sheets clamped to the camera safe frame
+  (`bubbleClamp.ts`) and drawn over the room instead of clipping into
+  walls or the screen edge; the reticle aim raycast scoped to
+  interact-tagged subtrees (`interactPick.ts`); adaptive render-scale floor
+  lowered to 0.5, a `renderProbe.ts` lite pass for software renderers and
+  a master-bus limiter; pointer lock made opt-in with a `TAKE THE PASS`
+  offer after the first serve; the boot fail-safe moved to
+  `public/boot-guard.js` for the Anna CSP. No scoring, economy, camera or
+  station logic change.
+- Pre-deploy verification: `tsc -b` clean, 49 files / **558** tests pass,
+  `check:dist` 198/198 against the receipt; the flagged preview QA run
+  (`v47-guide.mjs` on `mm-build`) logged zero console errors — three
+  cards, clock held 2:30, coach through the guide to serve (food 88), the
+  `TAKE THE PASS` offer, the returning-device path and `?guide=1` force.
+  `opengame check` passed **197** upload files / 35,230,403 bytes with
+  only the two established inconclusive heuristics (relay-name
+  `ice-server`, generated/dynamic model paths `missing-ref`).
+- Deployed from the repo root with `--no-build` after that exact build and
+  with `dist/RECEIPT.json` removed, idempotency key
+  `0114C045-713B-4AD6-9BE1-94CEE312A7E5`, update title **A guided first
+  shift**. Release `dde64d76-5d00-428e-b715-e70e6674dbdd`,
+  operation/deploy `875c451d-a30f-40b7-b1ce-f006b0acbfda`,
+  **SUB-50927**, certified `publish` at 15:11:12 UTC and auto-published as
+  **Version 32.10**. Review findings: none; the deploy keeps only the
+  inconclusive Three.js r187 engine heuristic. The server kept the website
+  description (`keptFields: ["description"]`, metadata revision 9) —
+  `opengame pull` re-syncs the local manifest.
+- Public page verified after publication in logged-out headless Chromium
+  on `mm-build`: Version **32.10** and the update title on
+  `https://opengame.io/g/9i7mjkmdx4`; the embedded frame loads
+  `./assets/index-CNfk23xZ.js` and `./boot-guard.js`; fetching the entry
+  inside the live frame returned 200, 687,253 bytes, sha256
+  `ca648428…6c9f024f`, exactly matching the local build, with zero console
+  or page errors. The host page's `.og-poster` overlay ("Play now") covers
+  the frame until its own Play now is clicked. After that, real mouse
+  clicks and keys inside the frame went title → all three briefing cards →
+  service with the coach line `FIRST ORDER · THE CLOCK WAITS`, clock held
+  at 2:30 → key 1 call (`ON THE FIRE`) → golden window (`GOLD — click the
+  docket to FIRE it now`) → F fire → S serve: served 1, quality 88, clock
+  running 2:29, `TAKE THE PASS` offer showing, next ticket Lamb sauce
+  (missing). Screenshots: `live-v46-card1.png`, `live-v46-guide.png`,
+  `live-v46-served.png` in `/root/qa` on the sandbox.
+- Quota after: 4 of 5 daily deploys left (resets 26 Dec 15:10 UTC), 9 of
+  10 playtests, 4 of 5 submissions.
+- Rollback: Version 32.9.1 / SUB-21762, release
+  `422e9e98-486e-4c86-92fd-f9b75fb19938`.
+- Not verified: real-GPU frame pacing, pointer lock by hand in a headed
+  browser, and audio by ear (the preview QA ran under SwiftShader only, so
+  its fps is not evidence).
